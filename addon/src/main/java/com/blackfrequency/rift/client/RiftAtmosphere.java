@@ -20,9 +20,9 @@ public final class RiftAtmosphere {
     private static boolean validFogPlanes(float near,float far) {
         return Float.isFinite(near) && Float.isFinite(far) && near>=0.0F && far>near;
     }
-    // Other client mods may contribute malformed fog channels; never forward NaN/Infinity to the render pipeline.
+    // Fog channels are normalized renderer inputs. Replace non-finite values and clamp finite outliers.
     private static float finiteFogChannel(float value,float fallback) {
-        return Float.isFinite(value) ? value : fallback;
+        return finiteUnit(Float.isFinite(value) ? value : fallback);
     }
 
     // Preserve some vanilla fog color for distant terrain. Cloud geometry is
@@ -74,7 +74,8 @@ public final class RiftAtmosphere {
         float nanFogChannel=finiteFogChannel(Float.NaN,.065F);
         float positiveInfinityFogChannel=finiteFogChannel(Float.POSITIVE_INFINITY,.014F);
         float negativeInfinityFogChannel=finiteFogChannel(Float.NEGATIVE_INFINITY,.14F);
-        float finiteFogChannel=finiteFogChannel(1.25F,.5F);
+        float belowRangeFogChannel=finiteFogChannel(-.25F,.5F);
+        float aboveRangeFogChannel=finiteFogChannel(1.25F,.5F);
         if(Math.abs(midpoint-42.5D)>1.0E-9D || tickBoundary!=43.0D
             || invalid!=42.0D || negative!=42.0D || over!=43.0D)
             throw new IllegalStateException("BLACK FREQUENCY fog interpolation regression");
@@ -86,7 +87,7 @@ public final class RiftAtmosphere {
             || Math.abs(nanFogChannel-.065F)>1.0E-6F
             || Math.abs(positiveInfinityFogChannel-.014F)>1.0E-6F
             || Math.abs(negativeInfinityFogChannel-.14F)>1.0E-6F
-            || Math.abs(finiteFogChannel-1.25F)>1.0E-6F)
+            || belowRangeFogChannel!=0.0F || aboveRangeFogChannel!=1.0F)
             throw new IllegalStateException("BLACK FREQUENCY fog input guard regression");
         float lowPulseBlend=fogColorBlend(1.0F,0.0F);
         float highPulseBlend=fogColorBlend(1.0F,1.0F);
@@ -116,7 +117,7 @@ public final class RiftAtmosphere {
             "BLACK_FREQUENCY_TEST FOG_PLANE_ORDER_GUARDS_VERIFIED negativeNearRejected={} equalRejected={} reversedRejected={} zeroNearAccepted={}",
             negativeNearRejected,equalPlanesRejected,reversedPlanesRejected,zeroNearAccepted);
         com.mojang.logging.LogUtils.getLogger().info(
-            "BLACK_FREQUENCY_TEST FOG_COLOR_CHANNEL_GUARDS_VERIFIED nonFiniteFallback=true finitePreserved=true");
+            "BLACK_FREQUENCY_TEST FOG_COLOR_CHANNEL_GUARDS_VERIFIED nonFiniteFallback=true finiteClamped=true");
         com.mojang.logging.LogUtils.getLogger().info(
             "BLACK_FREQUENCY_TEST FOG_COLOR_BLEND_PROFILE_VERIFIED blendMin={} blendMax={}",
             lowPulseBlend,highPulseBlend);
