@@ -1064,7 +1064,12 @@ def verify_beacon_aura_source():
             or "BEACON_AURA_RESTORATION_VISIBILITY_VERIFIED zeroProgressRestoring=true completed=false" not in client
             or "hasActiveTimedClientState(progress,collapse,finaleTicks,restorationActive)" not in client
             or "isClientPacketStateStale(ticksSincePacket)" not in client
-            or "BEACON_AURA_STALE_PACKET_EXPIRY_VERIFIED restorationOnly=true idle=false timeoutTicks=120 idlePacketIntervalTicks=100 marginTicks=20" not in client
+                        or "BEACON_AURA_STALE_PACKET_EXPIRY_VERIFIED restorationOnly=true idle=false timeoutTicks={} idlePacketIntervalTicks={} marginTicks={}" not in client
+            or "RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS+RiftNetwork.CLIENT_STATE_PACKET_TIMEOUT_MARGIN_TICKS" not in client
+            or "CLIENT_STATE_PACKET_TIMEOUT_TICKS,RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS," not in client
+            or "RiftNetwork.CLIENT_STATE_PACKET_TIMEOUT_MARGIN_TICKS);" not in client
+            or "public static final int IDLE_STATE_PACKET_INTERVAL_TICKS=100;" not in network
+            or "public static final int CLIENT_STATE_PACKET_TIMEOUT_MARGIN_TICKS=20;" not in network
             or "nextBeaconAuraCompletionFadeTicks(" not in client
             or "beaconAuraCompletionFadeTicks,wasRestoring,worldRestorationActive,collapsing,safeProgress)" not in client
             or "BEACON_AURA_COMPLETION_FADE_PROFILE_VERIFIED ticks=16 curve=quintic partialTick=true quarter={} midpoint={} threeQuarter={} c2Endpoints=true" not in client
