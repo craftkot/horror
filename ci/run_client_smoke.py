@@ -485,10 +485,22 @@ def verify_deferred_restore_chunk_bounds_profile():
     leaf_edge_camera_teleport=client_source.find('camera_command=f"/tp @s',leaf_edge_spectator_command)
     stable_pose_call=client_source.find("if not wait_for_leaf_edge_camera_stability(camera):",leaf_edge_camera_teleport)
     fixture_seeded=client_source.find("leaf_edge_fixture_seeded=True",stable_pose_call)
+    leaf_edge_safe_pad_return=client_source.find(
+        'f"/tp @s {player_x} {player_y} {player_z}"',fixture_seeded)
+    leaf_edge_survival_restore=client_source.find(
+        '"/gamemode survival @s",r"Set own game mode to Survival Mode","restore Survival after spectator leaf-edge probe"',
+        leaf_edge_safe_pad_return)
+    safe_pad_stability_wait=client_source.find(
+        "wait_for_leaf_edge_camera_stability(safe_pad_camera)",leaf_edge_survival_restore)
+    survival_return_flag=client_source.find("leaf_edge_camera_returned_to_survival=True",safe_pad_stability_wait)
     if (leaf_edge_spectator_command<0 or stability_helper<0
             or leaf_edge_camera_teleport<=leaf_edge_spectator_command
-            or stable_pose_call<=leaf_edge_camera_teleport or fixture_seeded<=stable_pose_call):
-        raise RuntimeError("BLACK FREQUENCY leaf-edge spectator camera must reach a stable rendered pose before seeding the fixture")
+            or stable_pose_call<=leaf_edge_camera_teleport or fixture_seeded<=stable_pose_call
+            or leaf_edge_safe_pad_return<=fixture_seeded
+            or leaf_edge_survival_restore<=leaf_edge_safe_pad_return
+            or safe_pad_stability_wait<=leaf_edge_survival_restore
+            or survival_return_flag<=safe_pad_stability_wait):
+        raise RuntimeError("BLACK FREQUENCY spectator canopy probe must return to a stable Survival beacon pad before player-view capture")
     fixtures=(
         (48,0,3,0,0,0,48,True),
         (-48,0,-3,0,0,0,48,True),
@@ -3313,6 +3325,7 @@ def capture_test_world():
             leaf_edge_fixture_position=None
             leaf_edge_fixture_anchor=None
             leaf_edge_fixture_seeded_at=None
+            leaf_edge_camera_returned_to_survival=False
             sky_shot=False
             sky_capture_attempted=False
             shader_reload_attempted=False
@@ -3321,7 +3334,7 @@ def capture_test_world():
                 nonlocal terrain_shot,terrain_capture_attempted,terrain_capture_failed
                 nonlocal canopy_fixture_seeded,canopy_fixture_verified,canopy_fixture_position,canopy_fixture_seeded_at
                 nonlocal leaf_edge_fixture_seeded,leaf_edge_fixture_verified,leaf_edge_fixture_position
-                nonlocal leaf_edge_fixture_anchor,leaf_edge_fixture_seeded_at
+                nonlocal leaf_edge_fixture_anchor,leaf_edge_fixture_seeded_at,leaf_edge_camera_returned_to_survival
                 # A server particle marker alone is not proof that the client can
                 # see the crack. Wait for the safe-pad teleport, then aim at the
                 # original surface coordinates before taking the screenshot.
@@ -3613,7 +3626,7 @@ def capture_test_world():
                         and math.isclose(float(latest_camera_pose.group(2)),camera[1]+1.62,rel_tol=0.0,abs_tol=0.15)
                         and math.isclose(float(latest_camera_pose.group(3)),camera[2],rel_tol=0.0,abs_tol=0.15)
                         and math.isclose(float(latest_camera_pose.group(4)),135.0,rel_tol=0.0,abs_tol=1.0)
-                        and math.isclose(float(latest_camera_pose.group(5)),17.5,rel_tol=0.0,abs_tol=1.0)
+                        and math.isclose(float(latest_camera_pose.group(5)),58.0,rel_tol=0.0,abs_tol=1.0)
                     )
                     if alternate_match and camera_pose_verified:
                         leaf_edge_fixture_verified=True
@@ -3630,6 +3643,39 @@ def capture_test_world():
                         return
                     else:
                         return
+                if leaf_edge_fixture_verified and not leaf_edge_camera_returned_to_survival:
+                    safe_pad_return=re.search(
+                        r"BLACK_FREQUENCY_TEST PLAYER_BEACON_SAFE_TELEPORT x=(-?\d+) y=(-?\d+) z=(-?\d+) support=solid fallDistance=0\.0",
+                        logs)
+                    if not safe_pad_return:
+                        return
+                    player_x,player_y,player_z=map(int,safe_pad_return.groups())
+                    teleport_confirmation=(
+                        rf"Teleported EHTID_CI to {player_x}\.000000, {player_y}\.000000, {player_z}\.000000")
+                    if not send_isolated_chat_command(
+                            f"/tp @s {player_x} {player_y} {player_z}",teleport_confirmation,
+                            "return to the verified safe beacon pad after the spectator canopy probe"):
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: could not return from spectator camera to the verified beacon pad",
+                              flush=True)
+                        return
+                    if not send_isolated_chat_command(
+                            "/gamemode survival @s",r"Set own game mode to Survival Mode",
+                            "restore Survival after spectator leaf-edge probe"):
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: could not restore Survival before the player-visible fissure capture",
+                              flush=True)
+                        return
+                    safe_pad_camera=(player_x+.5,player_y,player_z+.5)
+                    if not wait_for_leaf_edge_camera_stability(safe_pad_camera):
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: Survival camera did not return to the verified beacon pad",
+                              {"safePad":(player_x,player_y,player_z),"loadedOnly":True},flush=True)
+                        return
+                    leaf_edge_camera_returned_to_survival=True
+                    print("WORLD_CAPTURE: returned from spectator canopy probe to the verified Survival beacon pad",
+                          {"safePad":(player_x,player_y,player_z),"loadedOnly":True,"radius":48},flush=True)
+                    return
                 pad_profile=re.search(
                     r"BLACK_FREQUENCY_TEST PLAYER_BEACON_SAFE_PAD_PROFILE_VERIFIED floorOffset=0 playerOffset=1 lateralRadius=0 axis=([XZ]) firstSolidRow=3 gapRow=2 lastSolidRow=3 standoff=3\.0 distanceSquared=([-+0-9.eE]+) padBlocks=(\d+) withinReach=true beamColumnUntouched=true withinRiftRadius=true perpendicular=true",
                     logs)
