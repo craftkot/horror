@@ -5254,6 +5254,24 @@ public final class RiftClientState {
             }
         }
 
+        // Render-success and empty/pending diagnostics describe one anchor, not the
+        // whole client JVM. A new anchor must be allowed to publish its own readiness.
+        private static void resetAnchorRenderDiagnosticsForChangedAnchor(
+                int previousAnchorX,int previousAnchorZ,int nextAnchorX,int nextAnchorZ) {
+            firstRenderLogged=false;
+            pendingRenderLogged=false;
+            emptyMeshLogged=false;
+            continuityBuildLogged=false;
+            surfaceWindowLogged=false;
+            rangeRejectLogged=false;
+            verticalCameraRangeSampleLogged=false;
+            if(VERIFY_GROUND_MESH_PROFILES) {
+                com.mojang.logging.LogUtils.getLogger().info(
+                    "BLACK_FREQUENCY_TEST GROUND_MESH_ANCHOR_RENDER_DIAGNOSTICS_RESET previousX={} previousZ={} anchorX={} anchorZ={} firstRenderReset=true pendingRenderReset=true emptyReset=true loadedOnly=true noChunkLoad=true",
+                    previousAnchorX,previousAnchorZ,nextAnchorX,nextAnchorZ);
+            }
+        }
+
         private static void resetCacheProfileFlags() {
             continuityBuildLogged=false;
             continuityProfileLogged=false;
@@ -5466,6 +5484,8 @@ public final class RiftClientState {
             boolean anchorChanged=level!=cachedLevel || worldAnchorX!=cachedAnchorX || worldAnchorZ!=cachedAnchorZ;
             if(anchorChanged) {
                 resetCanopyAccentFixtureProbeForAnchorChange(worldAnchorX,worldAnchorZ);
+                resetAnchorRenderDiagnosticsForChangedAnchor(
+                    cachedAnchorX,cachedAnchorZ,worldAnchorX,worldAnchorZ);
             }
             double cachedVerticalDelta=camera.y-cachedAnchorSurfaceY;
             if(shouldCullCachedGroundMeshBeforeRebuild(anchorChanged,!cachedSegments.isEmpty(),
@@ -5478,7 +5498,6 @@ public final class RiftClientState {
             int previousReferenceY=cachedReferenceY;
             boolean verticalWindowChanged=previousReferenceY!=Integer.MIN_VALUE
                 && Math.abs((long)surfaceReferenceY-previousReferenceY)>=GROUND_REBUILD_VERTICAL_DELTA;
-            if(anchorChanged) emptyMeshLogged=false;
             if(shouldRebuild(tick,cachedTick,anchorChanged,surfaceReferenceY,cachedReferenceY,
                     !cachedSegments.isEmpty())) {
                 boolean measureBuildTiming=shouldMeasureGroundMeshBuild(groundBuildTimingSamplesLogged);
