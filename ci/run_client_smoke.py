@@ -46,9 +46,37 @@ def isolated_chat_input_payload(command):
     body=isolated_chat_command_body(command)
     if body is None:
         return None
-    # Open ordinary chat with T and paste the complete slash-prefixed command.
-    # xdotool's "slash" keysym is absent from the hosted runner keymap.
+    # Open ordinary chat with T and enter the complete slash-prefixed command.
     return "t","/"+body
+
+
+def type_isolated_chat_text(command,type_runner=subprocess.run,sleeper=time.sleep):
+    if not isinstance(command,str) or not command.startswith("/"):
+        return False
+    typed=type_runner(
+        ["xdotool","type","--clearmodifiers","--delay","5",command],check=False)
+    if typed.returncode!=0:
+        return False
+    sleeper(0.35)
+    return True
+
+
+def verify_isolated_chat_type_profile():
+    events=[]
+    command="/gamemode creative @s"
+    def probe_type(args,check=False):
+        events.append(("type",args,check))
+        return type("ProbeTypeResult",(),{"returncode":0})()
+    def probe_sleep(seconds):
+        events.append(("sleep",seconds))
+    if not type_isolated_chat_text(command,probe_type,probe_sleep):
+        raise RuntimeError("BLACK FREQUENCY direct chat typing probe failed")
+    if (events[0][0]!="type"
+            or events[0][1]!=["xdotool","type","--clearmodifiers","--delay","5",command]
+            or events[0][2] is not False
+            or events[1]!=("sleep",0.35)):
+        raise RuntimeError("BLACK FREQUENCY direct chat typing must preserve the slash and use bounded key delay")
+    print("ISOLATED_CHAT_TYPE_PROFILE_VERIFIED slashPreserved=true xdotoolType=true delayMs=5 bounded=true",flush=True)
 
 
 def paste_isolated_chat_text(clipboard_text,keypress,process_factory=subprocess.Popen,sleeper=time.sleep):
@@ -67,8 +95,11 @@ def paste_isolated_chat_text(clipboard_text,keypress,process_factory=subprocess.
         process.stdin.write(clipboard_text.encode("utf-8"))
         process.stdin.close()
         sleeper(0.15)
-        if process.poll() is not None:
-            return False
+        owner_exit_code=process.poll()
+        if owner_exit_code is not None:
+            # A clipboard manager may have taken ownership already. Still send
+            # Ctrl+V; the server acknowledgement, not process lifetime, proves paste.
+            print("WORLD_CAPTURE_INPUT: clipboard owner exited before paste; attempting clipboard handoff exitCode=",owner_exit_code,flush=True)
         pasted=keypress("ctrl+v",focus=False)
         if pasted.returncode!=0:
             return False
@@ -374,6 +405,7 @@ def verify_leaf_edge_fixture_command_profile():
 verify_stacked_plant_fixture_command_profile()
 verify_leaf_edge_fixture_command_profile()
 verify_isolated_block_center_teleport_confirmation_profile()
+verify_isolated_chat_type_profile()
 verify_isolated_clipboard_paste_profile()
 
 if (isolated_chat_command_body("/setworldspawn 1024 64 1024")!="setworldspawn 1024 64 1024"
@@ -525,20 +557,25 @@ def verify_deferred_restore_chunk_bounds_profile():
             or max(abs(spawn_chunk[0]),abs(spawn_chunk[1]))<=DEFERRED_INITIAL_SPAWN_TICKET_RADIUS):
         raise RuntimeError("BLACK FREQUENCY deferred anchor must clear the initial and relocated spawn-ticket halos")
     client_source=pathlib.Path(__file__).read_text(encoding="utf-8")
-    input_ready_match=re.search(r"^    def wait_for_isolated_client_input_ready\(",client_source,re.M)
-    isolated_command_match=re.search(r"^    def send_isolated_chat_command\(",client_source,re.M)
-    clipboard_paste_match=re.search(r"^def paste_isolated_chat_text\(",client_source,re.M)
+    input_ready_match=re.search(r"^    def wait_for_isolated_client_input_ready\\(",client_source,re.M)
+    isolated_command_match=re.search(r"^    def send_isolated_chat_command\\(",client_source,re.M)
+    clipboard_paste_match=re.search(r"^def paste_isolated_chat_text\\(",client_source,re.M)
+    chat_type_match=re.search(r"^def type_isolated_chat_text\\(",client_source,re.M)
     input_ready_start=input_ready_match.start() if input_ready_match else -1
     isolated_command_start=isolated_command_match.start() if isolated_command_match else -1
     clipboard_paste_start=clipboard_paste_match.start() if clipboard_paste_match else -1
+    chat_type_start=chat_type_match.start() if chat_type_match else -1
     isolated_command_end=client_source.find("    def click(",isolated_command_start)
-    clipboard_paste_end=client_source.find("\ndef ",clipboard_paste_start+1)
+    clipboard_paste_end=client_source.find("\\ndef ",clipboard_paste_start+1)
+    chat_type_end=client_source.find("\\ndef ",chat_type_start+1)
     input_ready_body=(client_source[input_ready_start:isolated_command_start]
         if input_ready_start>=0 and isolated_command_start>input_ready_start else "")
     isolated_command_body=(client_source[isolated_command_start:isolated_command_end]
         if isolated_command_start>=0 and isolated_command_end>isolated_command_start else "")
     clipboard_paste_body=(client_source[clipboard_paste_start:clipboard_paste_end]
         if clipboard_paste_start>=0 and clipboard_paste_end>clipboard_paste_start else "")
+    chat_type_body=(client_source[chat_type_start:chat_type_end]
+        if chat_type_start>=0 and chat_type_end>chat_type_start else "")
     if (not input_ready_body or "DEFERRED_CLIENT_INPUT_READY_MARKER" not in input_ready_body
             or DEFERRED_CLIENT_INPUT_READY_MARKER not in client_source
             or "wait_for_isolated_client_input_ready()" not in isolated_command_body
@@ -553,17 +590,22 @@ def verify_deferred_restore_chunk_bounds_profile():
             or 'key("Escape",focus=False)' not in isolated_command_body
             or "opened=key(chat_key,focus=False)" not in isolated_command_body
             or "time.sleep(1.75)" not in isolated_command_body
+            or "type_isolated_chat_text(clipboard_text)" not in isolated_command_body
             or "paste_isolated_chat_text(clipboard_text,key)" not in isolated_command_body
+            or not chat_type_body
+            or "type_runner=subprocess.run" not in chat_type_body
+            or '["xdotool","type","--clearmodifiers","--delay","5",command]' not in chat_type_body
             or not clipboard_paste_body
             or "process_factory=subprocess.Popen" not in clipboard_paste_body
             or "process_factory(" not in clipboard_paste_body
             or '["xclip","-selection","clipboard","-i"]' not in clipboard_paste_body
             or '"-loops"' in clipboard_paste_body
+            or "owner_exit_code=process.poll()" not in clipboard_paste_body
             or "process.stdin.write(" not in clipboard_paste_body
             or 'keypress("ctrl+v",focus=False)' not in clipboard_paste_body
             or "process.terminate()" not in clipboard_paste_body
             or "process.wait(timeout=1.0)" not in clipboard_paste_body):
-        raise RuntimeError("BLACK FREQUENCY isolated spawn relocation must wait for client readiness and use a live clipboard owner")
+        raise RuntimeError("BLACK FREQUENCY isolated spawn relocation must wait for client readiness and use slash-safe input with bounded clipboard fallback")
     spawn_verified_at=client_source.find('print("WORLD_CAPTURE: player spawn verified in log"')
     client_world_ready_wait=client_source.find('client_world_ready_deadline=time.monotonic()+60.0',spawn_verified_at)
     input_ready_wait=client_source.find('"BLACK_FREQUENCY_TEST CLIENT_INPUT_READY screen=null player=true" in current',spawn_verified_at)
@@ -2030,11 +2072,20 @@ def capture_test_world():
             time.sleep(1.75)
             print("WORLD_CAPTURE_INPUT: ordinary chat opened; pasting slash-prefixed command",
                   description,flush=True)
-            pasted=paste_isolated_chat_text(clipboard_text,key)
+            if attempt==0:
+                input_ok=type_isolated_chat_text(clipboard_text)
+                input_method="xdotool-type"
+            else:
+                input_ok=False
+                input_method="clipboard-retry"
+            if not input_ok:
+                input_ok=paste_isolated_chat_text(clipboard_text,key)
+                input_method="clipboard" if input_ok else "clipboard-failed"
+            print("WORLD_CAPTURE_INPUT: command input method",input_method,description,flush=True)
             submitted=key("Return",focus=False)
             if submitted.returncode==0:
                 isolated_chat_open=False
-            if (opened.returncode!=0 or not pasted or submitted.returncode!=0):
+            if (opened.returncode!=0 or not input_ok or submitted.returncode!=0):
                 print("WORLD_CAPTURE: isolated command input failed; retrying",
                       description,"attempt",attempt+1,flush=True)
                 continue
