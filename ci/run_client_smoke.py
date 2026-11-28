@@ -481,6 +481,16 @@ def verify_deferred_restore_chunk_bounds_profile():
             or survival_restore_position<=beacon_aim_position
             or physical_click_position<=survival_restore_position):
         raise RuntimeError("BLACK FREQUENCY leaf-edge camera probe must keep fissure witness active and restore Survival before the physical click")
+    flight_helper=client_source.find("    def enable_creative_flight():")
+    stability_helper=client_source.find("    def wait_for_leaf_edge_camera_stability(")
+    flight_call=client_source.find("if not enable_creative_flight():",leaf_edge_creative_command)
+    leaf_edge_camera_teleport=client_source.find('camera_command=f"/tp @s',flight_call)
+    stable_pose_call=client_source.find("if not wait_for_leaf_edge_camera_stability(camera):",leaf_edge_camera_teleport)
+    fixture_seeded=client_source.find("leaf_edge_fixture_seeded=True",stable_pose_call)
+    if (flight_helper<0 or stability_helper<0 or flight_call<=leaf_edge_creative_command
+            or leaf_edge_camera_teleport<=flight_call or stable_pose_call<=leaf_edge_camera_teleport
+            or fixture_seeded<=stable_pose_call):
+        raise RuntimeError("BLACK FREQUENCY leaf-edge camera must fly in Creative and verify a stable rendered pose before seeding the fixture")
     fixtures=(
         (48,0,3,0,0,0,48,True),
         (-48,0,-3,0,0,0,48,True),
@@ -1818,6 +1828,41 @@ def capture_test_world():
         if focus:
             focus_game()
         return subprocess.run(["xdotool","key","--clearmodifiers",k],check=False)
+    def enable_creative_flight():
+        # Creative mode does not imply flight. Double-tap jump so the leaf-edge
+        # witness camera remains above the terrain while the rift is active.
+        if not focus_game():
+            return False
+        first=key("space",focus=False)
+        time.sleep(0.12)
+        second=key("space",focus=False)
+        time.sleep(0.25)
+        return first.returncode==0 and second.returncode==0
+    def wait_for_leaf_edge_camera_stability(camera,timeout=3.0):
+        pose_pattern=re.compile(
+            r"BLACK_FREQUENCY_TEST CLIENT_CAMERA_POSE x=([-+0-9.eE]+) y=([-+0-9.eE]+) "
+            r"z=([-+0-9.eE]+) yaw=([-+0-9.eE]+) pitch=([-+0-9.eE]+)")
+        expected=(camera[0],camera[1]+1.62,camera[2],135.0,17.5)
+        deadline=time.monotonic()+timeout
+        while time.monotonic()<deadline and p.poll() is None:
+            current=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else ""
+            matches=list(pose_pattern.finditer(current))
+            if matches:
+                pose=tuple(map(float,matches[-1].groups()))
+                if (all(math.isclose(pose[i],expected[i],rel_tol=0.0,abs_tol=0.15) for i in (0,1,2))
+                        and math.isclose(pose[3],expected[3],rel_tol=0.0,abs_tol=1.0)
+                        and math.isclose(pose[4],expected[4],rel_tol=0.0,abs_tol=1.0)):
+                    time.sleep(0.75)
+                    refreshed=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else ""
+                    refreshed_matches=list(pose_pattern.finditer(refreshed))
+                    if refreshed_matches:
+                        refreshed_pose=tuple(map(float,refreshed_matches[-1].groups()))
+                        if (all(math.isclose(refreshed_pose[i],expected[i],rel_tol=0.0,abs_tol=0.15) for i in (0,1,2))
+                                and math.isclose(refreshed_pose[3],expected[3],rel_tol=0.0,abs_tol=1.0)
+                                and math.isclose(refreshed_pose[4],expected[4],rel_tol=0.0,abs_tol=1.0)):
+                            return True
+            time.sleep(0.1)
+        return False
     def wait_for_isolated_client_input_ready(timeout=20.0):
         deadline=time.monotonic()+timeout
         while time.monotonic()<deadline and p.poll() is None:
@@ -3499,6 +3544,11 @@ def capture_test_world():
                             "/gamemode creative @s",None,"enter creative for camera-facing leaf-edge probe"):
                         terrain_capture_failed=True
                         return
+                    if not enable_creative_flight():
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: could not enable Creative flight for the leaf-edge witness camera",flush=True)
+                        return
+                    print("WORLD_CAPTURE: Creative flight enabled for stable leaf-edge witness camera",flush=True)
                     camera_command=f"/tp @s {camera[0]:.1f} {camera[1]:.1f} {camera[2]:.1f} 135 17.5"
                     if not send_isolated_chat_command(
                             camera_command,None,"position camera on the +X/+Z side, looking back along the negative diagonal"):
@@ -3519,6 +3569,12 @@ def capture_test_world():
                             return
                     print("WORLD_CAPTURE: forced a two-block vertical mesh refresh after fixture placement",
                           {"camera":camera,"loadedChunkOnly":True,"radius":48},flush=True)
+                    if not wait_for_leaf_edge_camera_stability(camera):
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: Creative flight did not keep the leaf-edge camera above the fixture",
+                              {"camera":camera,"loadedChunkOnly":True,"radius":48},flush=True)
+                        return
+                    print("WORLD_CAPTURE: leaf-edge camera remained stable after vertical refresh",flush=True)
                     if not send_isolated_chat_command(
                             "/say BF_CANOPY_LEAF_EDGE_CAMERA_READY",
                             r"BF_CANOPY_LEAF_EDGE_CAMERA_READY",
