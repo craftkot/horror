@@ -7059,7 +7059,10 @@ public final class RiftController {
             return;
         }
         // Keep clients synchronized even on old worlds or after the finale.
-        if(level.getGameTime()%(s.started && !s.finished ? 10L : 100L)==0) {
+        long statePacketInterval=s.started && !s.finished
+            ? RiftNetwork.ACTIVE_STATE_PACKET_INTERVAL_TICKS
+            : RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS;
+        if(level.getGameTime()%statePacketInterval==0) {
             float progress=s.restored ? 0f : s.finished ? 1f : Math.max(0f, Math.min(1f,(s.elapsed-3f*DAY)/(7f*DAY)));
             for(var player : level.players()) RiftNetwork.send(player,progress,!s.restored && (s.started || s.finished), s.finaleTicks,s.x,s.z,s.naturalBeaconPos,s.restoring);
         }

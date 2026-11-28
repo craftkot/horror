@@ -1,6 +1,7 @@
 package com.blackfrequency.rift.client;
 
 import com.blackfrequency.rift.RiftGeometry;
+import com.blackfrequency.rift.RiftNetwork;
 import java.util.ArrayList;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import java.util.List;
@@ -37,8 +38,8 @@ public final class RiftClientState {
     private static final int GREEN_PHASE_START_TICK=100;
     private static final int GREEN_PHASE_END_TICK=180;
     private static final int GREEN_PHASE_FADE_TICKS=8;
-    // Active world-state packets are sent every ten server ticks.
-    private static final int RIFT_STATE_PACKET_INTERVAL_TICKS=10;
+    // Keep finale interpolation aligned with the controller's active packet cadence.
+    private static final int RIFT_STATE_PACKET_INTERVAL_TICKS=RiftNetwork.ACTIVE_STATE_PACKET_INTERVAL_TICKS;
     private static final boolean VERIFY_RIFT_CLIENT_PROFILES=
         Boolean.getBoolean("blackfrequency.verifyGroundMeshProfiles");
     // A separate disposable CI client may preview the shader's peak green phase.
@@ -79,7 +80,9 @@ public final class RiftClientState {
     private static final long BEACON_AURA_ROTATION_PERIOD=1200L;
     // World identity also changes when reconnecting to a different server in the same dimension.
     private static net.minecraft.client.multiplayer.ClientLevel lastLevel;
-    private static final int CLIENT_STATE_PACKET_TIMEOUT_TICKS=100;
+    // Finished-but-unrestored worlds are sent every 100 ticks; allow 20 ticks for delivery jitter.
+    private static final int CLIENT_STATE_PACKET_TIMEOUT_TICKS=
+        RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS+RiftNetwork.CLIENT_STATE_PACKET_TIMEOUT_MARGIN_TICKS;
     private static final int BEACON_AURA_COMPLETION_FADE_TICKS=16;
     private static int beaconAuraCompletionFadeTicks;
     private static boolean beaconAuraCompletionFadeProfileLogged;
@@ -461,6 +464,8 @@ public final class RiftClientState {
         boolean idleStateUntimed=!hasActiveTimedClientState(0.0F,false,0,false);
         boolean packetTimeoutBoundary=!isClientPacketStateStale(CLIENT_STATE_PACKET_TIMEOUT_TICKS)
             && isClientPacketStateStale(CLIENT_STATE_PACKET_TIMEOUT_TICKS+1);
+        boolean packetTimeoutCoversSlowestCadence=CLIENT_STATE_PACKET_TIMEOUT_TICKS>
+            RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS;
         BlockPos cachedPositionProbe=new BlockPos(4,64,-3);
         boolean cachedPositionRoundTrip=matchesCachedBeaconPosition(cachedPositionProbe,cachedPositionProbe.asLong());
         boolean cachedPositionMismatchRejected=!matchesCachedBeaconPosition(cachedPositionProbe,cachedPositionProbe.asLong()+1L);
@@ -556,6 +561,7 @@ public final class RiftClientState {
             && replacedBeaconRejected && boundaryRejected && invalidRejected
             && collapseVisible && progressVisible && zeroProgressRestorationVisible && completedHidden
             && restorationOnlyTimedState && idleStateUntimed && packetTimeoutBoundary
+            && packetTimeoutCoversSlowestCadence
             && cachedPositionRoundTrip && cachedPositionMismatchRejected
             && completionFadeProfile && fadeMonotonic && invalidFadeRejected)
             || !Double.isFinite(BEACON_AURA_OUTER_MARGIN)
@@ -573,12 +579,14 @@ public final class RiftClientState {
             || BEACON_AURA_OUTER_ALPHA_BASE<=0.0D
             || BEACON_AURA_OUTER_ALPHA_PULSE<0.0D
             || BEACON_AURA_OUTER_ALPHA_BASE+BEACON_AURA_OUTER_ALPHA_PULSE>1.0D)
-            throw new IllegalStateException("BLACK FREQUENCY beacon aura range/geometry regression");
+            throw new IllegalStateException("BLACK FREQUENCY beacon aura range/geometry/packet cadence regression");
         beaconAuraProfileLogged=true;
         com.mojang.logging.LogUtils.getLogger().info(
             "BLACK_FREQUENCY_TEST BEACON_AURA_RESTORATION_VISIBILITY_VERIFIED zeroProgressRestoring=true completed=false");
         com.mojang.logging.LogUtils.getLogger().info(
-            "BLACK_FREQUENCY_TEST BEACON_AURA_STALE_PACKET_EXPIRY_VERIFIED restorationOnly=true idle=false timeoutTicks=100");
+            "BLACK_FREQUENCY_TEST BEACON_AURA_STALE_PACKET_EXPIRY_VERIFIED restorationOnly=true idle=false timeoutTicks={} idlePacketIntervalTicks={} marginTicks={}",
+            CLIENT_STATE_PACKET_TIMEOUT_TICKS,RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS,
+            RiftNetwork.CLIENT_STATE_PACKET_TIMEOUT_MARGIN_TICKS);
         com.mojang.logging.LogUtils.getLogger().info(
             "BLACK_FREQUENCY_TEST BEACON_AURA_POSITION_CACHE_VERIFIED packetUpdatesOnly=true blockPosAllocationsPerFrame=0 mismatchRejected=true");
         if(!beaconAuraCompletionFadeProfileLogged) {

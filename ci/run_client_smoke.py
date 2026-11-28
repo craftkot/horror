@@ -1064,7 +1064,7 @@ def verify_beacon_aura_source():
             or "BEACON_AURA_RESTORATION_VISIBILITY_VERIFIED zeroProgressRestoring=true completed=false" not in client
             or "hasActiveTimedClientState(progress,collapse,finaleTicks,restorationActive)" not in client
             or "isClientPacketStateStale(ticksSincePacket)" not in client
-            or "BEACON_AURA_STALE_PACKET_EXPIRY_VERIFIED restorationOnly=true idle=false timeoutTicks=100" not in client
+            or "BEACON_AURA_STALE_PACKET_EXPIRY_VERIFIED restorationOnly=true idle=false timeoutTicks=120 idlePacketIntervalTicks=100 marginTicks=20" not in client
             or "nextBeaconAuraCompletionFadeTicks(" not in client
             or "beaconAuraCompletionFadeTicks,wasRestoring,worldRestorationActive,collapsing,safeProgress)" not in client
             or "BEACON_AURA_COMPLETION_FADE_PROFILE_VERIFIED ticks=16 curve=quintic partialTick=true quarter={} midpoint={} threeQuarter={} c2Endpoints=true" not in client
@@ -4738,8 +4738,8 @@ def capture_test_world():
                     time.sleep(.25)
                     current=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else current
                 # Run the live camera-cull probe as soon as its safe-pad and first-edit
-                # fixtures exist. The client intentionally expires an inactive state packet
-                # after 100 ticks; the later terrain camera sweep can consume that lease and
+                # fixtures exist. The client expires an active state only after 120 ticks
+                # without an authoritative packet; the later terrain camera sweep can consume that lease and
                 # reset the mesh cache before three real skipped render passes are observed.
                 if (os.environ.get("BF_ISOLATED_TEST")=="1"
                         and not vertical_cull_probe_verified
@@ -4836,11 +4836,23 @@ def capture_test_world():
             if packet_interpolation_marker not in final_log:
                 print("WORLD_CAPTURE_FAIL: client did not interpolate finale ticks between authoritative state packets",flush=True)
                 return False
+            controller_source_path=ROOT/"addon"/"src"/"main"/"java"/"com"/"blackfrequency"/"rift"/"RiftController.java"
+            try:
+                controller_source=controller_source_path.read_text(encoding="utf-8",errors="replace")
+            except OSError as exc:
+                print(f"WORLD_CAPTURE_FAIL: could not read RiftController packet cadence source: {exc}",flush=True)
+                return False
+            if ("RiftNetwork.ACTIVE_STATE_PACKET_INTERVAL_TICKS" not in controller_source
+                    or "RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS" not in controller_source):
+                print("WORLD_CAPTURE_FAIL: server packet cadence is not shared with the client timeout contract",flush=True)
+                return False
             if ("private static float riftOpeningRamp(int ticks)" not in camera_source
                     or "return smootherstep01(ticks/(float)RIFT_OPENING_RAMP_TICKS);" not in camera_source
                     or "return collapse ? strength()*riftOpeningRamp(finaleTicks) : strength();" not in camera_source
                     or "private static int serverFinaleTicks;" not in camera_source
-                    or "private static final int RIFT_STATE_PACKET_INTERVAL_TICKS=10;" not in camera_source
+                    or "private static final int RIFT_STATE_PACKET_INTERVAL_TICKS=RiftNetwork.ACTIVE_STATE_PACKET_INTERVAL_TICKS;" not in camera_source
+                    or "RiftNetwork.IDLE_STATE_PACKET_INTERVAL_TICKS+RiftNetwork.CLIENT_STATE_PACKET_TIMEOUT_MARGIN_TICKS;" not in camera_source
+                    or "packetTimeoutCoversSlowestCadence" not in camera_source
                     or "private static int predictedFinaleTicks(int packetFinaleTicks,int packetAgeTicks)" not in camera_source
                     or "finaleTicks=predictedFinaleTicks(serverFinaleTicks,ticksSincePacket);" not in camera_source
                     or "ticksSincePacket=Math.min(CLIENT_STATE_PACKET_TIMEOUT_TICKS+1,ticksSincePacket+1);" not in camera_source):
