@@ -644,6 +644,44 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z):
             return match
     return None
 
+
+GROUND_MESH_RENDERED_RE=re.compile(
+    r"BLACK_FREQUENCY_GROUND_MESH_RENDERED segments=(\d+) arms=(\d+) anchorX=(-?\d+) anchorZ=(-?\d+) sampledColumns=(\d+) cacheHits=(\d+)"
+)
+
+def find_ground_mesh_for_anchor(log_text,anchor_x,anchor_z,after_offset=-1):
+    # Readiness is logged once per anchor, so a valid mesh can precede the first
+    # terrain edit. It must follow the authoritative finale-anchor marker and
+    # match the first edited column; the old spawn mesh must never satisfy it.
+    for match in reversed(list(GROUND_MESH_RENDERED_RE.finditer(log_text))):
+        if match.start()<=after_offset:
+            continue
+        if (int(match.group(1))>=MIN_GROUND_MESH_SEGMENTS
+                and int(match.group(2))>=MIN_GROUND_MESH_ARMS
+                and int(match.group(3))==anchor_x
+                and int(match.group(4))==anchor_z):
+            return match
+    return None
+
+_ground_mesh_anchor_probe_log="\n".join((
+    "BLACK_FREQUENCY_GROUND_MESH_RENDERED segments=87 arms=4 anchorX=0 anchorZ=0 sampledColumns=29 cacheHits=67",
+    "BLACK_FREQUENCY_TEST FINALE_ANCHOR_VALID x=512 z=512",
+    "BLACK_FREQUENCY_GROUND_MESH_RENDERED segments=30 arms=2 anchorX=512 anchorZ=512 sampledColumns=29 cacheHits=67",
+    "BLACK_FREQUENCY_TEST FIRST_BLOCK_REMOVED x=512 y=77 z=512 surfaceY=78 scanOrder=surface-first-center-out",
+))
+_ground_mesh_anchor_match=FINALE_ANCHOR_RE.search(_ground_mesh_anchor_probe_log)
+_ground_mesh_edit_match=FIRST_BLOCK_REMOVED_RE.search(_ground_mesh_anchor_probe_log)
+_ground_mesh_anchor_selected=find_ground_mesh_for_anchor(
+    _ground_mesh_anchor_probe_log,512,512,after_offset=_ground_mesh_anchor_match.start())
+if (_ground_mesh_anchor_match is None or _ground_mesh_edit_match is None
+        or _ground_mesh_anchor_selected is None
+        or _ground_mesh_anchor_selected.start()>=_ground_mesh_edit_match.start()):
+    raise RuntimeError("BLACK FREQUENCY active-anchor mesh must remain eligible when readiness precedes the first terrain edit")
+if find_ground_mesh_for_anchor(
+        _ground_mesh_anchor_probe_log,0,0,
+        after_offset=_ground_mesh_anchor_match.start()) is not None:
+    raise RuntimeError("BLACK FREQUENCY stale spawn mesh satisfied the active-anchor readiness gate")
+
 _fixture_sample_probe_log=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=510 sampleZ=512 groundY=74.01 plantX=510 plantZ=511 arm=0 segment=5 "
@@ -4037,9 +4075,16 @@ def capture_test_world():
                 aim=re.search(
                     r"BLACK_FREQUENCY_TEST BEACON_AIM_SET yaw=([-+0-9.eE]+) pitch=([-+0-9.eE]+)",
                     logs)
-                mesh=re.search(
-                    r"BLACK_FREQUENCY_GROUND_MESH_RENDERED segments=(\d+) arms=(\d+) anchorX=(-?\d+) anchorZ=(-?\d+) sampledColumns=(\d+) cacheHits=(\d+)",
-                    logs)
+                anchor_matches=list(FINALE_ANCHOR_RE.finditer(logs))
+                active_anchor=anchor_matches[-1] if anchor_matches else None
+                first_edit=FIRST_BLOCK_REMOVED_RE.search(logs)
+                mesh=None
+                if active_anchor and first_edit and active_anchor.start()<first_edit.start():
+                    active_anchor_x,active_anchor_z=map(int,active_anchor.groups())
+                    first_edit_anchor=(int(first_edit.group(1)),int(first_edit.group(3)))
+                    if first_edit_anchor==(active_anchor_x,active_anchor_z):
+                        mesh=find_ground_mesh_for_anchor(
+                            logs,active_anchor_x,active_anchor_z,after_offset=active_anchor.start())
                 pending_mesh=re.search(
                     r"BLACK_FREQUENCY_GROUND_MESH_PENDING segments=(\d+) arms=(\d+) requiredSegments=(\d+) requiredArms=(\d+)",
                     logs)
@@ -4432,24 +4477,22 @@ def capture_test_world():
                 safe_pad=re.search(
                     r"BLACK_FREQUENCY_TEST PLAYER_BEACON_SAFE_TELEPORT x=(-?\d+) y=(-?\d+) z=(-?\d+) support=solid fallDistance=0\.0",
                     current)
-                first_edit=re.search(
-                    r"BLACK_FREQUENCY_TEST FIRST_BLOCK_REMOVED x=(-?\d+) y=(-?\d+) z=(-?\d+)",
-                    current)
-                if not safe_pad or not first_edit:
+                first_edit=FIRST_BLOCK_REMOVED_RE.search(current)
+                anchor_matches=list(FINALE_ANCHOR_RE.finditer(current))
+                active_anchor=anchor_matches[-1] if anchor_matches else None
+                if (not safe_pad or not first_edit or not active_anchor
+                        or active_anchor.start()>=first_edit.start()):
                     return False
-                # Ignore the pre-event spawn mesh. Probe only after a mesh for the
-                # actual first fractured column has been rendered.
                 first_anchor_x=int(first_edit.group(1))
                 first_anchor_z=int(first_edit.group(3))
-                rendered_meshes=list(re.finditer(
-                    r"BLACK_FREQUENCY_GROUND_MESH_RENDERED segments=(\d+) arms=(\d+) anchorX=(-?\d+) anchorZ=(-?\d+)",
-                    current))
-                matching_mesh=next((match for match in reversed(rendered_meshes)
-                    if match.start()>first_edit.start()
-                    and int(match.group(1))>=MIN_GROUND_MESH_SEGMENTS
-                    and int(match.group(2))>=MIN_GROUND_MESH_ARMS
-                    and int(match.group(3))==first_anchor_x
-                    and int(match.group(4))==first_anchor_z),None)
+                active_anchor_x,active_anchor_z=map(int,active_anchor.groups())
+                if (first_anchor_x,first_anchor_z)!=(active_anchor_x,active_anchor_z):
+                    return False
+                # The renderer publishes readiness once per anchor. Its first valid
+                # mesh is often built after FINALE_ANCHOR_VALID but before the first
+                # block edit, so gate on the anchor event rather than edit ordering.
+                matching_mesh=find_ground_mesh_for_anchor(
+                    current,first_anchor_x,first_anchor_z,after_offset=active_anchor.start())
                 if matching_mesh is None:
                     return False
                 x,y,z=(int(value) for value in safe_pad.groups())
