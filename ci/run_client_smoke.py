@@ -525,14 +525,14 @@ def verify_deferred_restore_chunk_bounds_profile():
             or max(abs(spawn_chunk[0]),abs(spawn_chunk[1]))<=DEFERRED_INITIAL_SPAWN_TICKET_RADIUS):
         raise RuntimeError("BLACK FREQUENCY deferred anchor must clear the initial and relocated spawn-ticket halos")
     client_source=pathlib.Path(__file__).read_text(encoding="utf-8")
-    input_ready_match=re.search(r"^    def wait_for_isolated_client_input_ready\\(",client_source,re.M)
-    isolated_command_match=re.search(r"^    def send_isolated_chat_command\\(",client_source,re.M)
-    clipboard_paste_match=re.search(r"^def paste_isolated_chat_text\\(",client_source,re.M)
+    input_ready_match=re.search(r"^    def wait_for_isolated_client_input_ready\(",client_source,re.M)
+    isolated_command_match=re.search(r"^    def send_isolated_chat_command\(",client_source,re.M)
+    clipboard_paste_match=re.search(r"^def paste_isolated_chat_text\(",client_source,re.M)
     input_ready_start=input_ready_match.start() if input_ready_match else -1
     isolated_command_start=isolated_command_match.start() if isolated_command_match else -1
     clipboard_paste_start=clipboard_paste_match.start() if clipboard_paste_match else -1
     isolated_command_end=client_source.find("    def click(",isolated_command_start)
-    clipboard_paste_end=client_source.find("\\ndef ",clipboard_paste_start+1)
+    clipboard_paste_end=client_source.find("\ndef ",clipboard_paste_start+1)
     input_ready_body=(client_source[input_ready_start:isolated_command_start]
         if input_ready_start>=0 and isolated_command_start>input_ready_start else "")
     isolated_command_body=(client_source[isolated_command_start:isolated_command_end]
