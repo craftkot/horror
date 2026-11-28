@@ -807,13 +807,15 @@ def verify_deferred_restore_chunk_bounds_profile():
     beacon_click_body=(client_source[beacon_click_start:beacon_click_end]
         if beacon_click_start>=0 and beacon_click_end>beacon_click_start else "")
     beacon_aim_position=beacon_click_body.find("aim_camera_at_beacon(fresh_logs")
-    survival_restore_position=beacon_click_body.find(
-        '"/gamemode survival @s",',beacon_aim_position)
+    beacon_survival_guard_position=beacon_click_body.find(
+        "if not vertical_cull_probe_verified:",beacon_aim_position)
     physical_click_position=beacon_click_body.find('["xdotool","mousedown","3"]',beacon_aim_position)
     if (leaf_edge_spectator_command<0 or beacon_aim_position<0
-            or survival_restore_position<=beacon_aim_position
-            or physical_click_position<=survival_restore_position):
-        raise RuntimeError("BLACK FREQUENCY leaf-edge camera probe must keep fissure witness active and restore Survival before the physical click")
+            or "run_vertical_ground_cull_probe()" not in beacon_click_body[:beacon_aim_position]
+            or beacon_survival_guard_position<=beacon_aim_position
+            or physical_click_position<=beacon_survival_guard_position
+            or "Survival already server-verified by vertical cull probe" not in beacon_click_body):
+        raise RuntimeError("BLACK FREQUENCY physical beacon click must require the cull probe's server-acknowledged Survival state")
     stability_helper=client_source.find("    def wait_for_leaf_edge_camera_stability(")
     leaf_edge_camera_teleport=client_source.find('camera_command=f"/tp @s',leaf_edge_spectator_command)
     stable_pose_call=client_source.find("if not wait_for_leaf_edge_camera_stability(camera):",leaf_edge_camera_teleport)
@@ -3362,15 +3364,16 @@ def capture_test_world():
         if not aim_camera_at_beacon(fresh_logs,allow_disposable_teleport=isolated_camera_command):
             return
         if isolated_camera_command:
-            # The leaf-edge probe uses Creative rather than Spectator so the server
-            # continues emitting witness-gated ground fissure particles. Restore Survival
-            # only after the player has been returned to the verified beacon pad.
-            if not send_isolated_chat_command(
-                    "/gamemode survival @s",
-                    r"Set own game mode to Survival Mode",
-                    "restore Survival before the physical beacon interaction"):
+            # run_vertical_ground_cull_probe() is a prerequisite above and returns only
+            # after the integrated server acknowledges the Survival transition. The
+            # beacon aim helper may teleport/rotate but does not change game mode.
+            # Reissuing /gamemode survival is a no-op when already in Survival; vanilla
+            # emits no success feedback for that no-op, so waiting for an ack blocks the click.
+            if not vertical_cull_probe_verified:
+                print("WORLD_CAPTURE_FAIL: Survival was not verified by the vertical cull probe",flush=True)
                 return
-            print("WORLD_CAPTURE: restored Survival after camera probe; physicalInteraction=true",flush=True)
+            print("WORLD_CAPTURE: Survival already server-verified by vertical cull probe; skipping no-op mode command",
+                  "physicalInteraction=true",flush=True)
             print("WORLD_CAPTURE: isolated beacon aim set from server telemetry; following right-click remains physical",flush=True)
         beacon_aim_verified=True
         if beacon_attempts==0:
