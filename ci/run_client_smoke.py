@@ -468,7 +468,7 @@ def verify_deferred_restore_chunk_bounds_profile():
             or return_command<=travel_command or survival_command<=return_command):
         raise RuntimeError("BLACK FREQUENCY deferred travel must protect the player and restore Survival before the physical beacon test")
     leaf_edge_creative_command=client_source.find(
-        '"/gamemode creative @s",None,"enter creative for camera-facing leaf-edge probe"')
+        '"/gamemode creative @s",r"Set own game mode to Creative Mode","enter creative for camera-facing leaf-edge probe"')
     beacon_click_start=client_source.find("    def try_beacon_click(")
     beacon_click_end=client_source.find("\n    def ",beacon_click_start+1)
     beacon_click_body=(client_source[beacon_click_start:beacon_click_end]
@@ -3541,7 +3541,7 @@ def capture_test_world():
                             return
                     primary,first_fallback,alternate,camera=fixture_positions
                     if not send_isolated_chat_command(
-                            "/gamemode creative @s",None,"enter creative for camera-facing leaf-edge probe"):
+                            "/gamemode creative @s",r"Set own game mode to Creative Mode","enter creative for camera-facing leaf-edge probe"):
                         terrain_capture_failed=True
                         return
                     if not enable_creative_flight():
