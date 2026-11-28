@@ -12,6 +12,17 @@ MIN_GROUND_MESH_ARMS=2
 MAX_GROUND_MESH_ARMS=4
 GROUND_MESH_SAMPLES=96
 FISSURE_PARTICLE_SAMPLES=48
+# The isolated canopy probe performs several verified block edits, a spectator
+# camera rebuild, and a return to Survival before the player-view capture.
+# Reserve time for its 25s fallback check plus the real camera/beacon capture.
+LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS=25.0
+GROUND_FISSURE_CAPTURE_TIMEOUT_SECONDS=180.0
+GROUND_FISSURE_CAPTURE_POST_FIXTURE_RESERVE_SECONDS=45.0
+if (not math.isfinite(LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS)
+        or not math.isfinite(GROUND_FISSURE_CAPTURE_TIMEOUT_SECONDS)
+        or GROUND_FISSURE_CAPTURE_TIMEOUT_SECONDS
+            < LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS+GROUND_FISSURE_CAPTURE_POST_FIXTURE_RESERVE_SECONDS):
+    raise RuntimeError("BLACK FREQUENCY ground capture window cannot finish the leaf-edge and player-view probes")
 FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE=3.0
 FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE=12.0
 LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET=8.0
@@ -3959,7 +3970,7 @@ def capture_test_world():
                                "sampleOffset":(sample[0]-fixture_x,sample[1]-fixture_z),
                                "primaryBlocked":primary,"firstFallbackBlocked":first_fallback,
                                "alternateAir":alternate,"loadedOnly":True,"radius":48},flush=True)
-                    elif leaf_edge_fixture_seeded_at is not None and time.monotonic()-leaf_edge_fixture_seeded_at>25.0:
+                    elif leaf_edge_fixture_seeded_at is not None and time.monotonic()-leaf_edge_fixture_seeded_at>LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS:
                         terrain_capture_failed=True
                         print("WORLD_CAPTURE_FAIL: actual alternate leaf-edge fallback was not applied within 25 seconds",
                               {"fixture":leaf_edge_fixture_position,
@@ -4705,7 +4716,7 @@ def capture_test_world():
                 str(ROOT/"client-smoke-artifacts"/"world.png")],check=False)
             # Ground fracture starts after finale tick 260. Early 16-second frames
             # mostly show the sky; wait for actual terrain edits before final proof.
-            fracture_deadline=time.time()+90
+            fracture_deadline=time.time()+GROUND_FISSURE_CAPTURE_TIMEOUT_SECONDS
             fracture_seen=False
             sparse_test=os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
             while time.time()<fracture_deadline and p.poll() is None:
