@@ -14,6 +14,10 @@ GROUND_MESH_SAMPLES=96
 FISSURE_PARTICLE_SAMPLES=48
 FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE=3.0
 FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE=12.0
+LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET=8.0
+LEAF_EDGE_CAMERA_VERTICAL_LIFT=32.0
+LEAF_EDGE_CAMERA_EYE_HEIGHT=1.62
+LEAF_EDGE_CAMERA_TARGET_HEIGHT=0.5
 
 DEFERRED_RESTORE_RADIUS=48
 DEFERRED_RENDER_DISTANCE=4
@@ -257,8 +261,8 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
         return None
     camera_step_x=1 if (x&15)<=7 else -1
     camera_step_z=1 if (z&15)<=7 else -1
-    camera_x=x+0.5+camera_step_x*8.0
-    camera_z=z+0.5+camera_step_z*8.0
+    camera_x=x+0.5+camera_step_x*LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET
+    camera_z=z+0.5+camera_step_z*LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET
     camera_delta_x=camera_x-(x+0.5)
     camera_delta_z=camera_z-(z+0.5)
     primary=(x+camera_step_x,y+1,z+camera_step_z)
@@ -275,10 +279,10 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
         if abs(dx)>48 or abs(dz)>48 or dx*dx+dz*dz>48*48:
             return None
     camera_yaw=math.degrees(math.atan2(camera_delta_x,-camera_delta_z))
-    camera=(camera_x,y+32.0,camera_z,camera_yaw)
+    camera=(camera_x,y+LEAF_EDGE_CAMERA_VERTICAL_LIFT,camera_z,camera_yaw)
     camera_dx=camera[0]-anchor_x
     camera_dz=camera[2]-anchor_z
-    camera_vertical_delta=camera[1]+1.62-(y+0.5)
+    camera_vertical_delta=camera[1]+LEAF_EDGE_CAMERA_EYE_HEIGHT-(y+LEAF_EDGE_CAMERA_TARGET_HEIGHT)
     camera_distance_squared=(camera_dx*camera_dx+camera_dz*camera_dz
                              +camera_vertical_delta*camera_vertical_delta)
     if (not math.isfinite(camera_yaw) or camera_distance_squared>64*64
@@ -298,19 +302,34 @@ def leaf_edge_fixture_safe_origin(x,y,z,anchor_x,anchor_z):
     return x,y,z
 
 
+def leaf_edge_camera_pitch(camera):
+    if (not isinstance(camera,(tuple,list)) or len(camera)!=4
+            or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in camera)):
+        return None
+    if abs(float(camera[3]))>180.0:
+        return None
+    horizontal=math.hypot(LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET,LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET)
+    vertical=LEAF_EDGE_CAMERA_VERTICAL_LIFT+LEAF_EDGE_CAMERA_EYE_HEIGHT-LEAF_EDGE_CAMERA_TARGET_HEIGHT
+    if not math.isfinite(horizontal) or horizontal<=0.0 or not math.isfinite(vertical):
+        return None
+    pitch=math.degrees(math.atan2(vertical,horizontal))
+    return pitch if math.isfinite(pitch) and 0.0<=pitch<=90.0 else None
+
+
 def leaf_edge_fixture_camera_refresh_commands(camera):
     if (not isinstance(camera,(tuple,list)) or len(camera)!=4
             or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in camera)):
         return None
     x,y,z,yaw=camera
-    if abs(yaw)>180.0:
+    pitch=leaf_edge_camera_pitch(camera)
+    if pitch is None:
         return None
     refresh_y=y+2.0
     if refresh_y>319.0 or refresh_y< -64.0:
         return None
     return (
-        f"/tp @s {x:.1f} {refresh_y:.1f} {z:.1f} {yaw:.1f} 58.0",
-        f"/tp @s {x:.1f} {y:.1f} {z:.1f} {yaw:.1f} 58.0",
+        f"/tp @s {x:.1f} {refresh_y:.1f} {z:.1f} {yaw:.1f} {pitch:.4f}",
+        f"/tp @s {x:.1f} {y:.1f} {z:.1f} {yaw:.1f} {pitch:.4f}",
     )
 
 
@@ -319,9 +338,10 @@ def leaf_edge_camera_pose_expectation(camera):
             or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in camera)):
         return None
     x,y,z,yaw=camera
-    if abs(yaw)>180.0:
+    pitch=leaf_edge_camera_pitch(camera)
+    if pitch is None:
         return None
-    return (float(x),float(y)+1.62,float(z),float(yaw),58.0)
+    return (float(x),float(y)+LEAF_EDGE_CAMERA_EYE_HEIGHT,float(z),float(yaw),pitch)
 
 
 LEAF_EDGE_ALTERNATE_MARKER_RE=re.compile(
@@ -459,6 +479,9 @@ def verify_leaf_edge_fixture_command_profile():
     primary,first_fallback,alternate,camera=positions
     fixture_pose=leaf_edge_camera_pose_expectation(camera)
     safe_pad_pose=leaf_edge_camera_pose_expectation((519.5,77.0,515.5,camera[3]))
+    expected_pitch=leaf_edge_camera_pitch(camera)
+    expected_horizontal=math.hypot(LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET,LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET)
+    expected_vertical=LEAF_EDGE_CAMERA_VERTICAL_LIFT+LEAF_EDGE_CAMERA_EYE_HEIGHT-LEAF_EDGE_CAMERA_TARGET_HEIGHT
     sample_relative_marker=(
         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED "
         "x=513 z=512 cameraDeltaX=9.0 cameraDeltaZ=-9.0 "
@@ -470,11 +493,13 @@ def verify_leaf_edge_fixture_command_profile():
     sample_relative_match=LEAF_EDGE_ALTERNATE_MARKER_RE.fullmatch(sample_relative_marker)
     wrong_delta_match=LEAF_EDGE_ALTERNATE_MARKER_RE.fullmatch(
         sample_relative_marker.replace("cameraDeltaX=9.0","cameraDeltaX=8.0"))
-    if (fixture_pose is None or safe_pad_pose is None
+    if (fixture_pose is None or safe_pad_pose is None or expected_pitch is None
+            or not math.isclose(math.tan(math.radians(expected_pitch))*expected_horizontal,
+                                expected_vertical,rel_tol=0.0,abs_tol=1.0E-9)
             or leaf_edge_camera_pose_expectation((519.5,77.0,515.5)) is not None
-            or not all(math.isclose(fixture_pose[i],(522.5,107.62,526.5,135.0,58.0)[i],
+            or not all(math.isclose(fixture_pose[i],(522.5,107.62,526.5,135.0,expected_pitch)[i],
                                     rel_tol=0.0,abs_tol=1.0E-6) for i in range(5))
-            or not all(math.isclose(safe_pad_pose[i],(519.5,78.62,515.5,135.0,58.0)[i],
+            or not all(math.isclose(safe_pad_pose[i],(519.5,78.62,515.5,135.0,expected_pitch)[i],
                                     rel_tol=0.0,abs_tol=1.0E-6) for i in range(5))
             or sample_relative_match is None
             or not leaf_edge_alternate_marker_matches(
@@ -510,7 +535,9 @@ def verify_leaf_edge_fixture_command_profile():
     if (refresh_commands is None or len(refresh_commands)!=2
             or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in refresh_commands)
             or "108.0" not in refresh_commands[0] or "106.0" not in refresh_commands[1]
-            or "135.0" not in refresh_commands[0] or "135.0" not in refresh_commands[1]):
+            or "135.0" not in refresh_commands[0] or "135.0" not in refresh_commands[1]
+            or any(not math.isclose(float(command.split()[-1]),expected_pitch,
+                                    rel_tol=0.0,abs_tol=1.0E-4) for command in refresh_commands)):
         raise RuntimeError("BLACK FREQUENCY vertical mesh refresh command regression")
     commands=leaf_edge_fixture_commands(514,74,518,512,512)
     if commands is None:
@@ -532,7 +559,8 @@ def verify_leaf_edge_fixture_command_profile():
             or isolated_chat_command_body("/"+"x"*MAX_ISOLATED_CHAT_COMMAND_LENGTH) is not None):
         raise RuntimeError("BLACK FREQUENCY Minecraft chat command length boundary regression")
     print("CI_PROFILE: sample-relative alternate marker and spectator-to-survival pose verified",
-          "sampleOffset=1,1","loadedOnly=true","radius=48","returnPose=true",flush=True)
+          "sampleOffset=1,1","cameraPitch",round(expected_pitch,4),
+          "loadedOnly=true","radius=48","returnPose=true",flush=True)
     print("CI_PROFILE: mesh-local chunk-edge leaf fixture and chat-safe verification commands verified",
           "mutations=6","checks=3","maxCommandLength=256","verticalRefresh=2",
           "primary=515,75,519","firstFallback=515,75,518",
@@ -2499,19 +2527,14 @@ def capture_test_world():
                 and abs(current[1]-target_pitch)<=1.0):
             return current
         log_offset=latest.stat().st_size if latest.exists() else 0
-        focus_game()
-        # Open command chat with '/', then type only the command body. Opening
-        # with 't' leaves a literal leading t and turns '/tp' into plain chat.
-        key("/",focus=False)
-        time.sleep(0.12)
         command=camera_rotation_command(target_yaw,target_pitch)
-        typed=subprocess.run(
-            ["xdotool","type","--clearmodifiers","--delay","1",command],check=False)
-        if typed.returncode!=0:
-            print("WORLD_CAPTURE_FAIL: could not type exact disposable-world camera rotation",
+        # Reuse the proven T-chat + slash-prefixed input path. A literal '/' keysym
+        # is not present on every X11 keymap and can leave the following text in gameplay.
+        if not send_isolated_chat_command(
+                "/"+command,None,"set exact disposable-world camera rotation"):
+            print("WORLD_CAPTURE_FAIL: could not submit exact disposable-world camera rotation",
                   flush=True)
             return None
-        key("Return",focus=False)
         deadline=time.monotonic()+3.0
         while time.monotonic()<deadline and p.poll() is None:
             try:
@@ -2651,6 +2674,16 @@ def capture_test_world():
     if (exact_rotation_sample!="tp @s ~ ~ ~ 89.999985 35.247574"
             or exact_rotation_sample.startswith("/")):
         raise RuntimeError("BLACK FREQUENCY disposable camera rotation command-body regression")
+    camera_input_source=pathlib.Path(__file__).read_text(encoding="utf-8")
+    camera_sender_start=camera_input_source.find("    def set_camera_orientation_in_disposable_world(")
+    camera_sender_end=camera_input_source.find("\n    def aim_camera_at_beacon(",camera_sender_start+1)
+    camera_sender=(camera_input_source[camera_sender_start:camera_sender_end]
+                   if camera_sender_start>=0 and camera_sender_end>camera_sender_start else "")
+    if ("send_isolated_chat_command(\n                \"/\"+command,None," not in camera_sender
+            or 'key("/",focus=False)' in camera_sender
+            or '["xdotool","type","--clearmodifiers","--delay","1",command]' in camera_sender):
+        raise RuntimeError("BLACK FREQUENCY disposable camera rotation must use slash-safe isolated chat input")
+    print("WORLD_CAPTURE: disposable camera rotation uses slash-safe isolated chat input",flush=True)
     try:
         camera_rotation_command(0.0,float("nan"))
     except ValueError:
@@ -3848,7 +3881,12 @@ def capture_test_world():
                         terrain_capture_failed=True
                         return
                     print("WORLD_CAPTURE: Spectator camera selected for a collision-free, stable leaf-edge view",flush=True)
-                    camera_command=f"/tp @s {camera[0]:.1f} {camera[1]:.1f} {camera[2]:.1f} {camera[3]:.1f} 58.0"
+                    camera_pitch=leaf_edge_camera_pitch(camera)
+                    if camera_pitch is None:
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: leaf-edge camera pitch is invalid",flush=True)
+                        return
+                    camera_command=f"/tp @s {camera[0]:.1f} {camera[1]:.1f} {camera[2]:.1f} {camera[3]:.1f} {camera_pitch:.4f}"
                     if not send_isolated_chat_command(
                             camera_command,None,"position camera inside the candidate's loaded chunk, facing the fissure sample"):
                         terrain_capture_failed=True
