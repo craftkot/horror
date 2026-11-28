@@ -477,7 +477,7 @@ def verify_deferred_restore_chunk_bounds_profile():
     survival_restore_position=beacon_click_body.find(
         '"/gamemode survival @s",',beacon_aim_position)
     physical_click_position=beacon_click_body.find('["xdotool","mousedown","3"]',beacon_aim_position)
-    if (leaf_edge_creative_command<0 or beacon_aim_position<0
+    if (leaf_edge_spectator_command<0 or beacon_aim_position<0
             or survival_restore_position<=beacon_aim_position
             or physical_click_position<=survival_restore_position):
         raise RuntimeError("BLACK FREQUENCY leaf-edge camera probe must keep fissure witness active and restore Survival before the physical click")
