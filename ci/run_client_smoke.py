@@ -248,7 +248,7 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
         return None
     # Lift the spectator camera above the canopy while keeping its eye inside the
     # ground mesh's 64-block 3D envelope and its refresh teleport below build height.
-    if y < -63 or y > 275 or x==-(1<<31) or z==-(1<<31):
+    if y < -63 or y > 283 or x==-(1<<31) or z==-(1<<31):
         return None
     candidate_dx=x-anchor_x
     candidate_dz=z-anchor_z
@@ -275,7 +275,7 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
         if abs(dx)>48 or abs(dz)>48 or dx*dx+dz*dz>48*48:
             return None
     camera_yaw=math.degrees(math.atan2(camera_delta_x,-camera_delta_z))
-    camera=(camera_x,y+40.0,camera_z,camera_yaw)
+    camera=(camera_x,y+32.0,camera_z,camera_yaw)
     camera_dx=camera[0]-anchor_x
     camera_dz=camera[2]-anchor_z
     camera_vertical_delta=camera[1]+1.62-(y+0.5)
@@ -355,21 +355,21 @@ def verify_leaf_edge_fixture_command_profile():
     safe_positions=(leaf_edge_fixture_positions(
         safe_origin[0],safe_origin[1],safe_origin[2],512,512)
         if safe_origin is not None else None)
-    upper_bound_positions=leaf_edge_fixture_positions(514,275,511,512,512)
+    upper_bound_positions=leaf_edge_fixture_positions(514,283,511,512,512)
     if (upper_bound_positions is None or upper_bound_positions[3][1]!=315.0
-            or leaf_edge_fixture_positions(514,276,511,512,512) is not None):
+            or leaf_edge_fixture_positions(514,284,511,512,512) is not None):
         raise RuntimeError("BLACK FREQUENCY elevated canopy camera build-height boundary regression")
     if (safe_origin!=(514,74,511) or safe_positions is None
             or safe_positions[0]!=(515,75,510)
             or safe_positions[1]!=(515,75,511)
             or safe_positions[2]!=(514,75,510)
-            or safe_positions[3]!=(522.5,114.0,503.5,45.0)
+            or safe_positions[3]!=(522.5,106.0,503.5,45.0)
             or (math.floor(safe_positions[3][0])>>4)!=(safe_origin[0]>>4)
             or (math.floor(safe_positions[3][2])>>4)!=(safe_origin[2]>>4)
             or any((target[0]>>4)!=(safe_origin[0]>>4)
                    or (target[2]>>4)!=(safe_origin[2]>>4)
                    for target in safe_positions[:3])
-            or leaf_edge_fixture_safe_origin(514,276,511,512,512) is not None
+            or leaf_edge_fixture_safe_origin(514,284,511,512,512) is not None
             or leaf_edge_fixture_safe_origin(570,74,511,512,512) is not None):
         raise RuntimeError("BLACK FREQUENCY same-loaded-chunk leaf-edge origin regression")
     positions=leaf_edge_fixture_positions(514,74,518,512,512)
@@ -377,7 +377,7 @@ def verify_leaf_edge_fixture_command_profile():
         raise RuntimeError("BLACK FREQUENCY diagonal leaf-edge fixture was rejected")
     primary,first_fallback,alternate,camera=positions
     if (primary!=(515,75,519) or first_fallback!=(515,75,518)
-            or alternate!=(514,75,519) or camera!=(522.5,114.0,526.5,135.0)
+            or alternate!=(514,75,519) or camera!=(522.5,106.0,526.5,135.0)
             or leaf_edge_fixture_positions(520,74,518,512,512) is None
             or leaf_edge_fixture_positions(514,74,520,512,512) is None
             or leaf_edge_fixture_positions(514,314,518,512,512) is not None
@@ -402,7 +402,7 @@ def verify_leaf_edge_fixture_command_profile():
     refresh_commands=leaf_edge_fixture_camera_refresh_commands(camera)
     if (refresh_commands is None or len(refresh_commands)!=2
             or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in refresh_commands)
-            or "116.0" not in refresh_commands[0] or "114.0" not in refresh_commands[1]
+            or "108.0" not in refresh_commands[0] or "106.0" not in refresh_commands[1]
             or "135.0" not in refresh_commands[0] or "135.0" not in refresh_commands[1]):
         raise RuntimeError("BLACK FREQUENCY vertical mesh refresh command regression")
     commands=leaf_edge_fixture_commands(514,74,518,512,512)
@@ -427,7 +427,7 @@ def verify_leaf_edge_fixture_command_profile():
     print("CI_PROFILE: mesh-local chunk-edge leaf fixture and chat-safe verification commands verified",
           "mutations=6","checks=3","maxCommandLength=256","verticalRefresh=2",
           "primary=515,75,519","firstFallback=515,75,518",
-          "alternate=514,75,519","cameraDelta=8,8","cameraLift=40","loadedChunkOnly=true","radius=48",flush=True)
+          "alternate=514,75,519","cameraDelta=8,8","cameraLift=32","loadedChunkOnly=true","radius=48",flush=True)
 
 
 verify_stacked_plant_fixture_command_profile()
