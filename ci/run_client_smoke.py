@@ -52,6 +52,28 @@ def isolated_chat_input_payload(command):
     # commands in chat or drops the leading slash.
     return "t","/"+body
 
+def isolated_block_center_teleport_confirmation(player_name,x,y,z):
+    if (not isinstance(player_name,str) or not player_name
+            or any(type(value) is not int for value in (x,y,z))):
+        return None
+    response=(f"Teleported {player_name} to {x+0.5:.6f}, "
+              f"{float(y):.6f}, {z+0.5:.6f}")
+    return re.escape(response)
+
+def verify_isolated_block_center_teleport_confirmation_profile():
+    cases=(
+        ((7,67,-9),"Teleported EHTID_CI to 7.500000, 67.000000, -8.500000"),
+        ((-8,-63,12),"Teleported EHTID_CI to -7.500000, -63.000000, 12.500000"),
+    )
+    for coordinates,response in cases:
+        pattern=isolated_block_center_teleport_confirmation("EHTID_CI",*coordinates)
+        if pattern is None or re.search(pattern,response) is None:
+            raise RuntimeError("BLACK FREQUENCY block-center teleport acknowledgement regression")
+    if (isolated_block_center_teleport_confirmation("",7,67,-9) is not None
+            or isolated_block_center_teleport_confirmation("EHTID_CI",True,67,-9) is not None):
+        raise RuntimeError("BLACK FREQUENCY invalid block-center teleport acknowledgement was accepted")
+    print("ISOLATED_BLOCK_CENTER_TELEPORT_CONFIRMATION_PROFILE_VERIFIED positiveNegative=true blockCenter=true invalidRejected=true",flush=True)
+
 # The lower half is the sampled surface; only the upper half contributes to skippedPlants.
 STACKED_PLANT_FIXTURE_SKIPPED_PLANTS=1
 STACKED_PLANT_FIXTURE_PARTICLE_OFFSET=2.40
@@ -272,6 +294,7 @@ def verify_leaf_edge_fixture_command_profile():
 
 verify_stacked_plant_fixture_command_profile()
 verify_leaf_edge_fixture_command_profile()
+verify_isolated_block_center_teleport_confirmation_profile()
 
 if (isolated_chat_command_body("/setworldspawn 1024 64 1024")!="setworldspawn 1024 64 1024"
         or isolated_chat_command_body("/tp @s 512 120 512")!="tp @s 512 120 512"
@@ -3650,8 +3673,13 @@ def capture_test_world():
                     if not safe_pad_return:
                         return
                     player_x,player_y,player_z=map(int,safe_pad_return.groups())
-                    teleport_confirmation=(
-                        rf"Teleported EHTID_CI to {player_x}\.000000, {player_y}\.000000, {player_z}\.000000")
+                    teleport_confirmation=isolated_block_center_teleport_confirmation(
+                        "EHTID_CI",player_x,player_y,player_z)
+                    if teleport_confirmation is None:
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: safe-pad teleport coordinates are invalid",
+                              {"safePad":(player_x,player_y,player_z)},flush=True)
+                        return
                     if not send_isolated_chat_command(
                             f"/tp @s {player_x} {player_y} {player_z}",teleport_confirmation,
                             "return to the verified safe beacon pad after the spectator canopy probe"):

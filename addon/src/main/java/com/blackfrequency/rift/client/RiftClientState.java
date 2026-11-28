@@ -865,6 +865,10 @@ public final class RiftClientState {
         private static final int GROUND_CANOPY_ACCENT_PARTICLE_BUDGET=8;
         // Queue candidates while sampling, then emit only when the final mesh retains a nearby segment.
         private static final int GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET=32;
+        // Keep leaf-top foliage from consuming every slot before adjacent stacked plants are scanned.
+        private static final int GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE=8;
+        private static final int GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET=
+            GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET-GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE;
         // A rebuild inspects at most eighty unique neighboring canopy columns, in round-robin passes.
         private static final int GROUND_CANOPY_ACCENT_NEIGHBOR_SCAN_BUDGET=80;
         private static final int GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET=ARM_COUNT*SEGMENTS_PER_ARM;
@@ -2976,6 +2980,11 @@ public final class RiftClientState {
                 "BLACK_FREQUENCY_TEST GROUND_MESH_SURFACE_SEARCH_RANGE_VERIFIED renderRadius=64 searchBelow=64 searchAbove=8 bounded=true");
         }
 
+        private static boolean canQueueLeafTopCanopyAccent(int candidateCount) {
+            return candidateCount>=0
+                && candidateCount<GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET;
+        }
+
         private static boolean shouldQueueCanopyAccentCandidate(BlockState surface,
                 int blockX,int blockZ,int queued) {
             return surface!=null
@@ -3543,6 +3552,14 @@ public final class RiftClientState {
             boolean candidateBudgetRejected=!shouldQueueCanopyAccentCandidate(
                 plant,0,0,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
             boolean negativeCounterRejected=!shouldQueueCanopyAccentCandidate(plant,0,0,-1);
+            boolean leafTopReserveProfile=GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE==8
+                && GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET==24
+                && GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET
+                    +GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE==GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET
+                && canQueueLeafTopCanopyAccent(0)
+                && canQueueLeafTopCanopyAccent(GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET-1)
+                && !canQueueLeafTopCanopyAccent(GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET)
+                && !canQueueLeafTopCanopyAccent(-1);
             BlockState leaf=net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState();
             boolean leafSelected=shouldQueueCanopyAccentCandidate(leaf,0,0,0);
             boolean leafSparse=!shouldQueueCanopyAccentCandidate(leaf,1,1,0);
@@ -4012,7 +4029,7 @@ public final class RiftClientState {
             // Their bounded work still counts toward the ten-tick attempt interval.
             boolean zeroEmissionScanRecorded=nextCanopyAccentAttemptTick(110L,100L,12)==110L;
             boolean emptyScanPreservesAttempt=nextCanopyAccentAttemptTick(110L,100L,0)==100L;
-            if(!(selected && sparse && threeOfFourPattern && negativeCoordinatePattern && deterministic && candidateBudgetRejected && negativeCounterRejected
+            if(!(selected && sparse && threeOfFourPattern && negativeCoordinatePattern && deterministic && candidateBudgetRejected && negativeCounterRejected && leafTopReserveProfile
                 && rotationProfile && branchBalanceProfile && unevenBranchBalanceProfile && emissionThrottleProfile && dimensionSaltProfile
                 && zeroEmissionScanRecorded && emptyScanPreservesAttempt
                 && leafSelected && leafSparse && nonAccentSurfacesRejected && leafHeightBounded
@@ -4042,6 +4059,11 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_SELECTOR_PROFILE_VERIFIED budget={} candidateBudget={} selection=three-of-four-sparse plantOrLeafTop=true invalidRejected=true heightBounded=true segmentBounded=true",
                 GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE_PROFILE_VERIFIED leafTopBudget={} adjacentPlantReserve={} totalCandidateBudget={} particlesUnchanged=true",
+                GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET,
+                GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE,
+                GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_ACCENT_PROFILE_VERIFIED maxHeightAboveGround={} topLeafOnly=true exposedAirOrLiftedBush=true maxPlantLift={} loadedChunkOnly=true forceLoad=false heightmap=world_surface",
                 GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS);
@@ -4280,8 +4302,7 @@ public final class RiftClientState {
                 if(VERIFY_GROUND_MESH_PROFILES) groundCanopyAccentQueueInvalidRejected++;
                 return false;
             }
-            if(groundCanopyAccentCandidateCount<0
-                || groundCanopyAccentCandidateCount>=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET) {
+            if(!canQueueLeafTopCanopyAccent(groundCanopyAccentCandidateCount)) {
                 if(VERIFY_GROUND_MESH_PROFILES) groundCanopyAccentQueueBudgetRejected++;
                 return false;
             }
@@ -4420,8 +4441,7 @@ public final class RiftClientState {
                 if(VERIFY_GROUND_MESH_PROFILES) groundCanopyAccentQueueDuplicateRejected++;
                 return false;
             }
-            if(groundCanopyAccentCandidateCount<0
-                || groundCanopyAccentCandidateCount>=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET) {
+            if(!canQueueLeafTopCanopyAccent(groundCanopyAccentCandidateCount)) {
                 if(VERIFY_GROUND_MESH_PROFILES) groundCanopyAccentQueueBudgetRejected++;
                 return false;
             }
