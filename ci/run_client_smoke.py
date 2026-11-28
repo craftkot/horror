@@ -370,10 +370,17 @@ def leaf_edge_alternate_marker_matches(match,fixture_x,fixture_z,camera,anchor_x
     if (abs(sample_dx)>48 or abs(sample_dz)>48
             or sample_dx*sample_dx+sample_dz*sample_dz>48*48):
         return False
+    # The surface sample and adjacent plant can straddle one chunk edge.
+    # The renderer's loadedOnly marker proves each target chunk was already loaded;
+    # restrict targets to those two known chunks rather than requiring one chunk.
+    allowed_chunks={
+        (fixture_x>>4,fixture_z>>4),
+        (sample_x>>4,sample_z>>4),
+    }
     for target_x,target_y,target_z in (primary,first_fallback,alternate):
         dx=target_x-anchor_x
         dz=target_z-anchor_z
-        if ((target_x>>4)!=(sample_x>>4) or (target_z>>4)!=(sample_z>>4)
+        if ((target_x>>4,target_z>>4) not in allowed_chunks
                 or target_y < -64 or target_y > 319
                 or abs(dx)>48 or abs(dz)>48 or dx*dx+dz*dz>48*48):
             return False
