@@ -555,7 +555,8 @@ def verify_deferred_restore_chunk_bounds_profile():
             or "time.sleep(1.75)" not in isolated_command_body
             or "paste_isolated_chat_text(clipboard_text,key)" not in isolated_command_body
             or not clipboard_paste_body
-            or "subprocess.Popen(" not in clipboard_paste_body
+            or "process_factory=subprocess.Popen" not in clipboard_paste_body
+            or "process_factory(" not in clipboard_paste_body
             or '["xclip","-selection","clipboard","-i"]' not in clipboard_paste_body
             or '"-loops"' in clipboard_paste_body
             or "process.stdin.write(" not in clipboard_paste_body
