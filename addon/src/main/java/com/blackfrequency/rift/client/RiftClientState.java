@@ -2171,7 +2171,14 @@ public final class RiftClientState {
         private static long horizontalDistanceSquared(int blockX,int blockZ,int worldAnchorX,int worldAnchorZ) {
             long dx=(long)blockX-worldAnchorX;
             long dz=(long)blockZ-worldAnchorZ;
-            return dx*dx+dz*dz;
+            long absDx=Math.abs(dx),absDz=Math.abs(dz);
+            // The camera is bounded, but a malformed saved/network anchor can still
+            // produce deltas whose squares or sum overflow a signed long. Saturate
+            // instead of letting a negative distance bypass the 64-block cull.
+            if(absDx>3_037_000_499L || absDz>3_037_000_499L) return Long.MAX_VALUE;
+            long dxSquared=dx*dx,dzSquared=dz*dz;
+            return dxSquared>Long.MAX_VALUE-dzSquared
+                ? Long.MAX_VALUE : dxSquared+dzSquared;
         }
 
         // The ground mesh is useful only inside the same 64-block 3D envelope
@@ -2398,10 +2405,22 @@ public final class RiftClientState {
             boolean cameraInsideWhilePlayerOutside=
                 horizontalDistanceSquared(0,0,0,0)<=64L*64L
                 && horizontalDistanceSquared(65,0,0,0)>64L*64L;
+            long exactDistance=horizontalDistanceSquared(3,4,0,0);
+            long singleAxisOverflow=horizontalDistanceSquared(Integer.MAX_VALUE,0,Integer.MIN_VALUE,0);
+            long combinedOverflow=horizontalDistanceSquared(
+                Integer.MAX_VALUE,Integer.MAX_VALUE,-52_516_353,-52_516_353);
+            boolean overflowDistancesSaturated=singleAxisOverflow==Long.MAX_VALUE
+                && combinedOverflow==Long.MAX_VALUE
+                && !isWithinGroundRenderRange(singleAxisOverflow,0.0D)
+                && !isWithinGroundRenderRange(combinedOverflow,0.0D);
             if(GROUND_RENDER_RESUME_RADIUS!=62 || GROUND_RENDER_RESUME_RADIUS>=GROUND_RENDER_RADIUS
+                || exactDistance!=25L || !overflowDistancesSaturated
                 || !(center && horizontalBoundary && verticalBoundary && verticalOutside
                 && resumeBoundary && resumeOutside && horizontalOutside && nanRejected && infinityRejected))
                 throw new IllegalStateException("BLACK FREQUENCY ground mesh 3D range regression");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_MESH_DISTANCE_OVERFLOW_GUARD_VERIFIED exactDistance={} singleAxisSaturated=true combinedSaturated=true outOfRangeRejected=true",
+                exactDistance);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_MESH_VERTICAL_CULL_HYSTERESIS_PROFILE_VERIFIED cullRadius={} resumeRadius={} deadband={} boundary=true outsideRejected=true",
                 GROUND_RENDER_RADIUS,GROUND_RENDER_RESUME_RADIUS,
