@@ -950,6 +950,8 @@ public final class RiftClientState {
         private static final boolean[] GROUND_CANOPY_ACCENT_LEAF_TOP=new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         private static final int[] GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X=new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         private static final int[] GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z=new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
+        private static final boolean[] GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP=
+            new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         // Vanilla's transition dust animates each mote from a bright violet core to a deep purple edge.
         // Reuse one immutable-by-convention option; the per-rebuild particle budget remains eight.
         private static final Vector3f GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.62F,.26F,1.0F);
@@ -3453,8 +3455,11 @@ public final class RiftClientState {
                 if(VERIFY_GROUND_MESH_PROFILES && liftedAccent) {
                     boolean alreadyLogged=false;
                     for(int logged=0;logged<groundCanopyAccentLiftedLoggedCount;logged++) {
-                        if(GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X[logged]==x
-                            && GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z[logged]==z) {
+                        if(isSameCanopyAccentParticleLog(
+                                GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X[logged],
+                                GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z[logged],
+                                GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP[logged],
+                                x,z,leafTopAccent)) {
                             alreadyLogged=true;
                             break;
                         }
@@ -3463,6 +3468,7 @@ public final class RiftClientState {
                         int logged=groundCanopyAccentLiftedLoggedCount++;
                         GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X[logged]=x;
                         GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z[logged]=z;
+                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP[logged]=leafTopAccent;
                         if(leafTopAccent) {
                             com.mojang.logging.LogUtils.getLogger().info(
                                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED x={} y={} z={} skippedPlants={} scale={} loadedOnly=true radius=48 clientOnly=true",
@@ -3561,6 +3567,11 @@ public final class RiftClientState {
                 boolean adjacentPlantAccent,int skippedPlants) {
             if(skippedPlants<0 || skippedPlants>GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS) return false;
             return leafTopAccent || (adjacentPlantAccent && skippedPlants>0);
+        }
+
+        private static boolean isSameCanopyAccentParticleLog(
+                int loggedX,int loggedZ,boolean loggedLeafTop,int x,int z,boolean leafTopAccent) {
+            return loggedX==x && loggedZ==z && loggedLeafTop==leafTopAccent;
         }
 
         private static void verifyCanopyAccentProfile() {
@@ -3724,6 +3735,12 @@ public final class RiftClientState {
                 && isLiftedCanopyAccent(false,true,1)
                 && !isLiftedCanopyAccent(true,false,-1)
                 && !isLiftedCanopyAccent(true,false,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS+1);
+            boolean sourceAwareParticleLogProfile=
+                isSameCanopyAccentParticleLog(-10,-13,false,-10,-13,false)
+                && isSameCanopyAccentParticleLog(-10,-13,true,-10,-13,true)
+                && !isSameCanopyAccentParticleLog(-10,-13,false,-10,-13,true)
+                && !isSameCanopyAccentParticleLog(-10,-13,true,-10,-13,false)
+                && !isSameCanopyAccentParticleLog(-10,-13,false,-9,-13,false);
             long emissionEpoch=10L;
             long firstDimensionSalt=canopyAccentDimensionSalt("minecraft:overworld");
             long secondDimensionSalt=canopyAccentDimensionSalt("minecraft:the_nether");
@@ -4065,7 +4082,7 @@ public final class RiftClientState {
                 && candidateDedupProfile && leafTopUpgradeProfile && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
-                && leafTopMotionProfile
+                && leafTopMotionProfile && sourceAwareParticleLogProfile
                 && particleDriftProfile && particleColorTransitionProfile
                 && foliageClearanceProfile && canopyAccentHeadroomProfile
                 && plantClearanceProfile && leafAccentClearanceProfile && leafEdgeOffsetProfile
@@ -4083,6 +4100,8 @@ public final class RiftClientState {
             canopyAccentSelectorProfileLogged=true;
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_UPGRADE_PROFILE_VERIFIED sameColumn=true plantWins=true budgetIndependent=true existingPlantPreserved=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_DEDUP_PROFILE_VERIFIED sourceAware=true sameColumnDifferentSourceRetained=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_SELECTOR_PROFILE_VERIFIED budget={} candidateBudget={} selection=three-of-four-sparse plantOrLeafTop=true invalidRejected=true heightBounded=true segmentBounded=true",
                 GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
