@@ -246,22 +246,24 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
     values=(x,y,z,anchor_x,anchor_z)
     if any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1 for value in values):
         return None
-    # Keep the two-block refresh teleport inside build height as well as the camera.
+    # Keep the fixture on the sampled fissure column. Place the camera eight blocks
+    # toward the far edge of the same already-loaded chunk on each horizontal axis.
     if y < -63 or y > 297 or x==-(1<<31) or z==-(1<<31):
-        return None
-    # Camera is on +X/+Z and looks back along the negative diagonal. Java computes
-    # cameraDelta as camera minus particle, so all three blocked/clear cells must
-    # be on +X/+Z. Keep the camera and targets inside the candidate's loaded chunk.
-    if (x&15)>7 or (z&15)>7:
         return None
     candidate_dx=x-anchor_x
     candidate_dz=z-anchor_z
     if (abs(candidate_dx)>48 or abs(candidate_dz)>48
             or candidate_dx*candidate_dx+candidate_dz*candidate_dz>48*48):
         return None
-    primary=(x+1,y+1,z+1)
-    first_fallback=(x+1,y+1,z)
-    alternate=(x,y+1,z+1)
+    camera_step_x=1 if (x&15)<=7 else -1
+    camera_step_z=1 if (z&15)<=7 else -1
+    camera_x=x+0.5+camera_step_x*8.0
+    camera_z=z+0.5+camera_step_z*8.0
+    camera_delta_x=camera_x-(x+0.5)
+    camera_delta_z=camera_z-(z+0.5)
+    primary=(x+camera_step_x,y+1,z+camera_step_z)
+    first_fallback=(x+camera_step_x,y+1,z)
+    alternate=(x,y+1,z+camera_step_z)
     for target in (primary,first_fallback,alternate):
         if (target[0]<-(1<<31) or target[0]>(1<<31)-1
                 or target[1]<-64 or target[1]>319
@@ -272,10 +274,12 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
         dz=target[2]-anchor_z
         if abs(dx)>48 or abs(dz)>48 or dx*dx+dz*dz>48*48:
             return None
-    camera=(x+8.5,y+20.0,z+8.5)
+    camera_yaw=math.degrees(math.atan2(camera_delta_x,-camera_delta_z))
+    camera=(camera_x,y+20.0,camera_z,camera_yaw)
     camera_dx=camera[0]-anchor_x
     camera_dz=camera[2]-anchor_z
-    if camera_dx*camera_dx+camera_dz*camera_dz>64*64:
+    if (not math.isfinite(camera_yaw) or camera_dx*camera_dx+camera_dz*camera_dz>64*64
+            or (math.floor(camera[0])>>4)!=(x>>4) or (math.floor(camera[2])>>4)!=(z>>4)):
         return None
     return primary,first_fallback,alternate,camera
 
@@ -284,26 +288,26 @@ def leaf_edge_fixture_safe_origin(x,y,z,anchor_x,anchor_z):
     values=(x,y,z,anchor_x,anchor_z)
     if any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1 for value in values):
         return None
-    # The +8.5 camera offset and +1 fallback cells must stay in the candidate's
-    # already-loaded chunk. Snap backward only; never cross or load a chunk.
-    safe_x=x-max(0,(x&15)-7)
-    safe_z=z-max(0,(z&15)-7)
-    if leaf_edge_fixture_positions(safe_x,y,safe_z,anchor_x,anchor_z) is None:
+    # Never relocate a sampled canopy column away from the fissure arm just to fit
+    # the camera. The camera and fallback cells are chosen inside this same chunk.
+    if leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z) is None:
         return None
-    return safe_x,y,safe_z
+    return x,y,z
 
 
 def leaf_edge_fixture_camera_refresh_commands(camera):
-    if (not isinstance(camera,(tuple,list)) or len(camera)!=3
+    if (not isinstance(camera,(tuple,list)) or len(camera)!=4
             or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in camera)):
         return None
-    x,y,z=camera
+    x,y,z,yaw=camera
+    if abs(yaw)>180.0:
+        return None
     refresh_y=y+2.0
     if refresh_y>319.0 or refresh_y< -64.0:
         return None
     return (
-        f"/tp @s {x:.1f} {refresh_y:.1f} {z:.1f} 135 58.0",
-        f"/tp @s {x:.1f} {y:.1f} {z:.1f} 135 58.0",
+        f"/tp @s {x:.1f} {refresh_y:.1f} {z:.1f} {yaw:.1f} 58.0",
+        f"/tp @s {x:.1f} {y:.1f} {z:.1f} {yaw:.1f} 58.0",
     )
 
 
@@ -348,13 +352,13 @@ def verify_leaf_edge_fixture_command_profile():
     safe_positions=(leaf_edge_fixture_positions(
         safe_origin[0],safe_origin[1],safe_origin[2],512,512)
         if safe_origin is not None else None)
-    if (safe_origin!=(514,74,503) or safe_positions is None
-            or safe_positions[0]!=(515,75,504)
-            or safe_positions[1]!=(515,75,503)
-            or safe_positions[2]!=(514,75,504)
-            or safe_positions[3]!=(522.5,94.0,511.5)
-            or (int(safe_positions[3][0])>>4)!=(safe_origin[0]>>4)
-            or (int(safe_positions[3][2])>>4)!=(safe_origin[2]>>4)
+    if (safe_origin!=(514,74,511) or safe_positions is None
+            or safe_positions[0]!=(515,75,510)
+            or safe_positions[1]!=(515,75,511)
+            or safe_positions[2]!=(514,75,510)
+            or safe_positions[3]!=(522.5,94.0,503.5,45.0)
+            or (math.floor(safe_positions[3][0])>>4)!=(safe_origin[0]>>4)
+            or (math.floor(safe_positions[3][2])>>4)!=(safe_origin[2]>>4)
             or any((target[0]>>4)!=(safe_origin[0]>>4)
                    or (target[2]>>4)!=(safe_origin[2]>>4)
                    for target in safe_positions[:3])
@@ -366,16 +370,33 @@ def verify_leaf_edge_fixture_command_profile():
         raise RuntimeError("BLACK FREQUENCY diagonal leaf-edge fixture was rejected")
     primary,first_fallback,alternate,camera=positions
     if (primary!=(515,75,519) or first_fallback!=(515,75,518)
-            or alternate!=(514,75,519) or camera!=(522.5,94.0,526.5)
-            or leaf_edge_fixture_positions(520,74,518,512,512) is not None
-            or leaf_edge_fixture_positions(514,74,520,512,512) is not None
+            or alternate!=(514,75,519) or camera!=(522.5,94.0,526.5,135.0)
+            or leaf_edge_fixture_positions(520,74,518,512,512) is None
+            or leaf_edge_fixture_positions(514,74,520,512,512) is None
             or leaf_edge_fixture_positions(514,314,518,512,512) is not None
             or leaf_edge_fixture_positions(570,74,518,512,512) is not None):
         raise RuntimeError("BLACK FREQUENCY diagonal leaf-edge fixture bounds regression")
+    for candidate in (positions,leaf_edge_fixture_positions(520,74,518,512,512),
+                      leaf_edge_fixture_positions(514,74,520,512,512)):
+        if (candidate is None
+                or any((point[0]>>4)!=(514>>4) or (point[2]>>4)!=(518>>4) for point in candidate[:3])
+                or (math.floor(candidate[3][0])>>4)!=(514>>4)
+                or (math.floor(candidate[3][2])>>4)!=(518>>4)):
+            raise RuntimeError("BLACK FREQUENCY chunk-edge camera/target escaped the loaded fixture chunk")
+    for local_x in range(16):
+        for local_z in range(16):
+            candidate=leaf_edge_fixture_positions(-32+local_x,74,-16+local_z,-32,-16)
+            if (candidate is None
+                    or any((point[0]>>4)!=((-32+local_x)>>4) or (point[2]>>4)!=((-16+local_z)>>4)
+                           for point in candidate[:3])
+                    or (math.floor(candidate[3][0])>>4)!=((-32+local_x)>>4)
+                    or (math.floor(candidate[3][2])>>4)!=((-16+local_z)>>4)):
+                raise RuntimeError("BLACK FREQUENCY negative-coordinate loaded-chunk camera profile regression")
     refresh_commands=leaf_edge_fixture_camera_refresh_commands(camera)
     if (refresh_commands is None or len(refresh_commands)!=2
             or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in refresh_commands)
-            or "96.0" not in refresh_commands[0] or "94.0" not in refresh_commands[1]):
+            or "96.0" not in refresh_commands[0] or "94.0" not in refresh_commands[1]
+            or "135.0" not in refresh_commands[0] or "135.0" not in refresh_commands[1]):
         raise RuntimeError("BLACK FREQUENCY vertical mesh refresh command regression")
     commands=leaf_edge_fixture_commands(514,74,518,512,512)
     if commands is None:
@@ -396,7 +417,7 @@ def verify_leaf_edge_fixture_command_profile():
     if (isolated_chat_command_body("/"+"x"*(MAX_ISOLATED_CHAT_COMMAND_LENGTH-1)) is None
             or isolated_chat_command_body("/"+"x"*MAX_ISOLATED_CHAT_COMMAND_LENGTH) is not None):
         raise RuntimeError("BLACK FREQUENCY Minecraft chat command length boundary regression")
-    print("CI_PROFILE: diagonal leaf-edge fixture cells and chat-safe verification commands verified",
+    print("CI_PROFILE: mesh-local chunk-edge leaf fixture and chat-safe verification commands verified",
           "mutations=6","checks=3","maxCommandLength=256","verticalRefresh=2",
           "primary=515,75,519","firstFallback=515,75,518",
           "alternate=514,75,519","cameraDelta=8,8","loadedChunkOnly=true","radius=48",flush=True)
@@ -1999,7 +2020,7 @@ def capture_test_world():
         pose_pattern=re.compile(
             r"BLACK_FREQUENCY_TEST CLIENT_CAMERA_POSE x=([-+0-9.eE]+) y=([-+0-9.eE]+) "
             r"z=([-+0-9.eE]+) yaw=([-+0-9.eE]+) pitch=([-+0-9.eE]+)")
-        expected=(camera[0],camera[1]+1.62,camera[2],135.0,58.0)
+        expected=(camera[0],camera[1]+1.62,camera[2],camera[3],58.0)
         deadline=time.monotonic()+timeout
         while time.monotonic()<deadline and p.poll() is None:
             current=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else ""
@@ -3707,9 +3728,9 @@ def capture_test_world():
                         terrain_capture_failed=True
                         return
                     print("WORLD_CAPTURE: Spectator camera selected for a collision-free, stable leaf-edge view",flush=True)
-                    camera_command=f"/tp @s {camera[0]:.1f} {camera[1]:.1f} {camera[2]:.1f} 135 58.0"
+                    camera_command=f"/tp @s {camera[0]:.1f} {camera[1]:.1f} {camera[2]:.1f} {camera[3]:.1f} 58.0"
                     if not send_isolated_chat_command(
-                            camera_command,None,"position camera on the +X/+Z side, looking back along the negative diagonal"):
+                            camera_command,None,"position camera inside the candidate's loaded chunk, facing the fissure sample"):
                         terrain_capture_failed=True
                         return
                     refresh_commands=leaf_edge_fixture_camera_refresh_commands(camera)
@@ -3763,14 +3784,15 @@ def capture_test_world():
                         r"primarySafe=false firstFallbackSafe=false alternateSafe=true loadedOnly=true radius=48"
                     )
                     alternate_match=None
+                    expected_camera_delta=(camera[0]-(fixture_x+0.5),camera[2]-(fixture_z+0.5))
                     for candidate_match in reversed(list(re.finditer(alternate_pattern,logs))):
                         if (int(candidate_match.group(1))==fixture_x
                                 and int(candidate_match.group(2))==fixture_z
                                 and tuple(map(int,candidate_match.groups()[4:7]))==primary
                                 and tuple(map(int,candidate_match.groups()[7:10]))==first_fallback
                                 and tuple(map(int,candidate_match.groups()[10:13]))==alternate
-                                and math.isclose(float(candidate_match.group(3)),8.0,rel_tol=0.0,abs_tol=0.15)
-                                and math.isclose(float(candidate_match.group(4)),8.0,rel_tol=0.0,abs_tol=0.15)):
+                                and math.isclose(float(candidate_match.group(3)),expected_camera_delta[0],rel_tol=0.0,abs_tol=0.15)
+                                and math.isclose(float(candidate_match.group(4)),expected_camera_delta[1],rel_tol=0.0,abs_tol=0.15)):
                             alternate_match=candidate_match
                             break
                     camera_pose_pattern=re.compile(
@@ -3786,7 +3808,7 @@ def capture_test_world():
                         and math.isclose(float(latest_camera_pose.group(1)),camera[0],rel_tol=0.0,abs_tol=0.15)
                         and math.isclose(float(latest_camera_pose.group(2)),camera[1]+1.62,rel_tol=0.0,abs_tol=0.15)
                         and math.isclose(float(latest_camera_pose.group(3)),camera[2],rel_tol=0.0,abs_tol=0.15)
-                        and math.isclose(float(latest_camera_pose.group(4)),135.0,rel_tol=0.0,abs_tol=1.0)
+                        and math.isclose(float(latest_camera_pose.group(4)),camera[3],rel_tol=0.0,abs_tol=1.0)
                         and math.isclose(float(latest_camera_pose.group(5)),58.0,rel_tol=0.0,abs_tol=1.0)
                     )
                     if alternate_match and camera_pose_verified:
