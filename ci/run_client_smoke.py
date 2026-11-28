@@ -802,7 +802,8 @@ def verify_deferred_restore_chunk_bounds_profile():
         raise RuntimeError("BLACK FREQUENCY deferred travel must protect the player and restore Survival before the physical beacon test")
     leaf_edge_spectator_command=client_source.find(
         '"/gamemode spectator @s",r"Set own game mode to Spectator Mode","enter spectator for camera-facing leaf-edge probe"')
-    beacon_click_start=client_source.find("    def try_beacon_click(")
+    beacon_click_match=re.search(r"^    def try_beacon_click\\(",client_source,re.M)
+    beacon_click_start=beacon_click_match.start() if beacon_click_match else -1
     beacon_click_end=client_source.find("\n    def ",beacon_click_start+1)
     beacon_click_body=(client_source[beacon_click_start:beacon_click_end]
         if beacon_click_start>=0 and beacon_click_end>beacon_click_start else "")
