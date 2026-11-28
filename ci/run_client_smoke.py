@@ -314,6 +314,80 @@ def leaf_edge_fixture_camera_refresh_commands(camera):
     )
 
 
+def leaf_edge_camera_pose_expectation(camera):
+    if (not isinstance(camera,(tuple,list)) or len(camera)!=4
+            or any(not isinstance(value,(int,float)) or not math.isfinite(value) for value in camera)):
+        return None
+    x,y,z,yaw=camera
+    if abs(yaw)>180.0:
+        return None
+    return (float(x),float(y)+1.62,float(z),float(yaw),58.0)
+
+
+LEAF_EDGE_ALTERNATE_MARKER_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED "
+    r"x=(-?\d+) z=(-?\d+) cameraDeltaX=([-+0-9.eE]+) cameraDeltaZ=([-+0-9.eE]+) "
+    r"primaryTargetX=(-?\d+) primaryTargetY=(-?\d+) primaryTargetZ=(-?\d+) "
+    r"firstFallbackTargetX=(-?\d+) firstFallbackTargetY=(-?\d+) firstFallbackTargetZ=(-?\d+) "
+    r"alternateTargetX=(-?\d+) alternateTargetY=(-?\d+) alternateTargetZ=(-?\d+) "
+    r"primarySafe=false firstFallbackSafe=false alternateSafe=true loadedOnly=true radius=48"
+)
+
+
+def leaf_edge_alternate_marker_matches(match,fixture_x,fixture_z,camera,anchor_x,anchor_z):
+    if match is None or leaf_edge_camera_pose_expectation(camera) is None:
+        return False
+    sample_x,sample_z=map(int,match.groups()[:2])
+    if max(abs(sample_x-fixture_x),abs(sample_z-fixture_z))>2:
+        return False
+    expected_dx=camera[0]-(sample_x+.5)
+    expected_dz=camera[2]-(sample_z+.5)
+    actual_dx,actual_dz=map(float,match.groups()[2:4])
+    if (not math.isfinite(actual_dx) or not math.isfinite(actual_dz)
+            or expected_dx==0.0 or expected_dz==0.0
+            or not math.isclose(actual_dx,expected_dx,rel_tol=0.0,abs_tol=.15)
+            or not math.isclose(actual_dz,expected_dz,rel_tol=0.0,abs_tol=.15)):
+        return False
+    primary=tuple(map(int,match.groups()[4:7]))
+    first_fallback=tuple(map(int,match.groups()[7:10]))
+    alternate=tuple(map(int,match.groups()[10:13]))
+    target_y=primary[1]
+    step_x=1 if expected_dx>0.0 else -1
+    step_z=1 if expected_dz>0.0 else -1
+    expected_primary=(sample_x+step_x,target_y,sample_z+step_z)
+    expected_fallbacks={
+        (sample_x+step_x,target_y,sample_z),
+        (sample_x,target_y,sample_z+step_z),
+    }
+    if (primary!=expected_primary
+            or first_fallback not in expected_fallbacks
+            or alternate not in expected_fallbacks
+            or first_fallback==alternate
+            or first_fallback==primary or alternate==primary):
+        return False
+    sample_dx=sample_x-anchor_x
+    sample_dz=sample_z-anchor_z
+    if (abs(sample_dx)>48 or abs(sample_dz)>48
+            or sample_dx*sample_dx+sample_dz*sample_dz>48*48):
+        return False
+    for target_x,target_y,target_z in (primary,first_fallback,alternate):
+        dx=target_x-anchor_x
+        dz=target_z-anchor_z
+        if ((target_x>>4)!=(sample_x>>4) or (target_z>>4)!=(sample_z>>4)
+                or target_y < -64 or target_y > 319
+                or abs(dx)>48 or abs(dz)>48 or dx*dx+dz*dz>48*48):
+            return False
+    return True
+
+
+def find_leaf_edge_alternate_marker(log_text,fixture_x,fixture_z,camera,anchor_x,anchor_z):
+    for match in reversed(list(LEAF_EDGE_ALTERNATE_MARKER_RE.finditer(log_text))):
+        if leaf_edge_alternate_marker_matches(
+                match,fixture_x,fixture_z,camera,anchor_x,anchor_z):
+            return match
+    return None
+
+
 def leaf_edge_fixture_commands(x,y,z,anchor_x,anchor_z):
     positions=leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z)
     if positions is None:
@@ -376,6 +450,32 @@ def verify_leaf_edge_fixture_command_profile():
     if positions is None:
         raise RuntimeError("BLACK FREQUENCY diagonal leaf-edge fixture was rejected")
     primary,first_fallback,alternate,camera=positions
+    fixture_pose=leaf_edge_camera_pose_expectation(camera)
+    safe_pad_pose=leaf_edge_camera_pose_expectation((519.5,77.0,515.5,camera[3]))
+    sample_relative_marker=(
+        "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED "
+        "x=513 z=512 cameraDeltaX=9.0 cameraDeltaZ=-9.0 "
+        "primaryTargetX=514 primaryTargetY=78 primaryTargetZ=511 "
+        "firstFallbackTargetX=514 firstFallbackTargetY=78 firstFallbackTargetZ=512 "
+        "alternateTargetX=513 alternateTargetY=78 alternateTargetZ=511 "
+        "primarySafe=false firstFallbackSafe=false alternateSafe=true loadedOnly=true radius=48"
+    )
+    sample_relative_match=LEAF_EDGE_ALTERNATE_MARKER_RE.fullmatch(sample_relative_marker)
+    wrong_delta_match=LEAF_EDGE_ALTERNATE_MARKER_RE.fullmatch(
+        sample_relative_marker.replace("cameraDeltaX=9.0","cameraDeltaX=8.0"))
+    if (fixture_pose is None or safe_pad_pose is None
+            or leaf_edge_camera_pose_expectation((519.5,77.0,515.5)) is not None
+            or not all(math.isclose(fixture_pose[i],(522.5,107.62,526.5,135.0,58.0)[i],
+                                    rel_tol=0.0,abs_tol=1.0E-6) for i in range(5))
+            or not all(math.isclose(safe_pad_pose[i],(519.5,78.62,515.5,135.0,58.0)[i],
+                                    rel_tol=0.0,abs_tol=1.0E-6) for i in range(5))
+            or sample_relative_match is None
+            or not leaf_edge_alternate_marker_matches(
+                sample_relative_match,514,511,(522.5,106.0,503.5,45.0),512,512)
+            or wrong_delta_match is None
+            or leaf_edge_alternate_marker_matches(
+                wrong_delta_match,514,511,(522.5,106.0,503.5,45.0),512,512)):
+        raise RuntimeError("BLACK FREQUENCY spectator return/sample-relative leaf-edge marker regression")
     if (primary!=(515,75,519) or first_fallback!=(515,75,518)
             or alternate!=(514,75,519) or camera!=(522.5,106.0,526.5,135.0)
             or leaf_edge_fixture_positions(520,74,518,512,512) is None
@@ -424,6 +524,8 @@ def verify_leaf_edge_fixture_command_profile():
     if (isolated_chat_command_body("/"+"x"*(MAX_ISOLATED_CHAT_COMMAND_LENGTH-1)) is None
             or isolated_chat_command_body("/"+"x"*MAX_ISOLATED_CHAT_COMMAND_LENGTH) is not None):
         raise RuntimeError("BLACK FREQUENCY Minecraft chat command length boundary regression")
+    print("CI_PROFILE: sample-relative alternate marker and spectator-to-survival pose verified",
+          "sampleOffset=1,1","loadedOnly=true","radius=48","returnPose=true",flush=True)
     print("CI_PROFILE: mesh-local chunk-edge leaf fixture and chat-safe verification commands verified",
           "mutations=6","checks=3","maxCommandLength=256","verticalRefresh=2",
           "primary=515,75,519","firstFallback=515,75,518",
@@ -2027,7 +2129,9 @@ def capture_test_world():
         pose_pattern=re.compile(
             r"BLACK_FREQUENCY_TEST CLIENT_CAMERA_POSE x=([-+0-9.eE]+) y=([-+0-9.eE]+) "
             r"z=([-+0-9.eE]+) yaw=([-+0-9.eE]+) pitch=([-+0-9.eE]+)")
-        expected=(camera[0],camera[1]+1.62,camera[2],camera[3],58.0)
+        expected=leaf_edge_camera_pose_expectation(camera)
+        if expected is None:
+            return False
         deadline=time.monotonic()+timeout
         while time.monotonic()<deadline and p.poll() is None:
             current=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else ""
@@ -3512,6 +3616,7 @@ def capture_test_world():
             leaf_edge_fixture_seeded=False
             leaf_edge_fixture_verified=False
             leaf_edge_fixture_position=None
+            leaf_edge_fixture_camera=None
             leaf_edge_fixture_anchor=None
             leaf_edge_fixture_seeded_at=None
             leaf_edge_camera_returned_to_survival=False
@@ -3524,6 +3629,7 @@ def capture_test_world():
                 nonlocal canopy_fixture_seeded,canopy_fixture_verified,canopy_fixture_position,canopy_fixture_seeded_at
                 nonlocal leaf_edge_fixture_seeded,leaf_edge_fixture_verified,leaf_edge_fixture_position
                 nonlocal leaf_edge_fixture_anchor,leaf_edge_fixture_seeded_at,leaf_edge_camera_returned_to_survival
+                nonlocal leaf_edge_fixture_camera
                 # A server particle marker alone is not proof that the client can
                 # see the crack. Wait for the safe-pad teleport, then aim at the
                 # original surface coordinates before taking the screenshot.
@@ -3770,6 +3876,7 @@ def capture_test_world():
                     leaf_edge_fixture_seeded=True
                     leaf_edge_fixture_seeded_at=time.monotonic()
                     leaf_edge_fixture_position=(fixture_x,fixture_y,fixture_z)
+                    leaf_edge_fixture_camera=camera
                     leaf_edge_fixture_anchor=(anchor_x,anchor_z)
                     print("WORLD_CAPTURE: seeded deterministic leaf-edge alternate fixture",
                           {"sourceFixture":source_fixture,"fixture":leaf_edge_fixture_position,
@@ -3782,48 +3889,31 @@ def capture_test_world():
                     fixture_x,fixture_y,fixture_z=leaf_edge_fixture_position
                     primary,first_fallback,alternate,camera=leaf_edge_fixture_positions(
                         fixture_x,fixture_y,fixture_z,*leaf_edge_fixture_anchor)
-                    alternate_pattern=(
-                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED "
-                        r"x=(-?\d+) z=(-?\d+) cameraDeltaX=([-+0-9.eE]+) cameraDeltaZ=([-+0-9.eE]+) "
-                        r"primaryTargetX=(-?\d+) primaryTargetY=(-?\d+) primaryTargetZ=(-?\d+) "
-                        r"firstFallbackTargetX=(-?\d+) firstFallbackTargetY=(-?\d+) firstFallbackTargetZ=(-?\d+) "
-                        r"alternateTargetX=(-?\d+) alternateTargetY=(-?\d+) alternateTargetZ=(-?\d+) "
-                        r"primarySafe=false firstFallbackSafe=false alternateSafe=true loadedOnly=true radius=48"
-                    )
-                    alternate_match=None
-                    expected_camera_delta=(camera[0]-(fixture_x+0.5),camera[2]-(fixture_z+0.5))
-                    for candidate_match in reversed(list(re.finditer(alternate_pattern,logs))):
-                        if (int(candidate_match.group(1))==fixture_x
-                                and int(candidate_match.group(2))==fixture_z
-                                and tuple(map(int,candidate_match.groups()[4:7]))==primary
-                                and tuple(map(int,candidate_match.groups()[7:10]))==first_fallback
-                                and tuple(map(int,candidate_match.groups()[10:13]))==alternate
-                                and math.isclose(float(candidate_match.group(3)),expected_camera_delta[0],rel_tol=0.0,abs_tol=0.15)
-                                and math.isclose(float(candidate_match.group(4)),expected_camera_delta[1],rel_tol=0.0,abs_tol=0.15)):
-                            alternate_match=candidate_match
-                            break
+                    alternate_match=find_leaf_edge_alternate_marker(
+                        logs,fixture_x,fixture_z,camera,*leaf_edge_fixture_anchor)
                     camera_pose_pattern=re.compile(
                         r"BLACK_FREQUENCY_TEST CLIENT_CAMERA_POSE x=([-+0-9.eE]+) y=([-+0-9.eE]+) "
                         r"z=([-+0-9.eE]+) yaw=([-+0-9.eE]+) pitch=([-+0-9.eE]+)"
                     )
                     camera_pose_matches=list(camera_pose_pattern.finditer(logs))
                     latest_camera_pose=camera_pose_matches[-1] if camera_pose_matches else None
-                    # Camera.getPosition() is the rendered eye, 1.62 blocks above the /tp feet.
-                    # RiftSkyRenderer logs only when the rendered pose changes, so verify the latest pose.
+                    # Camera.getPosition() is the rendered eye, 1.62 blocks above /tp feet.
+                    expected_pose=leaf_edge_camera_pose_expectation(camera)
                     camera_pose_verified=(
                         latest_camera_pose is not None
-                        and math.isclose(float(latest_camera_pose.group(1)),camera[0],rel_tol=0.0,abs_tol=0.15)
-                        and math.isclose(float(latest_camera_pose.group(2)),camera[1]+1.62,rel_tol=0.0,abs_tol=0.15)
-                        and math.isclose(float(latest_camera_pose.group(3)),camera[2],rel_tol=0.0,abs_tol=0.15)
-                        and math.isclose(float(latest_camera_pose.group(4)),camera[3],rel_tol=0.0,abs_tol=1.0)
-                        and math.isclose(float(latest_camera_pose.group(5)),58.0,rel_tol=0.0,abs_tol=1.0)
+                        and expected_pose is not None
+                        and all(math.isclose(float(latest_camera_pose.group(i+1)),expected_pose[i],
+                                             rel_tol=0.0,abs_tol=.15 if i<3 else 1.0)
+                                for i in range(5))
                     )
                     if alternate_match and camera_pose_verified:
                         leaf_edge_fixture_verified=True
+                        sample=(int(alternate_match.group(1)),int(alternate_match.group(2)))
                         print("WORLD_CAPTURE: actual alternate leaf-edge fallback applied",
-                              {"fixture":leaf_edge_fixture_position,"primaryBlocked":primary,
-                               "firstFallbackBlocked":first_fallback,"alternateAir":alternate,
-                               "cameraDelta":(-8.0,-8.0),"loadedOnly":True,"radius":48},flush=True)
+                              {"fixture":leaf_edge_fixture_position,"sample":sample,
+                               "sampleOffset":(sample[0]-fixture_x,sample[1]-fixture_z),
+                               "primaryBlocked":primary,"firstFallbackBlocked":first_fallback,
+                               "alternateAir":alternate,"loadedOnly":True,"radius":48},flush=True)
                     elif leaf_edge_fixture_seeded_at is not None and time.monotonic()-leaf_edge_fixture_seeded_at>25.0:
                         terrain_capture_failed=True
                         print("WORLD_CAPTURE_FAIL: actual alternate leaf-edge fallback was not applied within 25 seconds",
@@ -3861,7 +3951,12 @@ def capture_test_world():
                         print("WORLD_CAPTURE_FAIL: could not restore Survival before the player-visible fissure capture",
                               flush=True)
                         return
-                    safe_pad_camera=(player_x+.5,player_y,player_z+.5)
+                    if leaf_edge_fixture_camera is None:
+                        terrain_capture_failed=True
+                        print("WORLD_CAPTURE_FAIL: persisted spectator camera pose is missing before Survival return",flush=True)
+                        return
+                    # Preserve the spectator camera's yaw/pitch while verifying the safe-pad teleport.
+                    safe_pad_camera=(player_x+.5,player_y,player_z+.5,leaf_edge_fixture_camera[3])
                     if not wait_for_leaf_edge_camera_stability(safe_pad_camera):
                         terrain_capture_failed=True
                         print("WORLD_CAPTURE_FAIL: Survival camera did not return to the verified beacon pad",
