@@ -2811,7 +2811,8 @@ def capture_test_world():
     camera_sender_end=camera_input_source.find("\n    def aim_camera_at_beacon(",camera_sender_start+1)
     camera_sender=(camera_input_source[camera_sender_start:camera_sender_end]
                    if camera_sender_start>=0 and camera_sender_end>camera_sender_start else "")
-    if ("send_isolated_chat_command(\n                \"/\"+command,None," not in camera_sender
+    if ('"/"+command,r"Teleported .* to ",' not in camera_sender
+            or '"set exact disposable-world camera rotation",timeout=10.0' not in camera_sender
             or 'key("/",focus=False)' in camera_sender
             or '["xdotool","type","--clearmodifiers","--delay","1",command]' in camera_sender):
         raise RuntimeError("BLACK FREQUENCY disposable camera rotation must use slash-safe isolated chat input")
@@ -6727,7 +6728,7 @@ def capture_test_world():
                     or "boolean sourceChunkPrevalidated" not in camera_source
                     or "private static boolean shouldProbeCanopyAccentTargetChunk(int targetX,int targetZ," not in camera_source
                     or "return !sourceChunkPrevalidated" not in camera_source
-                                        or "shouldProbeCanopyAccentTargetChunk(" not in camera_source
+                    or "shouldProbeCanopyAccentTargetChunk(" not in camera_source
                     or "targetX,targetZ,sourceX,sourceZ,sourceChunkPrevalidated)" not in camera_source
                     or "worldAnchorX,worldAnchorZ,x,z,true))" not in camera_source
                     or "GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT=1.05D;" not in camera_source
