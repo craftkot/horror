@@ -3187,21 +3187,30 @@ public final class RiftClientState {
         }
 
         // Never query an adjacent column until its chunk is already loaded; only an air cell can receive the offset.
+        // The candidate loop has already checked the source chunk. Reuse that proof for targets
+        // in the same chunk, but probe a neighboring chunk before any block-state access.
+        private static boolean shouldProbeCanopyAccentTargetChunk(int targetX,int targetZ,
+                int sourceX,int sourceZ,boolean sourceChunkPrevalidated) {
+            return !sourceChunkPrevalidated
+                || (targetX>>4)!=(sourceX>>4)
+                || (targetZ>>4)!=(sourceZ>>4);
+        }
+
         private static boolean isCanopyAccentLeafEdgeTargetSafe(Level level,int targetX,int targetY,int targetZ,
                 int worldAnchorX,int worldAnchorZ) {
             return isCanopyAccentLeafEdgeTargetSafe(
-                level,targetX,targetY,targetZ,worldAnchorX,worldAnchorZ,false);
+                level,targetX,targetY,targetZ,worldAnchorX,worldAnchorZ,targetX,targetZ,false);
         }
 
-        // sourceChunkPrevalidated is only used for a same-column vertical fallback after the
-        // candidate loop has already confirmed that sourceX/sourceZ belongs to a loaded chunk.
         private static boolean isCanopyAccentLeafEdgeTargetSafe(Level level,int targetX,int targetY,int targetZ,
-                int worldAnchorX,int worldAnchorZ,boolean sourceChunkPrevalidated) {
+                int worldAnchorX,int worldAnchorZ,int sourceX,int sourceZ,boolean sourceChunkPrevalidated) {
             if(level==null || targetY<level.getMinBuildHeight() || targetY>=level.getMaxBuildHeight()
                 || !isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)) return false;
             SURFACE_CURSOR.set(targetX,targetY,targetZ);
             if(!level.getWorldBorder().isWithinBounds(SURFACE_CURSOR)) return false;
-            if((!sourceChunkPrevalidated && !level.hasChunk(targetX>>4,targetZ>>4))) return false;
+            if(shouldProbeCanopyAccentTargetChunk(
+                    targetX,targetZ,sourceX,sourceZ,sourceChunkPrevalidated)
+                    && !level.hasChunk(targetX>>4,targetZ>>4)) return false;
             return level.getBlockState(SURFACE_CURSOR).isAir();
         }
 
@@ -3217,7 +3226,7 @@ public final class RiftClientState {
 
         private static boolean isCanopyAccentLeafEdgeOffsetSafe(Level level,
                 double particleX,double accentY,double particleZ,double offsetX,double offsetZ,
-                int worldAnchorX,int worldAnchorZ) {
+                int worldAnchorX,int worldAnchorZ,int sourceX,int sourceZ) {
             if(level==null || !Double.isFinite(particleX) || !Double.isFinite(accentY)
                 || !Double.isFinite(particleZ) || !Double.isFinite(offsetX) || !Double.isFinite(offsetZ)
                 || Math.abs(offsetX)>GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET
@@ -3231,7 +3240,7 @@ public final class RiftClientState {
                 || targetYValue<Integer.MIN_VALUE || targetYValue>Integer.MAX_VALUE
                 || targetZValue<Integer.MIN_VALUE || targetZValue>Integer.MAX_VALUE) return false;
             return isCanopyAccentLeafEdgeTargetSafe(level,(int)targetXValue,(int)targetYValue,
-                (int)targetZValue,worldAnchorX,worldAnchorZ);
+                (int)targetZValue,worldAnchorX,worldAnchorZ,sourceX,sourceZ,true);
         }
 
         // A blocked horizontal edge gets one vertical alternative in the same column.
@@ -3458,7 +3467,7 @@ public final class RiftClientState {
                         int primaryTargetZ=(int)Math.floor(particleZ+leafEdgeOffsetZ);
                         boolean primaryTargetSafe=isCanopyAccentLeafEdgeOffsetSafe(level,
                             particleX,accentY,particleZ,leafEdgeOffsetX,leafEdgeOffsetZ,
-                            worldAnchorX,worldAnchorZ);
+                            worldAnchorX,worldAnchorZ,x,z);
                         boolean edgeTargetSafe=primaryTargetSafe;
                         boolean leafEdgeFallbackUsed=false;
                         if(!primaryTargetSafe) {
@@ -3477,7 +3486,7 @@ public final class RiftClientState {
                                 int firstFallbackTargetZ=(int)Math.floor(particleZ+leafEdgeOffsetZ);
                                 boolean firstFallbackTargetSafe=isCanopyAccentLeafEdgeOffsetSafe(level,
                                     particleX,accentY,particleZ,leafEdgeOffsetX,leafEdgeOffsetZ,
-                                    worldAnchorX,worldAnchorZ);
+                                    worldAnchorX,worldAnchorZ,x,z);
                                 edgeTargetSafe=firstFallbackTargetSafe;
                                 leafEdgeFallbackUsed=firstFallbackTargetSafe;
                                 if(!firstFallbackTargetSafe) {
@@ -3496,7 +3505,7 @@ public final class RiftClientState {
                                         int alternateTargetZ=(int)Math.floor(particleZ+leafEdgeOffsetZ);
                                         boolean alternateTargetSafe=isCanopyAccentLeafEdgeOffsetSafe(level,
                                             particleX,accentY,particleZ,leafEdgeOffsetX,leafEdgeOffsetZ,
-                                            worldAnchorX,worldAnchorZ);
+                                            worldAnchorX,worldAnchorZ,x,z);
                                         edgeTargetSafe=alternateTargetSafe;
                                         leafEdgeFallbackUsed=alternateTargetSafe;
                                         if(alternateTargetSafe) {
@@ -3525,7 +3534,7 @@ public final class RiftClientState {
                                 double targetYValue=Math.floor(verticalFallbackY);
                                 if(targetYValue>=Integer.MIN_VALUE && targetYValue<=Integer.MAX_VALUE
                                     && isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z,
-                                        worldAnchorX,worldAnchorZ,true)) {
+                                        worldAnchorX,worldAnchorZ,x,z,true)) {
                                     accentY=verticalFallbackY;
                                     leafEdgeVerticalFallbacksApplied++;
                                     if(VERIFY_GROUND_MESH_PROFILES
@@ -4011,6 +4020,13 @@ public final class RiftClientState {
                 && isCanopyAccentLeafEdgeTargetWithinRadius(48,0,0,0)
                 && !isCanopyAccentLeafEdgeTargetWithinRadius(49,0,0,0)
                 && !isCanopyAccentLeafEdgeTargetWithinRadius(34,34,0,0);
+            boolean chunkProbeReuseProfile=
+                !shouldProbeCanopyAccentTargetChunk(7,4,6,3,true)
+                && shouldProbeCanopyAccentTargetChunk(16,4,15,4,true)
+                && shouldProbeCanopyAccentTargetChunk(7,16,7,15,true)
+                && shouldProbeCanopyAccentTargetChunk(7,4,6,3,false)
+                && shouldProbeCanopyAccentTargetChunk(0,-1,-1,-1,true)
+                && !shouldProbeCanopyAccentTargetChunk(-15,-15,-16,-16,true);
             Vec3 leafEdgeProfileCamera=new Vec3(8.5D,70.0D,8.5D);
             boolean leafEdgeLiftedSourceProfile=
                 shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(true,false,0),leafEdgeProfileCamera)
@@ -4335,6 +4351,7 @@ public final class RiftClientState {
                 && particleDriftProfile && particleColorTransitionProfile
                 && foliageClearanceProfile && canopyAccentHeadroomProfile
                 && plantClearanceProfile && leafAccentClearanceProfile && foliageVisibilityProfile && leafEdgeOffsetProfile
+                && chunkProbeReuseProfile
                 && leafEdgeClearanceProfile
                 && leafEdgeLiftedSourceProfile && leafEdgeFallbackProfile && leafEdgeAlternateCellProfile
                 && leafEdgeVerticalFallbackProfile
@@ -4434,6 +4451,8 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET,GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE,
                 GROUND_CANOPY_ACCENT_VERTICAL_OFFSET+GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET,
                 GROUND_CANOPY_ACCENT_PARTICLE_BUDGET);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CHUNK_PROBE_REUSE_VERIFIED sameChunkProbeSkipped=true crossChunkProbeRequired=true unvalidatedProbeRequired=true negativeBoundary=true loadedOnly=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET_PROFILE_VERIFIED maxOffset={} dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET);
