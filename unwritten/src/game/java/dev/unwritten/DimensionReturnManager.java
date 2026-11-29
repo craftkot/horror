@@ -165,7 +165,7 @@ final class DimensionReturnManager {
    }else if(pending.age()+1>=CHUNK_WAIT_TICKS){
     finish(entry.getKey(),pending,Attempt.WAITING);
     iterator.remove();
-   }else entry.setValue(new PendingReturn(player,pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
+   }else entry.setValue(new PendingReturn(player,pending.source(),pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
   }
  }
 
