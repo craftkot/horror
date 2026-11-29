@@ -20,12 +20,12 @@ final class StoryShrineFeatures {
   int minX=(chunkX<<4)+6,minZ=(chunkZ<<4)+6;
   for(int x=minX;x<=minX+4;x++)for(int z=minZ;z<=minZ+4;z++){
    int surfaceY=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(x,level.getMinY(),z)).getY();
-   if(level.isOutsideBuildHeight(surfaceY)||level.isOutsideBuildHeight(surfaceY+3))continue;
+   if(level.isOutsideBuildHeight(surfaceY)||level.isOutsideBuildHeight(surfaceY+4))continue;
    boolean flat=true;
    for(int dx=-2;dx<=2&&flat;dx++)for(int dz=-2;dz<=2;dz++){
     BlockPos floor=new BlockPos(x+dx,surfaceY-1,z+dz);
     if(level.isOutsideBuildHeight(floor)||!level.getBlockState(floor).isSolidRender()||!level.getFluidState(floor).isEmpty()){flat=false;break;}
-    for(int dy=0;dy<=3;dy++){
+    for(int dy=0;dy<=4;dy++){
      BlockPos clear=floor.above(dy+1);
      if(!level.getBlockState(clear).isAir()||!level.getFluidState(clear).isEmpty()){flat=false;break;}
     }
