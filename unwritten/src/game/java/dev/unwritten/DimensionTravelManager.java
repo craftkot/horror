@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -34,6 +35,12 @@ final class DimensionTravelManager {
  private final Map<UUID,Pending> pending=new HashMap<>();
  void onServerStarted(ServerStartedEvent event){
   var server=event.getServer();
+  // Mojang's isolated GameTestServer deliberately creates only its test Overworld;
+  // the normal dedicated-server job validates the mod's data-pack dimensions.
+  if(server instanceof GameTestServer){
+   LogUtils.getLogger().info("Skipping story-dimension bootstrap in isolated GameTestServer; dedicated-server validation covers it.");
+   return;
+  }
   for(String destination:List.of("help","sacrifice")){
    String id=DimensionTravelPolicy.dimensionId(destination).orElseThrow();
    ServerLevel level=resolve(server,id);

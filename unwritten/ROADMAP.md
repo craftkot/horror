@@ -29,9 +29,9 @@ Active development branch: `the-unwritten-26.3`
 - Story-structure placement checks `mayInteract` for every block and uses a two-phase versioned write-ahead journal: durable block-ID intent before placement, then final block-state confirmation after all neighbor updates. Recovery processes only the latest entry per position, preserves same-block player edits, and remains compatible with v1 journals. Verify claim-mod compatibility and test forced-crash recovery.
 - A dedicated `unwritten:stalker` entity type now owns chase lifecycle and registration; its first renderer now uses a deterministic generated pixel-art texture but still reuses the vanilla husk model. Custom geometry, animation and sound assets remain in progress.
 - Optional Essential integration through a supported, local opt-in API.
-- GameTests authored for transient Stalker registration, Help-entry/return, Help-to-Sacrifice origin preservation, two-player anchor isolation, login/respawn recovery, and both multi-room shrine feature layouts; latest CI execution is pending.
+- GameTests execute Stalker registration and both multi-room shrine feature layouts. Player dimension round-trip, multiplayer anchor isolation, and login/respawn recovery remain unverified integration scenarios.
 - Client-rendering smoke test, a real in-game death/reconnect cycle, and third-party claim-mod compatibility.
 
 ## Verification boundaries
 
-The last confirmed green CI run predates the custom jigsaw structure sets, dedicated Stalker entity, write-ahead placement journal and the new GameTests. It confirmed the earlier dimension implementation could compile and boot a dedicated server with both story dimensions loaded. The latest branch's build and test workflows are queued, so the newer changes are not yet verified. The new GameTests and crash-recovery server scenario are configured but have not reported results.
+The dedicated-server CI verifies both custom dimensions, generated safe arrival surfaces, and recovery of interrupted placement journals across a server restart. The isolated GameTestServer creates only its test Overworld, so the test harness skips dimension bootstrap there; three independent GameTests cover Stalker registration and both shrine feature layouts. Real-player dimension round-trip, reconnect/respawn recovery, client rendering, and multiplayer behavior remain unverified.

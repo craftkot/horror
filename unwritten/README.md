@@ -10,8 +10,8 @@ Original standalone adaptive horror mod for Minecraft 26.3, NeoForge 26.3.0.118,
 ## Verification
 - CI is configured to compile the mod and run 21 standalone policy tests.
 - The dedicated-server job boots Minecraft 26.3, verifies both story dimensions, and simulates an interrupted block placement across a server restart to test journal recovery.
-- Eight GameTests cover Stalker registration, Help-entry/return, Help-to-Sacrifice origin preservation, two-player anchor isolation, persisted login/respawn recovery, and both procedural shrine layouts.
-- The latest workflow runs are queued, so these newest integration tests are not yet confirmed green.
+- Three GameTests cover Stalker registration and both procedural shrine layouts. The isolated Mojang GameTestServer creates only its test Overworld; player dimension round-trip, multiplayer anchor isolation and login/respawn recovery remain unverified integration scenarios.
+- The latest workflow run must confirm the GameTestServer compatibility guard and the dedicated-server integration checks.
 - Client rendering, a real in-game death/reconnect cycle and third-party claim-mod compatibility still need runtime verification.
 - Help uses an amplified custom forest biome and custom podzol surface. Sacrifice uses upper floating islands plus a second sparse lower island belt, a custom ash biome and a void-start arrival platform. Procedural deepslate shrines and basalt altars appear on suitable flat surfaces, with biome-specific jigsaw shrine/altar sets; the Help biome no longer opts into vanilla structure sets. Larger multi-piece NBT templates remain future work.
 ## Build
