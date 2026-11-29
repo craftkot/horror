@@ -956,6 +956,13 @@ public final class RiftClientState {
         private static final int[] GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z=new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         private static final boolean[] GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP=
             new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
+        // Keep one bounded diagnostic entry per distinct vertical-fallback source in this cache epoch.
+        private static final int[] GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_X=
+            new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
+        private static final int[] GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_Z=
+            new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
+        private static final int[] GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_Y=
+            new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         // Vanilla's transition dust animates each mote from a bright violet core to a deep purple edge.
         // Reuse one immutable-by-convention option; the per-rebuild particle budget remains eight.
         // Raise the violet midtones slightly so leaf-top accents remain distinct over dark foliage.
@@ -981,6 +988,7 @@ public final class RiftClientState {
         private static long groundCanopyAccentLastAttemptTick=Long.MIN_VALUE;
         private static int groundCanopyAccentParticlesEmitted;
         private static int groundCanopyAccentLiftedLoggedCount;
+        private static int groundCanopyAccentVerticalFallbackLoggedCount;
         private static boolean canopyAccentFixtureSampleLogged;
         // Preserve the last fixture anchor across mesh-cache invalidation so an anchor
         // transition can still be diagnosed after cachedAnchorX/Z have been cleared.
@@ -3234,6 +3242,23 @@ public final class RiftClientState {
                 && isCanopyAccentHeightWithinBounds(groundY,fallbackY) ? fallbackY : Double.NaN;
         }
 
+        // Emit at most one runtime marker per source column and target cell during a cache epoch.
+        // Fixed-size scratch arrays keep diagnostics bounded and allocation-free.
+        private static boolean recordCanopyAccentVerticalFallbackLog(int blockX,int blockZ,int targetY) {
+            for(int i=0;i<groundCanopyAccentVerticalFallbackLoggedCount;i++) {
+                if(GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_X[i]==blockX
+                    && GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_Z[i]==blockZ
+                    && GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_Y[i]==targetY) return false;
+            }
+            if(groundCanopyAccentVerticalFallbackLoggedCount
+                >=GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_X.length) return false;
+            int slot=groundCanopyAccentVerticalFallbackLoggedCount++;
+            GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_X[slot]=blockX;
+            GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_Z[slot]=blockZ;
+            GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_Y[slot]=targetY;
+            return true;
+        }
+
         private static boolean canopyAccentCandidateInsideExpandedSegmentBounds(double x,double z,
                 GroundPoint a,GroundPoint b) {
             if(a==null || b==null || !Double.isFinite(x) || !Double.isFinite(z)
@@ -3385,9 +3410,6 @@ public final class RiftClientState {
             int leafEdgeAlternateAttempts=0;
             int leafEdgeAlternateApplied=0;
             int leafEdgeVerticalFallbacksApplied=0;
-            int leafEdgeVerticalFallbackSourceX=Integer.MIN_VALUE;
-            int leafEdgeVerticalFallbackSourceZ=Integer.MIN_VALUE;
-            int leafEdgeVerticalFallbackTargetY=Integer.MIN_VALUE;
             int leafEdgeFallbacksApplied=0;
             for(int offset=0;offset<orderedCount
                 && groundCanopyAccentParticlesEmitted<GROUND_CANOPY_ACCENT_PARTICLE_BUDGET;offset++) {
@@ -3494,13 +3516,14 @@ public final class RiftClientState {
                                 if(targetYValue>=Integer.MIN_VALUE && targetYValue<=Integer.MAX_VALUE
                                     && isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z,
                                         worldAnchorX,worldAnchorZ,true)) {
-                                    if(leafEdgeVerticalFallbacksApplied==0) {
-                                        leafEdgeVerticalFallbackSourceX=x;
-                                        leafEdgeVerticalFallbackSourceZ=z;
-                                        leafEdgeVerticalFallbackTargetY=(int)targetYValue;
-                                    }
                                     accentY=verticalFallbackY;
                                     leafEdgeVerticalFallbacksApplied++;
+                                    if(VERIFY_GROUND_MESH_PROFILES
+                                        && recordCanopyAccentVerticalFallbackLog(x,z,(int)targetYValue)) {
+                                        com.mojang.logging.LogUtils.getLogger().info(
+                                            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_TARGET_RUNTIME applied=1 lift={} sourceX={} sourceZ={} targetY={} sameColumn=true chunkPrevalidated=true duplicateChunkProbe=false loadedAirOnly=true radius=48 heightBounded=true",
+                                            GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT,x,z,(int)targetYValue);
+                                    }
                                 }
                             }
                         }
@@ -3557,10 +3580,6 @@ public final class RiftClientState {
                 com.mojang.logging.LogUtils.getLogger().info(
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_RUNTIME applied={} lift={} sameColumn=true loadedAirOnly=true radius=48 heightBounded=true",
                     leafEdgeVerticalFallbacksApplied,GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT);
-                com.mojang.logging.LogUtils.getLogger().info(
-                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_TARGET_RUNTIME applied={} lift={} sourceX={} sourceZ={} targetY={} sameColumn=true chunkPrevalidated=true duplicateChunkProbe=false loadedAirOnly=true radius=48 heightBounded=true",
-                    leafEdgeVerticalFallbacksApplied,GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT,
-                    leafEdgeVerticalFallbackSourceX,leafEdgeVerticalFallbackSourceZ,leafEdgeVerticalFallbackTargetY);
                 canopyAccentVerticalFallbackRuntimeLogged=true;
             }
             return leafEdgeOffsetsApplied;
@@ -5478,6 +5497,7 @@ public final class RiftClientState {
             canopyAccentLeafEdgeFallbackRuntimeLogged=false;
             canopyAccentVerticalFallbackRuntimeLogged=false;
             groundCanopyAccentLiftedLoggedCount=0;
+            groundCanopyAccentVerticalFallbackLoggedCount=0;
             canopyAccentFixtureSampleLogged=false;
             groundCanopyAccentCandidateCount=0;
             groundCanopyAccentCandidateCursor=0;
