@@ -851,7 +851,8 @@ def verify_deferred_restore_chunk_bounds_profile():
         if chat_type_start>=0 and chat_type_end>chat_type_start else "")
     isolated_ack_offset_index=isolated_command_body.find("log_offset=latest.stat().st_size if latest.exists() else 0")
     isolated_retry_index=isolated_command_body.find("for attempt in range(2 if required else 1)")
-    vertical_ack_start=client_source.find("                def send_chat_command(command,confirmation,description,timeout=8.0):")
+    vertical_ack_match=re.search(r"^                def send_chat_command\\(command,confirmation,description,timeout=8\\.0\\):",client_source,re.M)
+    vertical_ack_start=vertical_ack_match.start() if vertical_ack_match else -1
     vertical_ack_end=client_source.find('                print("WORLD_CAPTURE: starting real vertical camera cull probe',vertical_ack_start)
     vertical_ack_body=(client_source[vertical_ack_start:vertical_ack_end]
         if vertical_ack_start>=0 and vertical_ack_end>vertical_ack_start else "")
