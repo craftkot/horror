@@ -2290,6 +2290,25 @@ public final class RiftController {
         return dx*dx+dz*dz<=radius*radius;
     }
 
+    private static boolean isFissureSurfaceSearchStartValid(
+            int surfaceY,int minBuildHeight,int maxBuildHeight) {
+        return (long)surfaceY>(long)minBuildHeight+1L && surfaceY<maxBuildHeight;
+    }
+
+    private static void verifyFissureSurfaceSearchStart() {
+        boolean lowerBoundaryRejected=!isFissureSurfaceSearchStartValid(-63,-64,320);
+        boolean lowerValid=isFissureSurfaceSearchStartValid(-62,-64,320);
+        boolean upperValid=isFissureSurfaceSearchStartValid(319,-64,320);
+        boolean upperBoundaryRejected=!isFissureSurfaceSearchStartValid(320,-64,320);
+        boolean narrowRangeRejected=!isFissureSurfaceSearchStartValid(11,10,12);
+        boolean extremeRangeRejected=!isFissureSurfaceSearchStartValid(
+            Integer.MAX_VALUE,Integer.MAX_VALUE,Integer.MIN_VALUE);
+        if(!(lowerBoundaryRejected && lowerValid && upperValid
+            && upperBoundaryRejected && narrowRangeRejected && extremeRangeRejected))
+            throw new IllegalStateException("CI fissure surface-height preflight regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_HEIGHT_RANGE_PREFLIGHT_VERIFIED lowerBoundaryRejected=true lowerValid=true upperValid=true upperBoundaryRejected=true narrowRangeRejected=true extremeRangeRejected=true");
+    }
+
     private static void verifyFissureSampleRadiusGuard() {
         boolean center=isFissureSampleWithinRadius(0,0,0,0);
         boolean boundary=isFissureSampleWithinRadius(RADIUS,0,0,0);
@@ -2460,6 +2479,7 @@ public final class RiftController {
         boolean nullLevelRejected=!findFissureGroundSample(null,0,0,null,rejectedSample)
             && rejectedSample.isEmpty();
         verifyFissureSampleRadiusGuard();
+        verifyFissureSurfaceSearchStart();
         if(!(borderInside && borderOutsideRejected && nullCursorRejected && nullLevelRejected
             && surfaceFirstColumnStart && legacyColumnStart))
             throw new IllegalStateException("CI fissure world-border sampling guard regression");
@@ -2707,8 +2727,10 @@ public final class RiftController {
         if(level==null || cursor==null) return false;
         if(!isFissureColumnInsideWorldBorder(level.getWorldBorder(),x,z,level.getMinBuildHeight(),cursor)
             || !level.hasChunk(x>>4,z>>4)) return false;
-        int y=level.getHeight(FISSURE_SURFACE_HEIGHTMAP,x,z);
         int min=level.getMinBuildHeight();
+        int max=level.getMaxBuildHeight();
+        int y=level.getHeight(FISSURE_SURFACE_HEIGHTMAP,x,z);
+        if(!isFissureSurfaceSearchStartValid(y,min,max)) return false;
         boolean canopyCovered=false;
         for(int depth=0;depth<FISSURE_SURFACE_SEARCH_DEPTH && y>min+1;depth++,y--) {
             cursor.set(x,y,z);
