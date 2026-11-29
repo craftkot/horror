@@ -4095,7 +4095,7 @@ def capture_test_world():
                     )
                     horizontal_edge_match=re.search(
                         r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
-                        r"applied=(\\d+) maxOffset=0\\.64 cameraFacing=true loadedAirOnly=true radiusBounded=true",
+                        r"applied=(\d+) maxOffset=0\.64 cameraFacing=true loadedAirOnly=true radiusBounded=true",
                         logs)
                     horizontal_edge_verified=(
                         horizontal_edge_match is not None and int(horizontal_edge_match.group(1))>0
