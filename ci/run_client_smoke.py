@@ -1577,7 +1577,9 @@ def verify_restoration_particle_source():
             or "heightmapIncludesLeaves=true" not in source
             or "heightmap=motion-blocking ground=terrain-support-filtered" not in source
             or "heightmap=motion-blocking-no-leaves" in source
-            or "if(isFissureCanopyOccluder(surface)) continue;" not in ground_sampler
+            or "if(isFissureCanopyOccluder(surface)) {" not in ground_sampler
+            or "canopyCovered=true;" not in ground_sampler
+            or "result.canopyCovered=canopyCovered;" not in ground_sampler
             or "SURFACE_FISSURE_WORLD_BORDER_GUARD_VERIFIED inside=true outsideRejected=true nullRejected=true resultCleared=true" not in source):
         raise RuntimeError("BLACK FREQUENCY canopy traversal must skip only vertical trunks/leaves within the bounded surface scan and reject out-of-border columns before chunk reads")
     print("WORLD_CAPTURE: leaf-inclusive heightmap feeds bounded canopy traversal while preserving roof occlusion",flush=True)
@@ -1685,11 +1687,18 @@ def verify_restoration_particle_source():
             or "Math.cos(" in fissure_emitter):
         raise RuntimeError("BLACK FREQUENCY server fissure geometry must use its bit-verified static sample cache")
     if ("private static boolean isOutermostValidFissureSample(int segment,int previousSegment)" not in source
-            or "if(isOutermostValidFissureSample(segment,edgeCandidateSegment))" not in fissure_emitter
+            or "private static boolean shouldReplaceFissureEdgeCandidate(int segment,int currentSegment," not in source
+            or "private static void verifyCanopyAwareFissureEdgeSelection()" not in source
+            or "if(shouldReplaceFissureEdgeCandidate(segment,edgeCandidateSegment," not in fissure_emitter
+            or "groundSample.canopyCovered" not in fissure_emitter
+            or "edgeCandidateCanopyCovered" not in fissure_emitter
+            or "edgeExposedArms+edgeCanopyFallbackArms!=edgeArmsWithSamples" not in fissure_emitter
+            or "int edgeExposedArms,int edgeCanopyFallbackArms" not in source
+            or "exposedArms={} canopyFallbackArms={}" not in source
             or "if(hasEdgeCandidate)" not in fissure_emitter
             or "edgeFallbackArms++" not in fissure_emitter
             or "segment<FISSURE_SEGMENTS_PER_ARM" not in source):
-        raise RuntimeError("BLACK FREQUENCY must emit one compact edge mote at each arm's furthest valid sample")
+        raise RuntimeError("BLACK FREQUENCY canopy-aware edge accents must prefer exposed samples and retain one bounded mote per valid arm")
     start=source.find("    private static void restore(")
     end=source.find("\n    @SubscribeEvent",start)
     if start<0 or end<0:
