@@ -6514,20 +6514,22 @@ def capture_test_world():
                 return False
             canopy_lifted_particle_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
-                "regularScale=1.75 liftedScale=1.95 leafTopOrAdjacentStacked=true samePalette=true cachedOptions=true budgetUnchanged=true"
+                "regularScale=1.75 liftedScale=2.05 leafTopOrAdjacentStacked=true samePalette=true cachedOptions=true budgetUnchanged=true"
             )
             if (canopy_lifted_particle_marker not in log_after
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
                     or "private static int findCanopyAccentCandidateIndex(" not in camera_source
                     or "private static boolean canUpgradeLeafTopCanopyAccentCandidate(" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=1.95F;" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.05F;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=1.90F" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.00F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.10F" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_DUST=" not in camera_source
                     or "boolean leafTopAccent=GROUND_CANOPY_ACCENT_LEAF_TOP[i];" not in camera_source
                     or "isLiftedCanopyAccent(leafTopAccent," not in camera_source
                     or "GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i],GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);" not in camera_source
                     or "liftedAccent ? GROUND_CANOPY_ACCENT_LIFTED_DUST" not in camera_source
+                    or "private static boolean shouldApplyCanopyAccentLeafEdgeOffset(boolean liftedAccent,Vec3 camera)" not in camera_source
+                    or "if(shouldApplyCanopyAccentLeafEdgeOffset(liftedAccent,camera))" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=true;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=false;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP=new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
@@ -6562,6 +6564,13 @@ def capture_test_world():
                     or "GroundMesh mesh=buildSegments(level,worldAnchorX,worldAnchorZ,surfaceReferenceY,camera);" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: camera-facing leaf-edge offset policy was not verified",flush=True)
                 return False
+            leaf_edge_lifted_source_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_LIFTED_SOURCE_PROFILE_VERIFIED "
+                "leafTop=true adjacentStacked=true ordinaryGround=false finiteCamera=true loadedAirOnly=true radiusBounded=true"
+            )
+            if leaf_edge_lifted_source_marker not in log_after:
+                print("WORLD_CAPTURE_FAIL: lifted leaf-top and stacked-bush edge eligibility was not verified",flush=True)
+                return False
             leaf_edge_fallback_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_PROFILE_VERIFIED "
                 "minMinorRatio=0.25 dominantRejectedFallback=true cameraFacing=true loadedAirOnly=true radiusBounded=true"
@@ -6583,20 +6592,26 @@ def capture_test_world():
             leaf_top_particle_emitted=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED" in log_after
             )
+            adjacent_lifted_particle_emitted=re.search(
+                r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
+                r"x=(-?[0-9]+) y=([-+0-9.eE]+) z=(-?[0-9]+) skippedPlants=([1-2]) "
+                r"source=adjacent loadedOnly=true radius=48 clientOnly=true",
+                log_after)
+            lifted_canopy_particle_emitted=leaf_top_particle_emitted or adjacent_lifted_particle_emitted is not None
             leaf_edge_offset_applied=re.search(
                 r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
                 r"applied=(\d+) maxOffset=0\.52 cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 log_after)
-            if leaf_top_particle_emitted:
+            if lifted_canopy_particle_emitted:
                 if not leaf_edge_offset_applied or int(leaf_edge_offset_applied.group(1))<=0:
-                    print("WORLD_CAPTURE_FAIL: leaf-top motes were emitted but none reached a verified camera-facing loaded air cell",flush=True)
+                    print("WORLD_CAPTURE_FAIL: lifted canopy motes were emitted but none reached a verified camera-facing loaded air cell",flush=True)
                     return False
-                print("WORLD_CAPTURE: camera-facing leaf-edge placement was exercised",flush=True)
+                print("WORLD_CAPTURE: camera-facing lifted-canopy edge placement was exercised",flush=True)
             elif leaf_edge_offset_applied and int(leaf_edge_offset_applied.group(1))>0:
-                print("WORLD_CAPTURE_FAIL: leaf-edge offset was reported without an emitted leaf-top mote",flush=True)
+                print("WORLD_CAPTURE_FAIL: leaf-edge offset was reported without a lifted canopy mote",flush=True)
                 return False
             else:
-                print("WORLD_CAPTURE: no leaf-top candidates in this recovery profile; edge placement remained inactive",flush=True)
+                print("WORLD_CAPTURE: no lifted canopy candidates in this recovery profile; edge placement remained inactive",flush=True)
             canopy_drift_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_DRIFT_PROFILE_VERIFIED "
                 "deterministic=true temporalVariation=true dimensionScoped=true epochTicks=10 horizontalMax=0.0045 horizontalOnly=true liftedVerticalSeparate=true bounded=true"
@@ -6621,14 +6636,14 @@ def capture_test_world():
             )
             if (canopy_color_transition_marker not in log_after
                     or "import net.minecraft.core.particles.DustColorTransitionOptions;" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.62F,.26F,1.0F);" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.20F,.04F,.46F);" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.72F,.30F,1.0F);" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.24F,.045F,.56F);" not in camera_source
                     or "new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR," not in camera_source):
                 print("WORLD_CAPTURE_FAIL: animated violet canopy mote color transition was not verified",flush=True)
                 return False
             canopy_clearance_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED "
-                "offset=0.4 particleScale=1.75 liftedParticleScale=1.95 baseRibbonUnchanged=true bounded=true"
+                "offset=0.4 particleScale=1.75 liftedParticleScale=2.05 baseRibbonUnchanged=true bounded=true"
             )
             if canopy_clearance_marker not in log_after:
                 print("WORLD_CAPTURE_FAIL: canopy accent clearance above short foliage was not verified",flush=True)
