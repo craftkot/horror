@@ -3563,6 +3563,22 @@ public final class RiftClientState {
                 && color.y>=0.0F && color.y<=1.0F
                 && color.z>=0.0F && color.z<=1.0F;
         }
+        private static boolean isCanopyAccentTransitionOptionValid(
+                DustColorTransitionOptions option,float expectedScale) {
+            if(option==null || !Float.isFinite(expectedScale) || expectedScale<=0.0F) return false;
+            Vector3f from=option.getFromColor();
+            Vector3f to=option.getToColor();
+            return isCanopyAccentTransitionColorValid(from)
+                && isCanopyAccentTransitionColorValid(to)
+                && Float.isFinite(option.getScale())
+                && Math.abs(option.getScale()-expectedScale)<=1.0E-6F
+                && Math.abs(from.x-GROUND_CANOPY_ACCENT_START_COLOR.x)<=1.0E-6F
+                && Math.abs(from.y-GROUND_CANOPY_ACCENT_START_COLOR.y)<=1.0E-6F
+                && Math.abs(from.z-GROUND_CANOPY_ACCENT_START_COLOR.z)<=1.0E-6F
+                && Math.abs(to.x-GROUND_CANOPY_ACCENT_END_COLOR.x)<=1.0E-6F
+                && Math.abs(to.y-GROUND_CANOPY_ACCENT_END_COLOR.y)<=1.0E-6F
+                && Math.abs(to.z-GROUND_CANOPY_ACCENT_END_COLOR.z)<=1.0E-6F;
+        }
 
         private static boolean isLiftedCanopyAccent(boolean leafTopAccent,
                 boolean adjacentPlantAccent,int skippedPlants) {
@@ -3796,7 +3812,11 @@ public final class RiftClientState {
                 && GROUND_CANOPY_ACCENT_END_COLOR.z>=.50F
                 && GROUND_CANOPY_ACCENT_START_COLOR.x>GROUND_CANOPY_ACCENT_END_COLOR.x
                 && GROUND_CANOPY_ACCENT_START_COLOR.y>GROUND_CANOPY_ACCENT_END_COLOR.y
-                && GROUND_CANOPY_ACCENT_START_COLOR.z>GROUND_CANOPY_ACCENT_END_COLOR.z;
+                && GROUND_CANOPY_ACCENT_START_COLOR.z>GROUND_CANOPY_ACCENT_END_COLOR.z
+                && isCanopyAccentTransitionOptionValid(
+                    GROUND_CANOPY_ACCENT_DUST,GROUND_CANOPY_ACCENT_PARTICLE_SCALE)
+                && isCanopyAccentTransitionOptionValid(
+                    GROUND_CANOPY_ACCENT_LIFTED_DUST,GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE);
             boolean foliageClearanceProfile=particleOffsetBounded
                 && Math.abs((plantTop-70.8D)-GROUND_CANOPY_ACCENT_VERTICAL_OFFSET)<1.0E-9D
                 && Math.abs(groundSurfaceOffset(1.0D,Double.NaN)-1.0D)<1.0E-9D
@@ -4178,6 +4198,9 @@ public final class RiftClientState {
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_COLOR_TRANSITION_VERIFIED brightVioletToDeepViolet=true cachedOptions=true perParticleUpdate=true budgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VIOLET_CONTRAST_PROFILE_VERIFIED start=0.72,0.30,1.0 end=0.24,0.045,0.56 startBrighter=true bounded=true cachedOptions=true budgetUnchanged=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CACHED_TRANSITION_OPTIONS_VERIFIED baseScale={} liftedScale={} fromAndToColorsMatch=true finite=true",
+                GROUND_CANOPY_ACCENT_DUST.getScale(),GROUND_CANOPY_ACCENT_LIFTED_DUST.getScale());
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED offset={} particleScale={} liftedParticleScale={} baseRibbonUnchanged=true bounded=true",
                 GROUND_CANOPY_ACCENT_VERTICAL_OFFSET,GROUND_CANOPY_ACCENT_PARTICLE_SCALE,
