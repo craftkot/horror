@@ -7,11 +7,43 @@ public final class PlayerHistory {
   public Area { Objects.requireNonNull(dimension); }
   public static Area at(String dimension,int x,int z){return new Area(dimension,Math.floorDiv(x,32),Math.floorDiv(z,32));}
  }
- private final LinkedHashMap<Area,Integer> visits=new LinkedHashMap<>(16,.75f,true);
  public record Bed(String dimension,int x,int y,int z){public Bed{Objects.requireNonNull(dimension);}}
+ /**
+  * Exact origin to restore after a future mod-owned dimension trip.
+  * This is data only: game code must still validate the destination world,
+  * build height, collision and a safe standing position before teleporting.
+  */
+ public record ReturnAnchor(String dimension,double x,double y,double z,float yaw,float pitch){
+  public ReturnAnchor {
+   Objects.requireNonNull(dimension,"dimension");
+   if(dimension.length()>256||!dimension.matches("[a-z0-9_.-]+:[a-z0-9/._-]+"))
+    throw new IllegalArgumentException("Invalid return dimension id");
+   if(!Double.isFinite(x)||!Double.isFinite(y)||!Double.isFinite(z)||
+      Math.abs(x)>30_000_000d||Math.abs(z)>30_000_000d||y< -4096d||y>4096d)
+    throw new IllegalArgumentException("Invalid return position");
+   if(!Float.isFinite(yaw)||!Float.isFinite(pitch)||pitch< -90f||pitch>90f)
+    throw new IllegalArgumentException("Invalid return rotation");
+  }
+ }
+ private final LinkedHashMap<Area,Integer> visits=new LinkedHashMap<>(16,.75f,true);
  private Bed bed;
+ private ReturnAnchor returnAnchor;
  public void rememberBed(Bed value){bed=Objects.requireNonNull(value);}
  public Optional<Bed> bed(){return Optional.ofNullable(bed);}
+ /** Keeps the first origin until a successful return explicitly clears it. */
+ public boolean rememberReturnAnchor(ReturnAnchor value){
+  Objects.requireNonNull(value);
+  if(returnAnchor!=null)return false;
+  returnAnchor=value;
+  return true;
+ }
+ public Optional<ReturnAnchor> returnAnchor(){return Optional.ofNullable(returnAnchor);}
+ /** Call only after a dimension transfer to the saved origin actually succeeds. */
+ public Optional<ReturnAnchor> clearReturnAnchor(){
+  var previous=returnAnchor;
+  returnAnchor=null;
+  return Optional.ofNullable(previous);
+ }
  private Area current;
  private int dwell;
  public void observe(Area area){
@@ -22,17 +54,27 @@ public final class PlayerHistory {
  public int familiarity(Area area){return visits.getOrDefault(area,0);}
  public int dwell(){return dwell;}
  public void write(DataOutput out)throws IOException{
-  out.writeInt(2);out.writeInt(visits.size());
+  out.writeInt(3);out.writeInt(visits.size());
   for(var e:visits.entrySet()){out.writeUTF(e.getKey().dimension());out.writeInt(e.getKey().x());out.writeInt(e.getKey().z());out.writeInt(e.getValue());}
   out.writeBoolean(bed!=null);
   if(bed!=null){out.writeUTF(bed.dimension());out.writeInt(bed.x());out.writeInt(bed.y());out.writeInt(bed.z());}
+  out.writeBoolean(returnAnchor!=null);
+  if(returnAnchor!=null){
+   out.writeUTF(returnAnchor.dimension());out.writeDouble(returnAnchor.x());out.writeDouble(returnAnchor.y());out.writeDouble(returnAnchor.z());
+   out.writeFloat(returnAnchor.yaw());out.writeFloat(returnAnchor.pitch());
+  }
  }
  public static PlayerHistory read(DataInput in)throws IOException{
-  int version=in.readInt();if(version!=1&&version!=2)throw new IOException("Unknown history version");
+  int version=in.readInt();if(version<1||version>3)throw new IOException("Unknown history version");
   int count=in.readInt();if(count<0||count>256)throw new IOException("Invalid history size");
   var h=new PlayerHistory();
   for(int i=0;i<count;i++){var a=new Area(in.readUTF(),in.readInt(),in.readInt());int v=in.readInt();if(v<1||v>10000)throw new IOException("Invalid visits");h.visits.put(a,v);}
   if(version>=2&&in.readBoolean())h.bed=new Bed(in.readUTF(),in.readInt(),in.readInt(),in.readInt());
+  if(version>=3&&in.readBoolean()){
+   try{
+    h.returnAnchor=new ReturnAnchor(in.readUTF(),in.readDouble(),in.readDouble(),in.readDouble(),in.readFloat(),in.readFloat());
+   }catch(IllegalArgumentException ex){throw new IOException("Invalid return anchor",ex);}
+  }
   return h;
  }
 }
