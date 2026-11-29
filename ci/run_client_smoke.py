@@ -6586,15 +6586,23 @@ def capture_test_world():
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_CELL_PROFILE_VERIFIED "
                 "cameraDelta=-8,-8 primaryDistinct=true firstFallbackDistinct=true alternateDistinct=true cameraFacing=true"
             )
+            leaf_edge_vertical_fallback_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_PROFILE_VERIFIED "
+                "lift=1.05 sameColumn=true loadedAirOnly=true radiusBounded=true heightBounded=true invalidRejected=true"
+            )
             if (leaf_edge_fallback_marker not in log_after
                     or leaf_edge_alternate_cell_marker not in log_after
+                    or leaf_edge_vertical_fallback_marker not in log_after
                     or "private static int canopyAccentLeafEdgeFallbackAxis(double cameraDeltaX,double cameraDeltaZ)" not in camera_source
                     or "private static int canopyAccentLeafEdgeAlternateFallbackAxis(int fallbackAxis)" not in camera_source
                     or "int fallbackAxis=canopyAccentLeafEdgeFallbackAxis(cameraDeltaX,cameraDeltaZ);" not in camera_source
                     or "leafEdgeAlternateApplied++;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED" not in camera_source
+                    or "private static double canopyAccentVerticalClearanceFallbackY(double groundY,double accentY)" not in camera_source
+                    or "isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z," not in camera_source
+                    or "GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT=1.05D;" not in camera_source
                     or "isCanopyAccentLeafEdgeOffsetSafe(" not in camera_source):
-                print("WORLD_CAPTURE_FAIL: camera-facing alternate leaf-edge cell profile was not verified",flush=True)
+                print("WORLD_CAPTURE_FAIL: camera-facing alternate and vertical canopy clearance profiles were not verified",flush=True)
                 return False
             leaf_top_particle_emitted=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED" in log_after
@@ -6609,13 +6617,19 @@ def capture_test_world():
                 r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
                 r"applied=(\d+) maxOffset=0\.64 cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 log_after)
+            vertical_fallback_applied=re.search(
+                r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_RUNTIME "
+                r"applied=(\d+) lift=1\.05 sameColumn=true loadedAirOnly=true radius=48 heightBounded=true",
+                log_after)
+            horizontal_edge_verified=leaf_edge_offset_applied is not None and int(leaf_edge_offset_applied.group(1))>0
+            vertical_edge_verified=vertical_fallback_applied is not None and int(vertical_fallback_applied.group(1))>0
             if lifted_canopy_particle_emitted:
-                if not leaf_edge_offset_applied or int(leaf_edge_offset_applied.group(1))<=0:
-                    print("WORLD_CAPTURE_FAIL: lifted canopy motes were emitted but none reached a verified camera-facing loaded air cell",flush=True)
+                if not (horizontal_edge_verified or vertical_edge_verified):
+                    print("WORLD_CAPTURE_FAIL: lifted canopy motes had neither a camera-facing edge cell nor a safe vertical air-cell fallback",flush=True)
                     return False
-                print("WORLD_CAPTURE: camera-facing lifted-canopy edge placement was exercised",flush=True)
-            elif leaf_edge_offset_applied and int(leaf_edge_offset_applied.group(1))>0:
-                print("WORLD_CAPTURE_FAIL: leaf-edge offset was reported without a lifted canopy mote",flush=True)
+                print("WORLD_CAPTURE: lifted-canopy clearance path was exercised",flush=True)
+            elif horizontal_edge_verified or vertical_edge_verified:
+                print("WORLD_CAPTURE_FAIL: leaf-edge fallback was reported without a lifted canopy mote",flush=True)
                 return False
             else:
                 print("WORLD_CAPTURE: no lifted canopy candidates in this recovery profile; edge placement remained inactive",flush=True)
