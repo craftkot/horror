@@ -3,13 +3,13 @@
 The mod contributes two data-pack dimensions and verifies both are available on the server's `ServerStartedEvent`.
 
 ## Help — `unwritten:help`
-- Fixed `minecraft:the_void` biome with vanilla Overworld noise settings as a stable terrain baseline.
-- Overworld dimension effects, no skylight, ceiling and near-zero ambient light.
+- Custom `unwritten:help` biome with a dark forest palette, cave ambience, ash motes, vanilla forest vegetation and hostiles. Uses the 26.3 amplified terrain preset with a custom podzol/dirt surface rule.
+- Overworld dimension renderer with custom fog/sky colors, skylight and low ambient light.
 - The Help narrative sequence enters this dimension after its 600-tick sequence finishes.
 
 ## Sacrifice — `unwritten:sacrifice`
-- Same stable terrain baseline and no-mob void biome.
-- End dimension effects and very low ambient light.
+- Custom `unwritten:sacrifice` biome with ash ambience, soul-sand-valley audio, Nether-themed features and a curated hostile spawn list. Uses 26.3 floating-islands terrain with a custom soul-soil/blackstone/basalt material rule.
+- Overworld renderer with blood-red fog/sky colors, skylight and low ambient light.
 - The altar dialogue enters this dimension after its 1200-tick sequence finishes.
 
 ## Arrival and recovery
@@ -22,4 +22,4 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 - `/unwritten enter help` and `/unwritten enter sacrifice` are operator-only test commands. `/unwritten return` remains available to a player holding a saved anchor.
 
 ## Current limitations
-The biome and terrain are intentionally conservative placeholders: no custom biome, structure set, portal block, custom skybox, or custom terrain noise settings are introduced in this iteration.
+Help is an amplified mountain forest with mineshaft, ancient-city, trial-chamber and ruined-portal biome eligibility. Sacrifice is a floating-island wasteland with bastion, fortress, fossil and Nether-portal eligibility. Vanilla structure sets are reused through additive biome tags; custom structure templates and portal blocks remain future work. Both dimensions pre-generate their arrival chunks at server startup and fail fast if their biome or safe landing surface is missing.

@@ -19,18 +19,27 @@ jobs:
           import json
           from pathlib import Path
           root = Path("unwritten/src/main/resources/data/unwritten")
-          for name, effects in (("help", "minecraft:overworld"), ("sacrifice", "minecraft:the_end")):
+          for name, min_y, height in (("help", -64, 384), ("sacrifice", 0, 256)):
               dimension = json.loads((root / "dimension" / f"{name}.json").read_text())
               dimension_type = json.loads((root / "dimension_type" / f"{name}.json").read_text())
+              biome = json.loads((root / "worldgen" / "biome" / f"{name}.json").read_text())
+              noise = json.loads((root / "worldgen" / "noise_settings" / f"{name}.json").read_text())
+              material = json.loads((root / "worldgen" / "material_rule" / f"{name}.json").read_text())
               assert dimension["type"] == f"unwritten:{name}"
-              assert dimension["generator"]["type"] == "minecraft:noise"
-              assert dimension["generator"]["settings"] == "minecraft:overworld"
-              assert dimension["generator"]["biome_source"] == {"type": "minecraft:fixed", "biome": "minecraft:the_void"}
-              assert dimension_type["effects"] == effects
-              assert dimension_type["min_y"] % 16 == 0 and dimension_type["height"] % 16 == 0
-              assert dimension_type["logical_height"] <= dimension_type["height"]
-              assert dimension_type["natural"] is False
-          print("Both story dimension data packs are valid.")
+              assert dimension["generator"]["settings"] == f"unwritten:{name}"
+              assert dimension["generator"]["biome_source"] == {"type": "minecraft:fixed", "biome": f"unwritten:{name}"}
+              assert dimension_type["effects"] == "minecraft:overworld"
+              assert dimension_type["min_y"] == min_y and dimension_type["height"] == height
+              assert noise["noise"]["min_y"] == min_y and noise["noise"]["height"] == height
+              assert noise["material_rule"] == f"unwritten:{name}"
+              assert material["type"] == "minecraft:sequence" and material["sequence"]
+              assert len(biome["features"]) == 11
+              spawns = biome["attributes"]["minecraft:gameplay/natural_mob_spawns"]
+              assert "spawns_by_category" in spawns and "spawn_costs" in spawns and "argument" not in spawns
+              assert biome["attributes"]["minecraft:visual/fog_color"].startswith("#")
+          sacrifice = json.loads((root / "worldgen" / "biome" / "sacrifice.json").read_text())
+          assert "minecraft:void_start_platform" in sacrifice["features"][10]
+          print("Both custom biome/noise/material-rule stacks and the Sacrifice spawn platform are structurally valid.")
           PY
       - run: |
           mkdir -p /tmp/unwritten-classes

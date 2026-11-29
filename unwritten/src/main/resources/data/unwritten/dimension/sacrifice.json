@@ -2,10 +2,10 @@
   "type": "unwritten:sacrifice",
   "generator": {
     "type": "minecraft:noise",
-    "settings": "minecraft:overworld",
+    "settings": "unwritten:sacrifice",
     "biome_source": {
       "type": "minecraft:fixed",
-      "biome": "minecraft:the_void"
+      "biome": "unwritten:sacrifice"
     }
   }
 }

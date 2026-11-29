@@ -15,13 +15,15 @@ Active development branch: `the-unwritten-26.3`
 - Persisted player history, bed memory and atomic player-state files.
 - Versioned return-anchor data with validation, migration from history formats v1/v2, first-origin-wins semantics and consume-only-after-success policy.
 - Automatic pre-travel origin capture committed only after successful entry into an `unwritten:` dimension; safe return command with temporary chunk tickets, collision/border/build-height/fluid/player checks, orientation restoration, auto-recovery on login/respawn, and cleanup on logout/server stop.
-- Data-pack registered `unwritten:help` and `unwritten:sacrifice` dimensions with distinct environment effects and a fixed no-mob void biome over Overworld noise terrain.
+- Custom 26.3 Help biome and amplified terrain with a podzol/dirt material rule, dark forest vegetation, cave ambience and additive structure tags.
+- Custom 26.3 Sacrifice biome and floating-islands terrain with soul-soil/blackstone/basalt material rules, ash ambience and a void-start platform.
 - Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
-- Dedicated-server CI smoke test confirms both story dimensions are present at `ServerStartedEvent`.
+- Dedicated-server CI generates arrival chunks, verifies each dimension's fixed biome and confirms a safe landing surface at startup.
 
 ## In progress / not yet integrated
 
 - Test live recovery after death/disconnect/server restart and a missing destination dimension in a dedicated server.
+- Replace reused vanilla structure sets with bespoke Help and Sacrifice structure templates.
 - Protect structure placement against claims/protection mods and improve crash-safe placement.
 - Replace temporary husk/chase proxies with custom entities, models, animation and sounds.
 - Optional Essential integration through a supported, local opt-in API.

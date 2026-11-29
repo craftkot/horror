@@ -11,6 +11,6 @@ Original standalone adaptive horror mod for Minecraft 26.3, NeoForge 26.3.0.118,
 - CI compiles the mod and runs the standalone policy tests.
 - A dedicated Minecraft 26.3 server boots in CI and verifies that both story dimensions are registered.
 - Actual player teleport/return, death recovery, client presentation and multiplayer behavior still need in-game smoke testing.
-- The custom dimensions use the vanilla `the_void` biome and Overworld noise settings as an initial stable worldgen baseline; custom biome/terrain assets and visual effects remain future work.
+- Help uses an amplified custom forest biome and custom podzol surface. Sacrifice uses floating-island terrain, a custom ash biome and a void-start arrival platform. Additive biome tags enable selected vanilla structures in both dimensions; bespoke structure templates remain future work.
 ## Build
 From repository root: gradle -p unwritten build (Gradle 9.2.1, JDK 25). CI uploads the JAR only on success.

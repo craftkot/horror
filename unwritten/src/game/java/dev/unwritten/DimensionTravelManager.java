@@ -16,6 +16,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -34,9 +35,35 @@ final class DimensionTravelManager {
   var server=event.getServer();
   for(String destination:List.of("help","sacrifice")){
    String id=DimensionTravelPolicy.dimensionId(destination).orElseThrow();
-   if(resolve(server,id)==null)throw new IllegalStateException("The Unwritten dimension was not loaded from its data pack: "+id);
+   ServerLevel level=resolve(server,id);
+   if(level==null)throw new IllegalStateException("The Unwritten dimension was not loaded from its data pack: "+id);
+   // Pre-generate the bounded arrival area; this also runs the Sacrifice void-start-platform feature.
+   for(int chunkX=-1;chunkX<=0;chunkX++)for(int chunkZ=-1;chunkZ<=0;chunkZ++)level.getChunk(chunkX,chunkZ);
+   var biomeKey=ResourceKey.create(Registries.BIOME,Identifier.fromNamespaceAndPath("unwritten",destination));
+   if(!level.getBiome(new BlockPos(0,64,0)).is(biomeKey))throw new IllegalStateException("Wrong fixed biome in story dimension "+id);
+   if(!hasSafeArrival(level))throw new IllegalStateException("No safe generated arrival surface in story dimension "+id);
+   LogUtils.getLogger().info("Generated story dimension and verified safe arrival: {}",id);
   }
   LogUtils.getLogger().info("The Unwritten story dimensions are ready: {}, {}",DimensionTravelPolicy.HELP_ID,DimensionTravelPolicy.SACRIFICE_ID);
+ }
+ private boolean hasSafeArrival(ServerLevel target){
+  for(int radius=0;radius<=SEARCH_RADIUS;radius++){
+   for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
+    if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
+    int x=dx,z=dz;if(!target.getChunkSource().hasChunk(x>>4,z>>4))continue;
+    BlockPos surface=target.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,BlockPos.containing(x,target.getMinY(),z));
+    for(int dy:HEIGHT_OFFSETS){
+     int y=surface.getY()+dy;BlockPos feet=BlockPos.containing(x,y,z),head=feet.above(),floor=feet.below();
+     if(target.isOutsideBuildHeight(floor)||target.isOutsideBuildHeight(feet)||target.isOutsideBuildHeight(head))continue;
+     if(!target.getWorldBorder().isWithinBounds(feet)||!target.getWorldBorder().isWithinBounds(head))continue;
+     if(!target.getFluidState(feet).isEmpty()||!target.getFluidState(head).isEmpty())continue;
+     if(!target.getBlockState(feet).getCollisionShape(target,feet).isEmpty()||!target.getBlockState(head).getCollisionShape(target,head).isEmpty())continue;
+     if(!target.getBlockState(floor).isFaceSturdy(target,floor,Direction.UP))continue;
+     if(target.noCollision(new AABB(x+.2,y,z+.2,x+.8,y+1.8,z+.8)))return true;
+    }
+   }
+  }
+  return false;
  }
  void registerCommands(RegisterCommandsEvent event){
   event.getDispatcher().register(Commands.literal("unwritten")
