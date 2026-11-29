@@ -68,7 +68,7 @@ final class StoryShrineFeatures {
    }
    for(int y=1;y<=2;y++){
     for(int x=-4;x<=4;x++)for(int z:new int[]{-4,4}){
-     if(x==0)continue;
+     if(x==0||Math.abs(x)==4)continue;
      add(plan,site,x,y,z,wall);
     }
     for(int z=-3;z<=3;z++)for(int x:new int[]{-4,4}){
@@ -84,10 +84,6 @@ final class StoryShrineFeatures {
    for(int x:new int[]{-4,4})for(int z:new int[]{-4,4}){
     for(int y=1;y<=3;y++)add(plan,site,x,y,z,Blocks.COBBLED_DEEPSLATE.defaultBlockState());
     add(plan,site,x,4,z,Blocks.SOUL_LANTERN.defaultBlockState());
-   }
-   for(int x:new int[]{-1,1})for(int z:new int[]{-3,3}){
-    add(plan,site,x,1,z,wall);
-    add(plan,site,x,2,z,Blocks.CHISELED_DEEPSLATE.defaultBlockState());
    }
    // The central marker and side-room relics are deterministic in shape, seeded in material.
    add(plan,site,0,1,0,Blocks.CHISELED_DEEPSLATE.defaultBlockState());
@@ -146,7 +142,7 @@ final class StoryShrineFeatures {
     add(plan,site,x,0,z,base);
    }
    for(int y=1;y<=2;y++){
-    for(int x=-4;x<=4;x++)for(int z:new int[]{-4,4})if(x!=0)add(plan,site,x,y,z,Blocks.BLACKSTONE.defaultBlockState());
+    for(int x=-4;x<=4;x++)for(int z:new int[]{-4,4})if(x!=0&&Math.abs(x)!=4)add(plan,site,x,y,z,Blocks.BLACKSTONE.defaultBlockState());
     for(int z=-3;z<=3;z++)for(int x:new int[]{-4,4})if(z!=0)add(plan,site,x,y,z,Blocks.BLACKSTONE.defaultBlockState());
    }
    for(int x:new int[]{-4,4})for(int z:new int[]{-4,4}){
@@ -155,7 +151,7 @@ final class StoryShrineFeatures {
    }
    for(int x:new int[]{-1,1})for(int z:new int[]{-3,3}){
     add(plan,site,x,1,z,Blocks.POLISHED_BASALT.defaultBlockState());
-    add(plan,site,x,2,z,Blocks.CHAIN.defaultBlockState());
+    add(plan,site,x,2,z,Blocks.SOUL_LANTERN.defaultBlockState());
    }
    add(plan,site,0,1,0,Blocks.CRYING_OBSIDIAN.defaultBlockState());
    add(plan,site,0,2,0,Blocks.SOUL_LANTERN.defaultBlockState());
