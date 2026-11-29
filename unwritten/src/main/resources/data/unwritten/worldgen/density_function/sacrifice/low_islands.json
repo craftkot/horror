@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:mul",
+  "left": {
+    "type": "minecraft:mul",
+    "left": {
+      "type": "minecraft:gradient",
+      "axis": "y",
+      "from_coordinate": 16,
+      "from_value": 0,
+      "to_coordinate": 40,
+      "to_value": 1
+    },
+    "right": {
+      "type": "minecraft:gradient",
+      "axis": "y",
+      "from_coordinate": 88,
+      "from_value": 1,
+      "to_coordinate": 120,
+      "to_value": 0
+    }
+  },
+  "right": {
+    "type": "minecraft:sub",
+    "left": "minecraft:end/base_3d_noise",
+    "right": 0.28
+  }
+}

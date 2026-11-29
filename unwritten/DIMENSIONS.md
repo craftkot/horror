@@ -8,7 +8,7 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 - The Help narrative sequence enters this dimension after its 600-tick sequence finishes.
 
 ## Sacrifice — `unwritten:sacrifice`
-- Custom `unwritten:sacrifice` biome with ash ambience, soul-sand-valley audio, Nether-themed features and a curated hostile spawn list. Uses 26.3 floating-islands terrain with a custom soul-soil/blackstone/basalt material rule.
+- Custom `unwritten:sacrifice` biome with ash ambience, soul-sand-valley audio, Nether-themed features and a curated hostile spawn list. Uses 26.3 floating-islands terrain with an additional sparse lower island band (roughly Y=16–120) and a custom soul-soil/blackstone/basalt material rule.
 - Overworld renderer with blood-red fog/sky colors, skylight and low ambient light.
 - The altar dialogue enters this dimension after its 1200-tick sequence finishes.
 

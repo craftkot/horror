@@ -38,6 +38,11 @@ jobs:
               assert "spawns_by_category" in spawns and "spawn_costs" in spawns and "argument" not in spawns
               assert biome["attributes"]["minecraft:visual/fog_color"].startswith("#")
           sacrifice = json.loads((root / "worldgen" / "biome" / "sacrifice.json").read_text())
+          low_islands = json.loads((root / "worldgen" / "density_function" / "sacrifice" / "low_islands.json").read_text())
+          final_density = json.loads((root / "worldgen" / "noise_settings" / "sacrifice.json").read_text())["noise_router"]["final_density"]
+          assert low_islands["type"] == "minecraft:mul"
+          assert final_density["left"]["type"] == "minecraft:max"
+          assert final_density["left"]["right"]["input"]["input"] == "unwritten:sacrifice/low_islands"
           assert "minecraft:void_start_platform" in sacrifice["features"][10]
           print("Both custom biome/noise/material-rule stacks and the Sacrifice spawn platform are structurally valid.")
           PY

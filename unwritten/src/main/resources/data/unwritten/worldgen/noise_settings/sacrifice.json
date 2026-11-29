@@ -67,42 +67,54 @@
     "final_density": {
       "type": "minecraft:add",
       "left": {
-        "type": "minecraft:squeeze",
-        "input": {
-          "type": "minecraft:interpolated",
-          "cell_size_xz": 8,
-          "cell_size_y": 4,
+        "type": "minecraft:max",
+        "left": {
+          "type": "minecraft:squeeze",
           "input": {
-            "type": "minecraft:mul",
-            "left": {
-              "type": "minecraft:blend_density",
-              "input": {
-                "type": "minecraft:lerp",
-                "alpha": {
-                  "type": "minecraft:gradient",
-                  "axis": "y",
-                  "from_coordinate": 4,
-                  "from_value": 0,
-                  "to_coordinate": 32,
-                  "to_value": 1
-                },
-                "first": -0.234375,
-                "second": {
+            "type": "minecraft:interpolated",
+            "cell_size_xz": 8,
+            "cell_size_y": 4,
+            "input": {
+              "type": "minecraft:mul",
+              "left": {
+                "type": "minecraft:blend_density",
+                "input": {
                   "type": "minecraft:lerp",
                   "alpha": {
                     "type": "minecraft:gradient",
                     "axis": "y",
-                    "from_coordinate": 184,
-                    "from_value": 1,
-                    "to_coordinate": 440,
-                    "to_value": 0
+                    "from_coordinate": 4,
+                    "from_value": 0,
+                    "to_coordinate": 32,
+                    "to_value": 1
                   },
-                  "first": -23.4375,
-                  "second": "minecraft:end/base_3d_noise"
+                  "first": -0.234375,
+                  "second": {
+                    "type": "minecraft:lerp",
+                    "alpha": {
+                      "type": "minecraft:gradient",
+                      "axis": "y",
+                      "from_coordinate": 184,
+                      "from_value": 1,
+                      "to_coordinate": 440,
+                      "to_value": 0
+                    },
+                    "first": -23.4375,
+                    "second": "minecraft:end/base_3d_noise"
+                  }
                 }
-              }
-            },
-            "right": 0.64
+              },
+              "right": 0.64
+            }
+          }
+        },
+        "right": {
+          "type": "minecraft:squeeze",
+          "input": {
+            "type": "minecraft:interpolated",
+            "cell_size_xz": 8,
+            "cell_size_y": 4,
+            "input": "unwritten:sacrifice/low_islands"
           }
         }
       },

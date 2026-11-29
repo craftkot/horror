@@ -42,6 +42,13 @@ jobs:
             kill "$server_pid" 2>/dev/null || true
             exit 1
           fi
+          for dimension in unwritten:help unwritten:sacrifice; do
+            if ! grep -Fq "Generated story dimension and verified safe arrival: $dimension" /tmp/unwritten-server.log; then
+              cat /tmp/unwritten-server.log
+              exit 1
+            fi
+          done
+          grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:' /tmp/unwritten-server.log
           java_pid=$(pgrep -f '[n]et\\.neoforged\\.devlaunch\\.Main' | head -n 1 || true)
           if [[ -n "$java_pid" ]]; then
             kill -TERM "$java_pid" 2>/dev/null || true
