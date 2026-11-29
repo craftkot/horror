@@ -855,6 +855,21 @@ def verify_deferred_restore_chunk_bounds_profile():
             or physical_click_position<=beacon_survival_guard_position
             or "Survival already server-verified by vertical cull probe" not in beacon_click_body):
         raise RuntimeError("BLACK FREQUENCY physical beacon click must require the cull probe's server-acknowledged Survival state")
+    cull_probe_match=re.search(r"^            def run_vertical_ground_cull_probe\(",client_source,re.M)
+    cull_probe_start=cull_probe_match.start() if cull_probe_match else -1
+    cull_probe_end=client_source.find("\n            for stage in range(32):",cull_probe_start+1)
+    cull_probe_body=(client_source[cull_probe_start:cull_probe_end]
+        if cull_probe_start>=0 and cull_probe_end>cull_probe_start else "")
+    survival_ack_position=cull_probe_body.find('send_chat_command("/gamemode survival @s"')
+    survival_handoff_position=(cull_probe_body.find("deferred_anchor_survival_restored=True",survival_ack_position)
+        if survival_ack_position>=0 else -1)
+    cull_verified_position=(cull_probe_body.find("vertical_cull_probe_verified=True",survival_handoff_position)
+        if survival_handoff_position>=0 else -1)
+    if (not cull_probe_body
+            or "nonlocal deferred_anchor_survival_restored" not in cull_probe_body
+            or not (0<=survival_ack_position<survival_handoff_position<cull_verified_position)
+            or "serverAcknowledged=true" not in cull_probe_body[survival_handoff_position:cull_verified_position]):
+        raise RuntimeError("BLACK FREQUENCY deferred anchor handoff must reuse the cull probe's acknowledged Survival transition")
     stability_helper=client_source.find("    def wait_for_leaf_edge_camera_stability(")
     leaf_edge_camera_teleport=client_source.find('camera_command=f"/tp @s',leaf_edge_spectator_command)
     stable_pose_call=client_source.find("if not wait_for_leaf_edge_camera_stability(camera):",leaf_edge_camera_teleport)
@@ -4469,6 +4484,7 @@ def capture_test_world():
                     sky_shot=False
             def run_vertical_ground_cull_probe():
                 nonlocal vertical_cull_probe_attempted,vertical_cull_probe_verified
+                nonlocal deferred_anchor_survival_restored
                 if vertical_cull_probe_verified:
                     return True
                 if vertical_cull_probe_attempted:
@@ -4623,6 +4639,12 @@ def capture_test_world():
                         r"Teleported .* to ","return to safe pad")
                     send_chat_command("/gamemode survival @s",
                         r"Set own game mode to Survival Mode","return to survival")
+                    if deferred_chunk_probe and deferred_anchor_creative:
+                        # This acknowledged transition also satisfies try_beacon_click();
+                        # do not issue a second no-op /gamemode command, which has no chat ack.
+                        deferred_anchor_survival_restored=True
+                        print("WORLD_CAPTURE: vertical cull probe confirmed Survival; deferred anchor handoff completed",
+                              "serverAcknowledged=true",flush=True)
                     camera_after_return=read_client_camera_rotation()
                     if (camera_after_return is None
                             or not all(math.isfinite(value) for value in camera_after_return)):
