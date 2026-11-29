@@ -849,6 +849,21 @@ def verify_deferred_restore_chunk_bounds_profile():
         if clipboard_paste_start>=0 and clipboard_paste_end>clipboard_paste_start else "")
     chat_type_body=(client_source[chat_type_start:chat_type_end]
         if chat_type_start>=0 and chat_type_end>chat_type_start else "")
+    isolated_ack_offset_index=isolated_command_body.find("log_offset=latest.stat().st_size if latest.exists() else 0")
+    isolated_retry_index=isolated_command_body.find("for attempt in range(2 if required else 1)")
+    vertical_ack_start=client_source.find("                def send_chat_command(command,confirmation,description,timeout=8.0):")
+    vertical_ack_end=client_source.find('                print("WORLD_CAPTURE: starting real vertical camera cull probe',vertical_ack_start)
+    vertical_ack_body=(client_source[vertical_ack_start:vertical_ack_end]
+        if vertical_ack_start>=0 and vertical_ack_end>vertical_ack_start else "")
+    vertical_ack_offset_index=vertical_ack_body.find("log_offset=latest.stat().st_size if latest.exists() else 0")
+    vertical_retry_index=vertical_ack_body.find("for attempt in range(2)")
+    if (isolated_ack_offset_index<0 or isolated_retry_index<0
+            or isolated_ack_offset_index>isolated_retry_index
+            or isolated_command_body.count("log_offset=latest.stat().st_size if latest.exists() else 0")!=1
+            or vertical_ack_offset_index<0 or vertical_retry_index<0
+            or vertical_ack_offset_index>vertical_retry_index
+            or vertical_ack_body.count("log_offset=latest.stat().st_size if latest.exists() else 0")!=1):
+        raise RuntimeError("BLACK FREQUENCY command acknowledgement cursor must persist across retries")
     if (not input_ready_body or "DEFERRED_CLIENT_INPUT_READY_MARKER" not in input_ready_body
             or DEFERRED_CLIENT_INPUT_READY_MARKER not in client_source
             or "wait_for_isolated_client_input_ready()" not in isolated_command_body
@@ -879,6 +894,7 @@ def verify_deferred_restore_chunk_bounds_profile():
             or "process.terminate()" not in clipboard_paste_body
             or "process.wait(timeout=1.0)" not in clipboard_paste_body):
         raise RuntimeError("BLACK FREQUENCY isolated spawn relocation must wait for client readiness and use slash-safe input with bounded clipboard fallback")
+    print("ISOLATED_COMMAND_ACK_RETRY_OFFSET_PROFILE_VERIFIED offsetCapturedBeforeFirstAttempt=true retainedAcrossRetries=true delayedAckPreserved=true",flush=True)
     spawn_verified_at=client_source.find('print("WORLD_CAPTURE: player spawn verified in log"')
     client_world_ready_wait=client_source.find('client_world_ready_deadline=time.monotonic()+60.0',spawn_verified_at)
     input_ready_wait=client_source.find('"BLACK_FREQUENCY_TEST CLIENT_INPUT_READY screen=null player=true" in current',spawn_verified_at)
@@ -2380,12 +2396,14 @@ def capture_test_world():
         if not wait_for_isolated_client_input_ready():
             print("WORLD_CAPTURE_FAIL: client input was not ready for",description,flush=True)
             return False
+        # Keep one cursor across retries: a late acknowledgement from attempt one
+        # must not be skipped when attempt two starts.
+        log_offset=latest.stat().st_size if latest.exists() else 0
         for attempt in range(2 if required else 1):
             if not focus_game():
                 print("WORLD_CAPTURE: Minecraft window focus was not confirmed; retrying",
                       description,"attempt",attempt+1,flush=True)
                 continue
-            log_offset=latest.stat().st_size if latest.exists() else 0
             print("WORLD_CAPTURE_INPUT: Minecraft window focus confirmed for",description,
                   "attempt",attempt+1,flush=True)
             # Escape only when a previous input attempt left ChatScreen open. Sending
@@ -4671,8 +4689,9 @@ def capture_test_world():
                 def send_chat_command(command,confirmation,description,timeout=8.0):
                     # Chat input can be delayed while the integrated server is busy.
                     # Do not send the next command until the server's own response is in latest.log.
+                    # Retain the first-attempt cursor so a delayed server response survives retry.
+                    log_offset=latest.stat().st_size if latest.exists() else 0
                     for attempt in range(2):
-                        log_offset=latest.stat().st_size if latest.exists() else 0
                         if not focus_game():
                             print("WORLD_CAPTURE: Minecraft window focus was not confirmed; retrying",
                                   description,"attempt",attempt+1,flush=True)
