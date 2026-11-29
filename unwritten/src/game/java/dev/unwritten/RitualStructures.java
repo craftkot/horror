@@ -106,7 +106,7 @@ final class RitualStructures {
   }
   var far=at(origin,4,3,15,direction);
   var box=new AABB(Math.min(origin.getX(),far.getX()),origin.getY(),Math.min(origin.getZ(),far.getZ()),Math.max(origin.getX(),far.getX())+1,origin.getY()+4,Math.max(origin.getZ(),far.getZ())+1);
-  return level.players().stream().noneMatch(p->box.inflate(8).contains(p.position()))&&level.noCollision(box);
+  return level.players().stream().noneMatch(other->box.inflate(8).contains(other.position()))&&level.noCollision(box);
  }
  private static boolean placePlan(ServerPlayer p,ServerLevel level,List<Placement> plan){
   var done=new ArrayList<Placement>();
