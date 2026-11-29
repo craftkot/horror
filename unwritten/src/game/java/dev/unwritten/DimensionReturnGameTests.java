@@ -31,7 +31,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 public final class DimensionReturnGameTests {
  @GameTest(timeoutTicks=40)
  @EmptyTemplate("3x3x3")
- @TestHolder(description="stalker Is Registered And Transient")
+ @TestHolder(value="stalker_is_registered_and_transient",description="Stalker is registered and transient",enabledByDefault=true)
  static void stalkerIsRegisteredAndTransient(DynamicTest test){
   test.onGameTest(helper -> {
   UnwrittenStalker stalker=helper.spawn(StalkerEntityRegistry.STALKER.get(),2.0,2.0,2.0,EntitySpawnReason.EVENT);
@@ -51,7 +51,7 @@ public final class DimensionReturnGameTests {
 
  @GameTest(timeoutTicks=200)
  @EmptyTemplate("16x100x16")
- @TestHolder(description="help Shrine Feature Builds Connected Rooms")
+ @TestHolder(value="help_shrine_builds_connected_rooms",description="Help shrine builds connected rooms",enabledByDefault=true)
  static void helpShrineFeatureBuildsConnectedRooms(DynamicTest test){
   test.onGameTest(helper -> {
   ServerLevel level=helper.getLevel();
@@ -67,7 +67,7 @@ public final class DimensionReturnGameTests {
 
  @GameTest(timeoutTicks=200)
  @EmptyTemplate("16x100x16")
- @TestHolder(description="sacrifice Shrine Feature Builds Ritual Court")
+ @TestHolder(value="sacrifice_shrine_builds_ritual_court",description="Sacrifice shrine builds ritual court",enabledByDefault=true)
  static void sacrificeShrineFeatureBuildsRitualCourt(DynamicTest test){
   test.onGameTest(helper -> {
   ServerLevel level=helper.getLevel();
