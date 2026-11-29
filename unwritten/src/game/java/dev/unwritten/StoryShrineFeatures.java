@@ -59,15 +59,24 @@ final class StoryShrineFeatures {
 
    BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
+   int variant=random.nextInt(3);
+   BlockState inner=variant==0?Blocks.POLISHED_DEEPSLATE.defaultBlockState():variant==1?Blocks.DEEPSLATE_BRICKS.defaultBlockState():Blocks.CHISELED_DEEPSLATE.defaultBlockState();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
-    add(plan,site,x,0,z,(Math.abs(x)==2||Math.abs(z)==2)?Blocks.COBBLED_DEEPSLATE.defaultBlockState():Blocks.POLISHED_DEEPSLATE.defaultBlockState());
-   for(int x:new int[]{-2,2})for(int z:new int[]{-2,2})for(int y=1;y<=2;y++)
-    add(plan,site,x,y,z,Blocks.COBBLED_DEEPSLATE.defaultBlockState());
+    add(plan,site,x,0,z,(Math.abs(x)==2||Math.abs(z)==2)?Blocks.COBBLED_DEEPSLATE.defaultBlockState():inner);
+   for(int x:new int[]{-2,2})for(int z:new int[]{-2,2}){
+    int height=1+random.nextInt(3);
+    for(int y=1;y<=height;y++)add(plan,site,x,y,z,Blocks.COBBLED_DEEPSLATE.defaultBlockState());
+    add(plan,site,x,height+1,z,Blocks.SOUL_LANTERN.defaultBlockState());
+   }
    add(plan,site,0,1,0,Blocks.CHISELED_DEEPSLATE.defaultBlockState());
    add(plan,site,0,2,0,Blocks.SOUL_LANTERN.defaultBlockState());
    add(plan,site,0,1,-2,Blocks.REDSTONE_TORCH.defaultBlockState());
-   add(plan,site,-1,1,1,Blocks.COBWEB.defaultBlockState());
-   add(plan,site,1,1,-1,Blocks.COBWEB.defaultBlockState());
+   int webs=variant+1;
+   for(int i=0;i<webs;i++){
+    int[][] spots={{-1,1,1},{1,1,-1},{1,1,1},{-1,1,-1}};
+    int[] spot=spots[i];
+    add(plan,site,spot[0],spot[1],spot[2],Blocks.COBWEB.defaultBlockState());
+   }
    return placePlan(level,plan);
   }
  }
@@ -77,9 +86,10 @@ final class StoryShrineFeatures {
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
    BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
+   int variant=random.nextInt(3);
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
     BlockState base=(Math.abs(x)==2||Math.abs(z)==2)?Blocks.BLACKSTONE.defaultBlockState():Blocks.SOUL_SOIL.defaultBlockState();
-    if(x==0&&z==0)base=Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+    if(x==0&&z==0)base=variant==0?Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState():variant==1?Blocks.CRYING_OBSIDIAN.defaultBlockState():Blocks.BASALT.defaultBlockState();
     if(Math.abs(x)==1&&Math.abs(z)==1)base=Blocks.MAGMA_BLOCK.defaultBlockState();
     add(plan,site,x,0,z,base);
    }
@@ -88,8 +98,12 @@ final class StoryShrineFeatures {
     add(plan,site,x,2,z,Blocks.POLISHED_BASALT.defaultBlockState());
     add(plan,site,x,3,z,Blocks.SOUL_LANTERN.defaultBlockState());
    }
-   add(plan,site,0,1,0,Blocks.CRYING_OBSIDIAN.defaultBlockState());
+   add(plan,site,0,1,0,variant==2?Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState():Blocks.CRYING_OBSIDIAN.defaultBlockState());
    add(plan,site,0,2,0,Blocks.SOUL_LANTERN.defaultBlockState());
+   if(variant>0){
+    add(plan,site,0,1,2,Blocks.SOUL_LANTERN.defaultBlockState());
+    add(plan,site,0,1,-2,Blocks.SOUL_LANTERN.defaultBlockState());
+   }
    return placePlan(level,plan);
   }
  }
