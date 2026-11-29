@@ -198,8 +198,8 @@ public final class RiftController {
     // also lets the loaded-only camera preview see fissures from a recovery-beacon pad.
     private static final double FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE = FISSURE_SAMPLE_SPACING*5.0D;
     private static final double FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE = 12.0D;
-    // Prefer a longer visible fissure span when its camera pitch remains within a 16-degree trade-off.
-    private static final double FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES=16.0D;
+    // Prefer the longest contiguous visible span while keeping the camera pitch within a readable range.
+    private static final double FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES=30.0D;
     private static final int FISSURE_TARGET_NEIGHBOR_SAMPLE_COUNT=2;
     // The disposable CI pad is perpendicular to the anchor-to-beacon vector.
     // Two empty near rows let the raised player's eye ray enter the beacon instead of passing above it.
@@ -2907,9 +2907,7 @@ public final class RiftController {
         if(!Double.isFinite(bestScore) || bestScore<0.0D
             || bestVisibleNeighbours<0 || bestVisibleNeighbours>FISSURE_TARGET_NEIGHBOR_SAMPLE_COUNT)
             return false;
-        double scoreDelta=candidateScore-bestScore;
-        if(scoreDelta< -FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES) return true;
-        if(scoreDelta> FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES) return false;
+        // Continuity is the primary objective; view score breaks ties only.
         if(candidateVisibleNeighbours!=bestVisibleNeighbours)
             return candidateVisibleNeighbours>bestVisibleNeighbours;
         return candidateScore<bestScore;
@@ -2931,6 +2929,11 @@ public final class RiftController {
         double pitchDegrees=Math.toDegrees(Math.atan2(Math.abs(verticalDelta),horizontalDistance));
         double score=Math.abs(pitchDegrees-45.0D);
         return Double.isFinite(score)?score:Double.POSITIVE_INFINITY;
+    }
+
+    private static boolean isFissureTargetViewScoreAllowed(double viewScore) {
+        return Double.isFinite(viewScore) && viewScore>=0.0D
+            && viewScore<=FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES;
     }
 
     private static int countVisibleFissureNeighbours(ServerLevel level,State s,
@@ -2988,15 +2991,20 @@ public final class RiftController {
             || isBetterFissureTarget(-1.0D,0.0D,false)
             || isBetterFissureTarget(4.0D,Double.NaN,true)
             || !isBetterFissureTarget(4.0D,2,4.0D,0,true)
-            || !isBetterFissureTarget(20.0D,2,4.0D,0,true)
-            || isBetterFissureTarget(20.01D,2,4.0D,0,true)
-            || !isBetterFissureTarget(.5D,0,20.0D,2,true)
-            || isBetterFissureTarget(4.0D,0,4.0D,2,true)
-            || isBetterFissureTarget(4.0D,1,4.0D,1,true)
+            || !isBetterFissureTarget(30.0D,2,4.0D,0,true)
+            || isBetterFissureTarget(.5D,0,20.0D,2,true)
+            || !isBetterFissureTarget(3.0D,2,4.0D,2,true)
+            || isBetterFissureTarget(4.0D,2,4.0D,2,true)
+            || isBetterFissureTarget(4.0D,1,4.0D,2,true)
             || isBetterFissureTarget(4.0D,3,4.0D,2,true)
             || isBetterFissureTarget(4.0D,-1,4.0D,0,true)
             || isBetterFissureTarget(4.0D,2,4.0D,3,true)
-            || Math.abs(FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES-16.0D)>1.0E-9D
+            || !isFissureTargetViewScoreAllowed(0.0D)
+            || !isFissureTargetViewScoreAllowed(30.0D)
+            || isFissureTargetViewScoreAllowed(30.01D)
+            || isFissureTargetViewScoreAllowed(Double.NaN)
+            || isFissureTargetViewScoreAllowed(Double.POSITIVE_INFINITY)
+            || isFissureTargetViewScoreAllowed(-.01D)
             || FISSURE_TARGET_NEIGHBOR_SAMPLE_COUNT!=2
             || !isFissureTargetHorizontalDistance(minimumSquared)
             || !isFissureTargetHorizontalDistance(maximumSquared)
@@ -3027,8 +3035,8 @@ public final class RiftController {
             FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE,beaconPadNear,beaconPadFar);
         LOGGER.info("BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_SPARSE_RANGE_FIXTURE_VERIFIED horizontalSquared={} acceptedBeyondLegacySixBlockCap=true",
             sparseCameraFixtureSquared);
-        LOGGER.info("BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET_SELECTION_VERIFIED policy=balanced-view-span targetPitch=45 visibilityTieWindowDegrees={} neighbors={} ties=stable invalidRejected=true minHorizontal={} maxHorizontal={}",
-            FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES,FISSURE_TARGET_NEIGHBOR_SAMPLE_COUNT,
+        LOGGER.info("BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET_SELECTION_VERIFIED policy=span-first-capped targetPitch=45 maxViewScoreDegrees={} neighbors={} ties=stable invalidRejected=true minHorizontal={} maxHorizontal={}",
+            FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES,FISSURE_TARGET_NEIGHBOR_SAMPLE_COUNT,
             FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE,FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE);
         verifyCiBeaconPadProfile();
     }
@@ -3480,9 +3488,7 @@ public final class RiftController {
                     net.minecraft.world.level.ClipContext.Fluid.NONE,viewer));
                 if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS) continue;
                 double viewScore=fissureTargetViewScore(horizontalSquared,vy);
-                if(!Double.isFinite(viewScore)) continue;
-                if(best!=null
-                    && viewScore-best.viewScore()>FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES) continue;
+                if(!isFissureTargetViewScoreAllowed(viewScore)) continue;
                 int visibleNeighbours=countVisibleFissureNeighbours(
                     level,s,viewer,eye,arm,segment,cursor,groundSample);
                 double distanceSquared=vx*vx+vy*vy+vz*vz;
