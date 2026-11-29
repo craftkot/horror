@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 /**
@@ -26,7 +27,8 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
  * An interrupted transaction is rolled back on the next server start.
  */
 final class StructurePlacementJournal {
- private static final String HEADER="unwritten-placement-v1";
+ private static final String HEADER_V1="unwritten-placement-v1";
+ private static final String HEADER="unwritten-placement-v2";
  private final Path file;
  private final FileChannel channel;
  private boolean closed;
@@ -52,7 +54,7 @@ final class StructurePlacementJournal {
  boolean record(BlockPos pos,BlockState state){
   if(closed)return false;
   String id=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-  String line=pos.getX()+","+pos.getY()+","+pos.getZ()+","+id+"\n";
+  String line=pos.getX()+","+pos.getY()+","+pos.getZ()+","+id+"|"+stateSignature(state)+"\n";
   long start=-1;
   try{
    start=channel.size();
@@ -101,13 +103,13 @@ final class StructurePlacementJournal {
    files.filter(path->path.getFileName().toString().endsWith(".journal")).forEach(path->{
     try{
      List<String> lines=Files.readAllLines(path,StandardCharsets.UTF_8);
-     if(lines.size()<2||lines.size()>1026||!HEADER.equals(lines.get(0)))throw new IOException("Unknown journal format or excessive entry count");
+     if(lines.size()<2||lines.size()>1026||(!HEADER.equals(lines.get(0))&&!HEADER_V1.equals(lines.get(0))))throw new IOException("Unknown journal format or excessive entry count");
      String[] parts=lines.get(1).split(":",2);
      if(parts.length!=2)throw new IOException("Invalid dimension id");
      Identifier dimension=Identifier.fromNamespaceAndPath(parts[0],parts[1]);
      ServerLevel level=server.getLevel(ResourceKey.create(Registries.DIMENSION,dimension));
      if(level==null){LogUtils.getLogger().warn("Unwritten: retaining placement journal for unavailable dimension {}",dimension);return;}
-     rollbackLines(level,lines.subList(2,lines.size()));
+     rollbackLines(level,lines.subList(2,lines.size()),HEADER_V1.equals(lines.get(0)));
      level.getChunkSource().save(true);
      Files.deleteIfExists(path);
      LogUtils.getLogger().warn("Unwritten: rolled back interrupted structure placement in {}",dimension);
@@ -119,34 +121,54 @@ final class StructurePlacementJournal {
  private static void rollbackFile(ServerLevel level,Path file){
   try{
    List<String> lines=Files.readAllLines(file,StandardCharsets.UTF_8);
-   if(lines.size()<2||!HEADER.equals(lines.get(0)))throw new IOException("Unknown journal format");
+   if(lines.size()<2||(!HEADER.equals(lines.get(0))&&!HEADER_V1.equals(lines.get(0))))throw new IOException("Unknown journal format");
    rollbackLines(level,lines.subList(2,lines.size()));
    level.getChunkSource().save(true);
    Files.deleteIfExists(file);
   }catch(IOException|RuntimeException ex){LogUtils.getLogger().error("Unwritten: structure rollback deferred to next startup",ex);}
  }
 
- private static void rollbackLines(ServerLevel level,List<String> lines){
+ private static void rollbackLines(ServerLevel level,List<String> lines,boolean legacy){
   for(int i=lines.size()-1;i>=0;i--){
    try{
     String[] fields=lines.get(i).split(",",4);
     if(fields.length!=4)continue;
     int x=Integer.parseInt(fields[0]),y=Integer.parseInt(fields[1]),z=Integer.parseInt(fields[2]);
     if(Math.abs((long)x)>29_999_984L||Math.abs((long)z)>29_999_984L||level.isOutsideBuildHeight(y))continue;
-    String[] idParts=fields[3].split(":",2);
+    String expectedId=fields[3],expectedSignature="";
+    if(!legacy){
+     int separator=fields[3].indexOf('|');
+     if(separator<=0)continue;
+     expectedId=fields[3].substring(0,separator);
+     expectedSignature=fields[3].substring(separator+1);
+    }
+    String[] idParts=expectedId.split(":",2);
     if(idParts.length!=2)continue;
     Identifier id=Identifier.fromNamespaceAndPath(idParts[0],idParts[1]);
     var expected=BuiltInRegistries.BLOCK.getValue(id);
     if(expected==null||expected==Blocks.AIR)continue;
     BlockPos pos=new BlockPos(x,y,z);
     level.getChunkSource().getChunk(x>>4,z>>4,ChunkStatus.FULL,true);
-    String actual=BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
-    if(StructurePlacementJournalPolicy.shouldRollback(actual,id.toString()))level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+    BlockState actualState=level.getBlockState(pos);
+    String actualId=BuiltInRegistries.BLOCK.getKey(actualState.getBlock()).toString();
+    boolean matches=legacy
+     ? StructurePlacementJournalPolicy.shouldRollback(actualId,expectedId)
+     : StructurePlacementJournalPolicy.shouldRollback(actualId,stateSignature(actualState),expectedId,expectedSignature);
+    if(matches)level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
    }catch(RuntimeException ex){
     LogUtils.getLogger().warn("Unwritten: skipping malformed placement journal entry",ex);
    }
   }
  }
 
+ private static String stateSignature(BlockState state){
+  var values=new StringJoiner(",");
+  for(Property<?> property:state.getBlock().getStateDefinition().getProperties())
+   values.add(property.getName()+"="+propertyValue(property,state));
+  return values.toString();
+ }
+ private static <T extends Comparable<T>> String propertyValue(Property<T> property,BlockState state){
+  return property.getName(state.getValue(property));
+ }
  private StructurePlacementJournal(){throw new AssertionError();}
 }
