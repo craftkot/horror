@@ -5265,15 +5265,15 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: crack-lip notches are not cached and independently applied",flush=True)
                 return False
             ribbon_cache_marker=("BLACK_FREQUENCY_GROUND_MESH_RIBBON_COLOR_CACHE_VERIFIED "
-                                 "staticRgbChannels=15 dynamicAlphaChannels=10 edgeAlphaBaseShared=true edgeNotchesCached=true edgePaletteBound=true")
+                                 "staticRgbChannels=15 dynamicAlphaChannels=10 coreRgb=5,1,13 edgeAlphaBaseShared=true edgeNotchesCached=true edgePaletteBound=true")
             if ribbon_cache_marker in final_log:
                 expected_static_channels=(
                     "private static final int GROUND_GLOW_RED_CHANNEL=colorChannel(.20F);",
                     "private static final int GROUND_GLOW_GREEN_CHANNEL=colorChannel(.025F);",
                     "private static final int GROUND_GLOW_BLUE_CHANNEL=colorChannel(.43F);",
-                    "private static final int GROUND_CORE_RED_CHANNEL=colorChannel(.008F);",
-                    "private static final int GROUND_CORE_GREEN_CHANNEL=colorChannel(.001F);",
-                    "private static final int GROUND_CORE_BLUE_CHANNEL=colorChannel(.022F);",
+                    "private static final int GROUND_CORE_RED_CHANNEL=colorChannel(.018F);",
+                    "private static final int GROUND_CORE_GREEN_CHANNEL=colorChannel(.002F);",
+                    "private static final int GROUND_CORE_BLUE_CHANNEL=colorChannel(.05F);",
                     "private static final int GROUND_BEVEL_RED_CHANNEL=colorChannel(.055F);",
                     "private static final int GROUND_BEVEL_GREEN_CHANNEL=colorChannel(.008F);",
                     "private static final int GROUND_BEVEL_BLUE_CHANNEL=colorChannel(.12F);",
