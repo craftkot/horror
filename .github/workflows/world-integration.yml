@@ -155,27 +155,30 @@ jobs:
           PY
           fi
           if [ "$BF_TEST_MODE" = "deferred" ]; then
-            grep -q "BLACK_FREQUENCY_TEST INVALID_UNLOADED_SNAPSHOT_INJECTED" world-test.log
-            # The injected position is 4096 blocks away, outside the bounded
-            # fracture. Since the bounds guard now runs before chunk checks,
-            # it must be quarantined rather than deferred forever.
+            grep -q "BLACK_FREQUENCY_TEST OUT_OF_RADIUS_SNAPSHOT_INJECTED" world-test.log
+            grep -q "BLACK_FREQUENCY_TEST OUT_OF_RADIUS_SNAPSHOT_REJECTED_BEFORE_CHUNK_PROBE" world-test.log
             grep -q "BLACK_FREQUENCY_TEST OUT_OF_BOUNDS_SNAPSHOT_SKIPPED" world-test.log
             grep -q "BLACK_FREQUENCY_TEST BEACON_RESTORATION_FINISHED" world-test.log
             python3 - <<'PY'
           import pathlib,re
           log=pathlib.Path("world-test.log").read_text(errors="replace")
-          injected=re.search(r"BLACK_FREQUENCY_TEST INVALID_UNLOADED_SNAPSHOT_INJECTED x=(-?\d+) z=(-?\d+)",log)
+          injected=re.search(r"BLACK_FREQUENCY_TEST OUT_OF_RADIUS_SNAPSHOT_INJECTED x=(-?\d+) z=(-?\d+) radius=(\d+) loadedOnly=true",log)
+          rejected=re.search(r"BLACK_FREQUENCY_TEST OUT_OF_RADIUS_SNAPSHOT_REJECTED_BEFORE_CHUNK_PROBE x=(-?\d+) z=(-?\d+) radius=(\d+) loadedOnly=true",log)
           skipped=re.search(r"BLACK_FREQUENCY_TEST OUT_OF_BOUNDS_SNAPSHOT_SKIPPED x=(-?\d+) y=(-?\d+) z=(-?\d+)",log)
           finished=re.search(r"BLACK_FREQUENCY_TEST BEACON_RESTORATION_FINISHED restored=(\d+) destroyed=(\d+) skippedOccupied=(\d+) skippedInvalid=(\d+)",log)
-          assert injected and skipped and finished, "Missing corrupt-unloaded-snapshot markers"
-          assert (int(injected[1]),int(injected[2]))==(int(skipped[1]),int(skipped[3])), "Wrong snapshot quarantined"
+          assert injected and rejected and skipped and finished, "Missing out-of-radius snapshot quarantine markers"
+          injected_pos=(int(injected[1]),int(injected[2]))
+          rejected_pos=(int(rejected[1]),int(rejected[2]))
+          skipped_pos=(int(skipped[1]),int(skipped[3]))
+          assert injected_pos==rejected_pos==skipped_pos, "Wrong snapshot quarantined before chunk probe"
+          assert int(injected[3])==48 and int(rejected[3])==48, "Unexpected fracture radius in fixture"
           restored,destroyed,occupied,invalid=map(int,finished.groups())
           assert invalid==1, f"Expected exactly one quarantined invalid snapshot: {invalid=}"
           assert restored+occupied+invalid==destroyed, (
               f"Unaccounted recovery snapshots: {restored=} {occupied=} {invalid=} {destroyed=}"
           )
-          assert "BLACK_FREQUENCY_TEST DEFERRED_CHUNK_SKIPPED" not in log, "Out-of-bounds snapshot was deferred"
-          print(f"INVALID_UNLOADED_SNAPSHOT_QUARANTINED restored={restored} occupied={occupied} invalid={invalid} destroyed={destroyed}")
+          assert "BLACK_FREQUENCY_TEST DEFERRED_CHUNK_SKIPPED" not in log, "Out-of-radius snapshot was deferred"
+          print(f"OUT_OF_RADIUS_SNAPSHOT_QUARANTINED restored={restored} occupied={occupied} invalid={invalid} destroyed={destroyed}")
           PY
           fi
           if [ "$BF_TEST_MODE" = "restoration" ]; then
