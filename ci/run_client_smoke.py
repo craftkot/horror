@@ -16,6 +16,8 @@ FISSURE_PARTICLE_SAMPLES=48
 # camera rebuild, and a return to Survival before the player-view capture.
 # Reserve time for its 25s fallback check plus the real camera/beacon capture.
 LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS=25.0
+# Forge's render-thread camera telemetry can lag command acknowledgement by several seconds on CI.
+DISPOSABLE_CAMERA_ORIENTATION_TIMEOUT_SECONDS=10.0
 GROUND_FISSURE_CAPTURE_TIMEOUT_SECONDS=180.0
 GROUND_FISSURE_CAPTURE_POST_FIXTURE_RESERVE_SECONDS=45.0
 if (not math.isfinite(LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS)
@@ -2664,7 +2666,7 @@ def capture_test_world():
             print("WORLD_CAPTURE_FAIL: could not submit exact disposable-world camera rotation",
                   flush=True)
             return None
-        deadline=time.monotonic()+3.0
+        deadline=time.monotonic()+DISPOSABLE_CAMERA_ORIENTATION_TIMEOUT_SECONDS
         while time.monotonic()<deadline and p.poll() is None:
             try:
                 with latest.open("rb") as stream:
@@ -6722,8 +6724,10 @@ def capture_test_world():
                     or "private static double canopyAccentVerticalClearanceFallbackY(double groundY,double accentY)" not in camera_source
                     or "isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z," not in camera_source
                     or "boolean sourceChunkPrevalidated" not in camera_source
-                    or "(!sourceChunkPrevalidated && !level.hasChunk(targetX>>4,targetZ>>4))" not in camera_source
-                    or "worldAnchorX,worldAnchorZ,true))" not in camera_source
+                                        or "private static boolean shouldProbeCanopyAccentTargetChunk(int targetX,int targetZ," not in camera_source
+                    or "return !sourceChunkPrevalidated" not in camera_source
+                    or "shouldProbeCanopyAccentTargetChunk(targetX,targetZ,sourceX,sourceZ,sourceChunkPrevalidated)" not in camera_source
+                    or "worldAnchorX,worldAnchorZ,x,z,true))" not in camera_source
                     or "GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT=1.05D;" not in camera_source
                     or "isCanopyAccentLeafEdgeOffsetSafe(" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: camera-facing alternate and vertical canopy clearance profiles were not verified",flush=True)
