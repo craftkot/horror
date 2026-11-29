@@ -158,13 +158,16 @@ final class DimensionTravelManager {
  private void finish(Pending request,Attempt result){
   removeTicket(request);
   complete(request,result==Attempt.SUCCESS);
-  if(!request.sendMessage())return;var player=request.player();
-  switch(result){
-   case SUCCESS -> player.sendSystemMessage(Component.translatable(request.dimension().equals(DimensionTravelPolicy.HELP_ID)?"event.unwritten.dimension.arrived.help":"event.unwritten.dimension.arrived.sacrifice"));
-   case UNSAFE -> player.sendSystemMessage(Component.translatable("event.unwritten.dimension.unsafe"));
-   case FAILED -> player.sendSystemMessage(Component.translatable("event.unwritten.dimension.failed"));
-   case WAITING -> player.sendSystemMessage(Component.translatable("event.unwritten.dimension.timeout"));
-  }
+  if(!request.sendMessage())return;
+  var player=request.player();
+  try{
+   switch(result){
+    case SUCCESS -> player.sendSystemMessage(Component.translatable(request.dimension().equals(DimensionTravelPolicy.HELP_ID)?"event.unwritten.dimension.arrived.help":"event.unwritten.dimension.arrived.sacrifice"));
+    case UNSAFE -> player.sendSystemMessage(Component.translatable("event.unwritten.dimension.unsafe"));
+    case FAILED -> player.sendSystemMessage(Component.translatable("event.unwritten.dimension.failed"));
+    case WAITING -> player.sendSystemMessage(Component.translatable("event.unwritten.dimension.timeout"));
+   }
+  }catch(RuntimeException ex){LogUtils.getLogger().warn("Unwritten: could not send dimension travel feedback to {}",player.getUUID(),ex);}
  }
  private void complete(Pending request,boolean success){
   if(request.onComplete()==null)return;
