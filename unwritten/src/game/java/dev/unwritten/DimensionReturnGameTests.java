@@ -38,7 +38,7 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(stalker!=null,"Stalker entity type must spawn");
   helper.assertTrue(stalker.getMaxHealth()>=24.0,"Stalker attributes must be registered");
   helper.assertTrue(!stalker.shouldBeSaved(),"Story Stalker must remain transient");
-  test.pass();
+  helper.succeed();
  
   });
  }
@@ -84,7 +84,7 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(player.level()==source,"Player must return to the original dimension");
   helper.assertTrue(states.get(player.getUUID()).history().returnAnchor().isEmpty(),"Anchor is consumed only after successful return");
   helper.assertTrue(player.distanceToSqr(origin.getX()+.5,origin.getY(),origin.getZ()+.5)<1.0,"Original position must be restored");
-  test.pass();
+  helper.succeed();
  
   });
  }
@@ -142,7 +142,7 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(first.distanceToSqr(firstOrigin.getX()+.5,firstOrigin.getY(),firstOrigin.getZ()+.5)<1.0,"First player must recover their own position");
   helper.assertTrue(second.distanceToSqr(secondOrigin.getX()+.5,secondOrigin.getY(),secondOrigin.getZ()+.5)<1.0,"Second player must recover their own position");
   helper.assertTrue(states.get(first.getUUID()).history().returnAnchor().isEmpty()&&states.get(second.getUUID()).history().returnAnchor().isEmpty(),"Both successful returns must consume only their own anchors");
-  test.pass();
+  helper.succeed();
  
   });
  }
@@ -187,7 +187,7 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(returns.requestReturn(player,false)>0,"Player must be able to return from Sacrifice");
   helper.assertTrue(player.level()==source,"Return must restore the original dimension");
   helper.assertTrue(player.distanceToSqr(original.x(),original.y(),original.z())<1.0,"Return must restore the first origin position");
-  test.pass();
+  helper.succeed();
  
   });
  }
@@ -204,7 +204,7 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(placed,"Help shrine feature must place on a verified flat site");
   int blocks=countFeatureBlocks(level,origin);
   helper.assertTrue(blocks>=150,"Help shrine must generate its connected multi-room layout");
-  test.pass();
+  helper.succeed();
  
   });
  }
@@ -220,7 +220,7 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(placed,"Sacrifice shrine feature must place on a verified flat site");
   int blocks=countFeatureBlocks(level,origin);
   helper.assertTrue(blocks>=140,"Sacrifice shrine must generate its ritual court and pylons");
-  test.pass();
+  helper.succeed();
  
   });
  }
