@@ -1,17 +1,18 @@
 package dev.unwritten;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Custom procedural landmarks used by the Help and Sacrifice biome feature lists. */
+/** Codecs for the two custom procedural landmark feature types. */
 final class WorldgenFeatureRegistry {
- private static final DeferredRegister<Feature<?>> FEATURES=DeferredRegister.create(Registries.FEATURE,"unwritten");
+ private static final DeferredRegister<MapCodec<? extends Feature>> FEATURE_TYPES=DeferredRegister.create(Registries.FEATURE_TYPE,"unwritten");
  static{
-  FEATURES.register("help_shrine",StoryShrineFeatures.Help::new);
-  FEATURES.register("sacrifice_shrine",StoryShrineFeatures.Sacrifice::new);
+  FEATURE_TYPES.register("help_shrine",()->StoryShrineFeatures.Help.CODEC);
+  FEATURE_TYPES.register("sacrifice_shrine",()->StoryShrineFeatures.Sacrifice.CODEC);
  }
- static void register(IEventBus modBus){FEATURES.register(modBus);}
+ static void register(IEventBus modBus){FEATURE_TYPES.register(modBus);}
  private WorldgenFeatureRegistry(){}
 }

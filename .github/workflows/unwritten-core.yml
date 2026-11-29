@@ -47,7 +47,7 @@ jobs:
           for name in ("help_shrine", "sacrifice_shrine"):
               feature = json.loads((root / "worldgen" / "feature" / f"{name}.json").read_text())
               placed = json.loads((root / "worldgen" / "placed_feature" / f"{name}.json").read_text())
-              assert feature["type"] == f"unwritten:{name}" and feature["config"] == {}
+              assert feature == {"type": f"unwritten:{name}"}
               assert placed["feature"] == f"unwritten:{name}"
               biome_name = "help" if name.startswith("help") else "sacrifice"
               biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())

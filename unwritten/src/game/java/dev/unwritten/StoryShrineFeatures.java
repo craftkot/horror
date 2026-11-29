@@ -3,13 +3,14 @@ package dev.unwritten;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
-import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 /** Small, chunk-local landmarks. They never carve terrain or overwrite existing blocks. */
 final class StoryShrineFeatures {
@@ -51,12 +52,13 @@ final class StoryShrineFeatures {
   return true;
  }
  private static void add(List<Placement> plan,BlockPos site,int x,int y,int z,BlockState state){plan.add(new Placement(site.offset(x,y,z),state));}
- static final class Help extends Feature<NoneFeatureConfiguration>{
-  Help(){super(NoneFeatureConfiguration.CODEC);}
-  @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context){
-   BlockPos origin=context.origin();int cx=origin.getX()>>4,cz=origin.getZ()>>4;
+ static final class Help implements Feature{
+  static final MapCodec<Help> CODEC=MapCodec.unit(new Help());
+  @Override public MapCodec<? extends Feature> codec(){return CODEC;}
+  @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
+   int cx=origin.getX()>>4,cz=origin.getZ()>>4;
    if(Math.floorMod(cx,8)!=0||Math.floorMod(cz,8)!=0)return false;
-   WorldGenLevel level=context.level();BlockPos site=findFlatSite(level,origin);if(site==null)return false;
+   BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
     add(plan,site,x,0,z,(Math.abs(x)==2||Math.abs(z)==2)?Blocks.COBBLED_DEEPSLATE.defaultBlockState():Blocks.POLISHED_DEEPSLATE.defaultBlockState());
@@ -70,12 +72,13 @@ final class StoryShrineFeatures {
    return placePlan(level,plan);
   }
  }
- static final class Sacrifice extends Feature<NoneFeatureConfiguration>{
-  Sacrifice(){super(NoneFeatureConfiguration.CODEC);}
-  @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context){
-   BlockPos origin=context.origin();int cx=origin.getX()>>4,cz=origin.getZ()>>4;
+ static final class Sacrifice implements Feature{
+  static final MapCodec<Sacrifice> CODEC=MapCodec.unit(new Sacrifice());
+  @Override public MapCodec<? extends Feature> codec(){return CODEC;}
+  @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
+   int cx=origin.getX()>>4,cz=origin.getZ()>>4;
    if(Math.floorMod(cx,8)!=0||Math.floorMod(cz,8)!=0)return false;
-   WorldGenLevel level=context.level();BlockPos site=findFlatSite(level,origin);if(site==null)return false;
+   BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
     BlockState base=(Math.abs(x)==2||Math.abs(z)==2)?Blocks.BLACKSTONE.defaultBlockState():Blocks.SOUL_SOIL.defaultBlockState();
