@@ -31,7 +31,7 @@ final class DimensionReturnManager {
  private final Map<UUID,PendingOrigin> origins=new HashMap<>();
  private final Map<UUID,PendingReturn> returns=new HashMap<>();
  private record PendingOrigin(String from,String to,PlayerHistory.ReturnAnchor anchor){}
- private record PendingReturn(ServerPlayer player,ServerLevel target,ChunkPos chunk,
+ private record PendingReturn(ServerPlayer player,ServerLevel source,ServerLevel target,ChunkPos chunk,
                                PlayerHistory.ReturnAnchor anchor,int age,boolean sendMessage){}
  private record Search(Vec3 position,boolean anyLoaded){}
  private enum Attempt { SUCCESS, WAITING, UNSAFE, FAILED }
@@ -131,7 +131,7 @@ final class DimensionReturnManager {
   var block=BlockPos.containing(anchor.x(),anchor.y(),anchor.z());
   var chunk=new ChunkPos(block.getX() >> 4,block.getZ() >> 4);
   target.getChunkSource().addTicketWithRadius(TicketType.PORTAL,chunk,1);
-  var pending=new PendingReturn(player,target,chunk,anchor,0,notify);
+  var pending=new PendingReturn(player,player.serverLevel(),target,chunk,anchor,0,notify);
   returns.put(player.getUUID(),pending);
   Attempt attempt=attempt(pending);
   if(attempt==Attempt.WAITING){
@@ -150,8 +150,10 @@ final class DimensionReturnManager {
    var entry=iterator.next();
    var pending=entry.getValue();
    var player=pending.player();
-   if(server.getPlayerList().getPlayer(entry.getKey())!=player||player.isRemoved()||
-      !state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent()){
+   boolean samePlayer=server.getPlayerList().getPlayer(entry.getKey())==player&&!player.isRemoved();
+   boolean sameSource=player.level()==pending.source();
+   boolean anchorUnchanged=state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent();
+   if(!ReturnAnchorPolicy.shouldContinuePendingReturn(samePlayer,sameSource,anchorUnchanged)){
     removeTicket(pending);iterator.remove();continue;
    }
    if(pending.target().getChunkSource().hasChunk(pending.chunk().x(),pending.chunk().z())){
@@ -159,7 +161,7 @@ final class DimensionReturnManager {
     if(attempt!=Attempt.WAITING){
      finish(entry.getKey(),pending,attempt);
      iterator.remove();
-    }else entry.setValue(new PendingReturn(player,pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
+    }else entry.setValue(new PendingReturn(player,pending.source(),pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
    }else if(pending.age()+1>=CHUNK_WAIT_TICKS){
     finish(entry.getKey(),pending,Attempt.WAITING);
     iterator.remove();

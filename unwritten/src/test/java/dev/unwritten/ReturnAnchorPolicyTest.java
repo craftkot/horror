@@ -12,6 +12,10 @@ public class ReturnAnchorPolicyTest {
   if(ReturnAnchorPolicy.evaluate(anchor,"minecraft:overworld",true,true)!=ReturnAnchorPolicy.Result.SAME_DIMENSION)throw new AssertionError("same dimension");
   if(ReturnAnchorPolicy.evaluate(anchor,"unwritten:help",false,true)!=ReturnAnchorPolicy.Result.DIMENSION_UNAVAILABLE)throw new AssertionError("missing dimension");
   if(ReturnAnchorPolicy.evaluate(anchor,"unwritten:help",true,false)!=ReturnAnchorPolicy.Result.POSITION_UNSAFE)throw new AssertionError("unsafe spawn");
+  if(!ReturnAnchorPolicy.shouldContinuePendingReturn(true,true,true))throw new AssertionError("valid pending return");
+  if(ReturnAnchorPolicy.shouldContinuePendingReturn(false,true,true))throw new AssertionError("disconnected player request");
+  if(ReturnAnchorPolicy.shouldContinuePendingReturn(true,false,true))throw new AssertionError("stale source dimension request");
+  if(ReturnAnchorPolicy.shouldContinuePendingReturn(true,true,false))throw new AssertionError("replaced return anchor request");
   var ready=ReturnAnchorPolicy.evaluate(anchor,"unwritten:help",true,true);
   if(ready!=ReturnAnchorPolicy.Result.READY||ReturnAnchorPolicy.shouldClear(ready,false)||ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.POSITION_UNSAFE,true)||!ReturnAnchorPolicy.shouldClear(ready,true))throw new AssertionError("consume policy");
   var dir=Files.createTempDirectory("unwritten-return-test");
