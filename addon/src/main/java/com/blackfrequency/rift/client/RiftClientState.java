@@ -904,8 +904,9 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA=.35D;
         // Lift leaf-top motes farther beyond the leaf plane so the fissure remains readable under dense canopies.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.34D;
-        // Move lifted leaf-top and stacked-bush motes toward the camera-facing canopy edge, but only into loaded air.
-        private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.52D;
+        // Move lifted motes far enough into the neighboring camera-facing air cell to clear oversized Dust billboards.
+        // The extra 0.14-block clearance remains bounded by loaded-air, world-border, and 48-block radius guards.
+        private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.64D;
         // Only try the secondary camera-facing axis when it still has a meaningful forward component.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO=.25D;
         private static final int CANOPY_ACCENT_LEAF_EDGE_NO_FALLBACK=0;
@@ -3893,12 +3894,18 @@ public final class RiftClientState {
             double eastLeafEdgeZ=canopyAccentLeafEdgeOffset(8.0D,0.0D,false);
             double diagonalLeafEdgeX=canopyAccentLeafEdgeOffset(3.0D,4.0D,true);
             double diagonalLeafEdgeZ=canopyAccentLeafEdgeOffset(3.0D,4.0D,false);
+            double neighborCellClearance=GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET-.5D;
+            boolean leafEdgeClearanceProfile=Double.isFinite(neighborCellClearance)
+                && neighborCellClearance>=.12D && neighborCellClearance<=.16D
+                && Math.floor(.5D+eastLeafEdgeX)==1.0D
+                && Math.floor(.5D+canopyAccentLeafEdgeOffset(-8.0D,0.0D,true))==-1.0D;
             boolean leafEdgeOffsetProfile=Double.isFinite(GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET)
-                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET>=.50D
-                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET<=.54D
-                && Math.abs(eastLeafEdgeX-.52D)<1.0E-9D && eastLeafEdgeZ==0.0D
-                && Math.abs(diagonalLeafEdgeX-.39D)<1.0E-9D
-                && Math.abs(diagonalLeafEdgeZ-.52D)<1.0E-9D
+                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET>=.62D
+                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET<=.66D
+                && Math.abs(eastLeafEdgeX-.64D)<1.0E-9D && eastLeafEdgeZ==0.0D
+                && Math.abs(diagonalLeafEdgeX-.48D)<1.0E-9D
+                && Math.abs(diagonalLeafEdgeZ-.64D)<1.0E-9D
+                && leafEdgeClearanceProfile
                 && canopyAccentLeafEdgeOffset(0.0D,0.0D,true)==0.0D
                 && canopyAccentLeafEdgeOffset(Double.NaN,1.0D,true)==0.0D
                 && canopyAccentLeafEdgeOffset(1.0D,Double.POSITIVE_INFINITY,false)==0.0D
@@ -4140,6 +4147,7 @@ public final class RiftClientState {
                 && particleDriftProfile && particleColorTransitionProfile
                 && foliageClearanceProfile && canopyAccentHeadroomProfile
                 && plantClearanceProfile && leafAccentClearanceProfile && foliageVisibilityProfile && leafEdgeOffsetProfile
+                && leafEdgeClearanceProfile
                 && leafEdgeLiftedSourceProfile && leafEdgeFallbackProfile && leafEdgeAlternateCellProfile
                 && plantCollisionShapePrefilterProfile && vanillaDoublePlantProfile
                 && leafSurfaceScanProfile && heightmapTopNormalizationProfile
@@ -4237,6 +4245,8 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET_PROFILE_VERIFIED maxOffset={} dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CLEARANCE_PROFILE_VERIFIED neighborCellClearance=true positiveCell=true negativeCell=true loadedAirOnly=true radiusBounded=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_LIFTED_SOURCE_PROFILE_VERIFIED leafTop=true adjacentStacked=true ordinaryGround=false finiteCamera=true loadedAirOnly=true radiusBounded=true");
             com.mojang.logging.LogUtils.getLogger().info(
