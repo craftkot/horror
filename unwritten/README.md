@@ -7,7 +7,10 @@ Original standalone adaptive horror mod for Minecraft 26.3, NeoForge 26.3.0.118,
 - Karma changes from killing monsters (+1), passive land or water creatures (-3).
 - Targeted spatial sounds and temporary client-only watcher using a vanilla enderman placeholder; false presence currently combines both effects.
 - Private temporary obsidian apparition restored from authoritative world state, without changing actual blocks.
-## Not yet verified
-The full mod build and in-game packet behavior must be confirmed by CI and smoke testing. The custom dimensions use the vanilla `the_void` biome and Overworld noise settings as an initial stable worldgen baseline; custom biome/terrain assets and visual effects remain future work.
+## Verification
+- CI compiles the mod and runs the standalone policy tests.
+- A dedicated Minecraft 26.3 server boots in CI and verifies that both story dimensions are registered.
+- Actual player teleport/return, death recovery, client presentation and multiplayer behavior still need in-game smoke testing.
+- The custom dimensions use the vanilla `the_void` biome and Overworld noise settings as an initial stable worldgen baseline; custom biome/terrain assets and visual effects remain future work.
 ## Build
 From repository root: gradle -p unwritten build (Gradle 9.2.1, JDK 25). CI uploads the JAR only on success.

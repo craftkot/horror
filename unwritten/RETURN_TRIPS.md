@@ -11,4 +11,4 @@
 - Logging in or respawning inside an `unwritten:` dimension triggers automatic recovery. Missing dimensions and unsafe positions preserve the anchor.
 - Logout saves the player's state and cancels temporary tickets. Server stop releases all tickets.
 
-No blocks, items or player inventory are modified during return. The manager does not register Help or Sacrifice dimensions; that remains a separate next stage. CI proves compilation and policy tests, not a live game transfer.
+No blocks, items or player inventory are modified during return. The companion dimension manager registers `unwritten:help` and `unwritten:sacrifice`; `/unwritten enter help` and `/unwritten enter sacrifice` are operator-only test commands, while story sequences also initiate their respective transitions. Dedicated-server CI confirms both dimension keys load, but does not yet automate a real player's entry/return or death-recovery sequence.

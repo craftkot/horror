@@ -14,7 +14,8 @@ Active development branch: `the-unwritten-26.3`
 - Help corridor placement and Sacrifice-inspired altar/dialogue.
 - Persisted player history, bed memory and atomic player-state files.
 - Versioned return-anchor data with validation, migration from history formats v1/v2, first-origin-wins semantics and consume-only-after-success policy.
-- **This iteration:** automatic pre-travel origin capture committed only after successful entry into an `unwritten:` dimension; safe return command with temporary chunk tickets, collision/border/build-height/fluid/player checks, orientation restoration, auto-recovery on login/respawn, and cleanup on logout/server stop.
+- Automatic pre-travel origin capture committed only after successful entry into an `unwritten:` dimension; safe return command with temporary chunk tickets, collision/border/build-height/fluid/player checks, orientation restoration, auto-recovery on login/respawn, and cleanup on logout/server stop.
+- Dedicated-server CI smoke test confirms both story dimensions are present at `ServerStartedEvent`.
 
 ## In progress / not yet integrated
 
@@ -24,9 +25,8 @@ Active development branch: `the-unwritten-26.3`
 - Protect structure placement against claims/protection mods and improve crash-safe placement.
 - Replace temporary husk/chase proxies with custom entities, models, animation and sounds.
 - Optional Essential integration through a supported, local opt-in API.
-- Dedicated-server runtime smoke test for data-pack dimension loading and story-dimension registration.
 - Multiplayer runtime smoke tests.
 
 ## Verification boundaries
 
-Green CI confirms compilation and the standalone Java policy tests only. It does not prove that the mod was launched in a real Minecraft client/server, that custom dimensions work, or that player rendering is visually correct.
+Green CI confirms compilation, standalone Java policy tests, JSON validation and a dedicated-server boot that verifies both dimensions are registered. It does not exercise a real player's teleport/return flow, death recovery, client rendering or multiplayer behavior.
