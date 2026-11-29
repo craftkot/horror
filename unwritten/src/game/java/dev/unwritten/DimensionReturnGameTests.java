@@ -273,7 +273,7 @@ public final class DimensionReturnGameTests {
   target.getChunkSource().getChunk(0,-1,ChunkStatus.FULL,true);
   target.getChunkSource().getChunk(0,0,ChunkStatus.FULL,true);
   prepareSafeLanding(target,8,8);
-  ServerPlayer player=helper.makeMockServerPlayerInLevel();
+  ServerPlayer player=helper.makeTickingMockServerPlayerInLevel(GameType.SURVIVAL);
   BlockPos origin=helper.absolutePos(new BlockPos(2,2,2));
   prepareOrigin(source,origin);
   var state=PlayerStateStore.fresh(41L);
