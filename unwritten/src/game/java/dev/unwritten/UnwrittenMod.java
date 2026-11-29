@@ -60,6 +60,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(dimensions::registerCommands);
         NeoForge.EVENT_BUS.addListener(dimensions::onServerStarted);
         NeoForge.EVENT_BUS.addListener(dimensions::onLogout);
+        NeoForge.EVENT_BUS.addListener(narrative::onLogout);
         NeoForge.EVENT_BUS.addListener(returns::onTravel);
         NeoForge.EVENT_BUS.addListener(returns::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(returns::onLogin);

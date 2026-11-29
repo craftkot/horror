@@ -18,7 +18,9 @@ final class NarrativeEvents {
  private enum Kind { COORDS, HELP, RITUAL }
  private record Sequence(ServerPlayer player,Object world,Kind kind,int age,HorrorDirector director,BlockPos corridor){}
  private final Map<UUID,Sequence> active=new HashMap<>();
- boolean busy(ServerPlayer p){return active.containsKey(p.getUUID());}
+ private final Set<UUID> pendingTravel=new HashSet<>();
+ boolean busy(ServerPlayer p){return active.containsKey(p.getUUID())||pendingTravel.contains(p.getUUID());}
+ void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event){UUID id=event.getEntity().getUUID();active.remove(id);pendingTravel.remove(id);}
  void coords(ServerPlayer p){active.putIfAbsent(p.getUUID(),new Sequence(p,p.level(),Kind.COORDS,0,null,null));}
  void help(ServerPlayer p,HorrorDirector director){
   if(busy(p)||!p.level().dimension().identifier().toString().equals("minecraft:overworld"))return;
@@ -50,13 +52,20 @@ final class NarrativeEvents {
     var anchor=s.corridor();
     if(!p.level().hasChunkAt(anchor.getX(),anchor.getZ())||!SacrificeLayout.within(p.distanceToSqr(anchor.getX()+.5,anchor.getY()+.5,anchor.getZ()+.5))||!p.level().getBlockState(anchor).is(RitualStructures.altarBlock())){it.remove();continue;}
     if(age>=duration){
-     dimensions.enterFromStory(p,"sacrifice",s.director()::markRitualHeard);
+     UUID id=p.getUUID();pendingTravel.add(id);
+     boolean accepted=dimensions.enterFromStory(p,"sacrifice",success->{if(success)s.director().markRitualHeard();pendingTravel.remove(id);});
+     if(!accepted)pendingTravel.remove(id);
      it.remove();continue;
     }
     int line=SacrificeLayout.dialogLine(age);
     if(line>=0)p.sendSystemMessage(Component.translatable("event.unwritten.ritual.line."+line).withStyle(ChatFormatting.GRAY));
    }
-   if(s.kind()==Kind.HELP&&age>=duration){dimensions.enterFromStory(p,"help");it.remove();continue;}
+   if(s.kind()==Kind.HELP&&age>=duration){
+    UUID id=p.getUUID();pendingTravel.add(id);
+    boolean accepted=dimensions.enterFromStory(p,"help",success->pendingTravel.remove(id));
+    if(!accepted)pendingTravel.remove(id);
+    it.remove();continue;
+   }
    if(NarrativePolicy.expired(age,duration)){it.remove();continue;}
    if(s.kind()==Kind.COORDS&&NarrativePolicy.coordsFrame(age)){
     var pos=p.blockPosition();
@@ -78,5 +87,5 @@ final class NarrativeEvents {
    entry.setValue(new Sequence(p,s.world(),s.kind(),age+1,s.director(),corridor));
   }
  }
- void clear(){active.clear();}
+ void clear(){active.clear();pendingTravel.clear();}
 }
