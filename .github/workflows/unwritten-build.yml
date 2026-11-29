@@ -26,16 +26,12 @@ jobs:
           set -euo pipefail
           mkdir -p unwritten/run/server
           printf 'eula=true\n' > unwritten/run/server/eula.txt
-          printf 'level-name=world\n' > unwritten/run/server/server.properties
+          printf 'level-name=world\nenable-rcon=true\nrcon.password=unwritten-ci\nrcon.port=25575\nbroadcast-rcon-to-ops=false\n' > unwritten/run/server/server.properties
           run_server() {
             local log_file="$1"
             shift
-            local pipe=/tmp/unwritten-server.stdin
-            rm -f "$pipe"
-            mkfifo "$pipe"
-            gradle -p unwritten runServer --no-daemon <"$pipe" >"$log_file" 2>&1 &
+            gradle -p unwritten runServer --no-daemon </dev/null >"$log_file" 2>&1 &
             local server_pid=$!
-            exec 3>"$pipe"
             local ready=0
             for _ in $(seq 1 240); do
               if grep -Fq 'The Unwritten story dimensions are ready' "$log_file"; then
@@ -44,7 +40,6 @@ jobs:
               fi
               if ! kill -0 "$server_pid" 2>/dev/null; then
                 cat "$log_file"
-                exec 3>&-
                 return 1
               fi
               sleep 1
@@ -52,21 +47,58 @@ jobs:
             if [[ "$ready" -ne 1 ]]; then
               cat "$log_file"
               kill "$server_pid" 2>/dev/null || true
-              exec 3>&-
               return 1
             fi
             for dimension in unwritten:help unwritten:sacrifice; do
               grep -Fq "Generated story dimension and verified safe arrival: $dimension" "$log_file"
             done
-            for command in "$@"; do
-              printf '%s\n' "$command" >&3
-            done
-            printf 'stop\n' >&3
-            exec 3>&-
-            for _ in $(seq 1 90); do
-              if ! pgrep -f '[n]et.neoforged.devlaunch.Main' >/dev/null; then
+            python3 - "$@" <<'PY'
+          import socket, struct, sys, time
+          def recv_exact(sock, size):
+              chunks = bytearray()
+              while len(chunks) < size:
+                  part = sock.recv(size - len(chunks))
+                  if not part:
+                      raise ConnectionError("RCON connection closed early")
+                  chunks.extend(part)
+              return bytes(chunks)
+          def send_packet(sock, request_id, packet_type, command):
+              payload = command.encode("utf-8")
+              packet = struct.pack("<iii", len(payload) + 10, request_id, packet_type) + payload + b"\\x00\\x00"
+              sock.sendall(packet)
+          def receive_packet(sock):
+              length = struct.unpack("<i", recv_exact(sock, 4))[0]
+              data = recv_exact(sock, length)
+              request_id, packet_type = struct.unpack("<ii", data[:8])
+              return request_id, packet_type, data[8:-2].decode("utf-8", "replace")
+          deadline = time.time() + 30
+          while True:
+              try:
+                  connection = socket.create_connection(("127.0.0.1", 25575), timeout=3)
+                  break
+              except OSError:
+                  if time.time() >= deadline:
+                      raise
+                  time.sleep(1)
+          with connection:
+              connection.settimeout(10)
+              send_packet(connection, 1, 3, "unwritten-ci")
+              request_id, packet_type, _ = receive_packet(connection)
+              if request_id != 1 or packet_type == -1:
+                  raise RuntimeError("RCON authentication failed")
+              for index, command in enumerate(sys.argv[1:], 2):
+                  if command == "stop":
+                      send_packet(connection, index, 2, command)
+                      break
+                  send_packet(connection, index, 2, command)
+                  response_id, _, response = receive_packet(connection)
+                  if response_id != index:
+                      raise RuntimeError("Unexpected RCON response for: " + command)
+                  print(response)
+          PY
+            for _ in $(seq 1 120); do
+              if ! kill -0 "$server_pid" 2>/dev/null; then
                 wait "$server_pid"
-                rm -f "$pipe"
                 return 0
               fi
               sleep 1
@@ -74,7 +106,6 @@ jobs:
             cat "$log_file"
             kill -TERM "$server_pid" 2>/dev/null || true
             wait "$server_pid" || true
-            rm -f "$pipe"
             return 1
           }
           run_server /tmp/unwritten-server-seed.log \
