@@ -15,12 +15,12 @@ Active development branch: `the-unwritten-26.3`
 - Persisted player history, bed memory and atomic player-state files.
 - Versioned return-anchor data with validation, migration from history formats v1/v2, first-origin-wins semantics and consume-only-after-success policy.
 - Automatic pre-travel origin capture committed only after successful entry into an `unwritten:` dimension; safe return command with temporary chunk tickets, collision/border/build-height/fluid/player checks, orientation restoration, auto-recovery on login/respawn, and cleanup on logout/server stop.
+- Data-pack registered `unwritten:help` and `unwritten:sacrifice` dimensions with distinct environment effects and a fixed no-mob void biome over Overworld noise terrain.
+- Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Dedicated-server CI smoke test confirms both story dimensions are present at `ServerStartedEvent`.
 
 ## In progress / not yet integrated
 
-- Data-pack registered `unwritten:help` and `unwritten:sacrifice` dimensions with distinct environment effects and a fixed no-mob void biome over Overworld noise terrain.
-- Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Test live recovery after death/disconnect/server restart and a missing destination dimension in a dedicated server.
 - Protect structure placement against claims/protection mods and improve crash-safe placement.
 - Replace temporary husk/chase proxies with custom entities, models, animation and sounds.
