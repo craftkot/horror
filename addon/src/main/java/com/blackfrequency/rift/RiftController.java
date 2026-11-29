@@ -1585,6 +1585,9 @@ public final class RiftController {
         UUID naturalBeaconId;
         // CI diagnostics only; never persisted in production saves.
         long ciRejectedRestorePos=Long.MIN_VALUE;
+        // CI-only out-of-radius snapshot sentinel; never written to world NBT.
+        long ciOutOfRadiusSnapshotPos=Long.MIN_VALUE;
+        boolean ciOutOfRadiusSnapshotQuarantined;
         int ciFlowingReplaced;
         // Cosmetic-only cooldown; deliberately not persisted across world restarts.
         int surfaceCueCooldownTicks;
@@ -6613,6 +6616,12 @@ public final class RiftController {
             // Malformed snapshots outside the bounded fracture must be retired
             // even when their referenced chunk is unloaded; never load it.
             if(!isRestorableSnapshotPosition(pos,s,level)) {
+                if(CI_TEST && Boolean.getBoolean("blackfrequency.ciDeferredChunkTest")
+                    && packedPosition==s.ciOutOfRadiusSnapshotPos) {
+                    s.ciOutOfRadiusSnapshotQuarantined=true;
+                    LOGGER.info("BLACK_FREQUENCY_TEST OUT_OF_RADIUS_SNAPSHOT_REJECTED_BEFORE_CHUNK_PROBE x={} z={} radius={} loadedOnly=true",
+                        pos.getX(),pos.getZ(),RADIUS);
+                }
                 s.skippedInvalid++;
                 warnInvalidSnapshotOnce(s,"outside fracture bounds",pos);
                 if(CI_TEST) LOGGER.info("BLACK_FREQUENCY_TEST OUT_OF_BOUNDS_SNAPSHOT_SKIPPED x={} y={} z={}",
@@ -6840,6 +6849,9 @@ public final class RiftController {
             s.unloadedSnapshotsPending=false;
             if(CI_TEST && Boolean.getBoolean("blackfrequency.ciRestoreWriteFailureTest") && s.skippedInvalid!=3)
                 throw new IllegalStateException("CI malformed/out-of-bounds/duplicate snapshot quarantine failed: "+s.skippedInvalid);
+            if(CI_TEST && Boolean.getBoolean("blackfrequency.ciDeferredChunkTest")
+                && (!s.ciOutOfRadiusSnapshotQuarantined || s.skippedInvalid!=1))
+                throw new IllegalStateException("CI out-of-radius snapshot was not quarantined before chunk availability probing");
             s.restoring=false;s.restored=true;s.finished=true;s.snapshots.clear();
             s.retainedSnapshotEstimateBytes=0L;
             if(s.skippedInvalid>0) {
@@ -7383,12 +7395,16 @@ public final class RiftController {
                     LOGGER.info("BLACK_FREQUENCY_TEST FLOWING_FLUID_INJECTED x={} y={} z={}",fluidPos.getX(),fluidPos.getY(),fluidPos.getZ());
             }
             if(CI_TEST && Boolean.getBoolean("blackfrequency.ciDeferredChunkTest")) {
-                // Disposable CI world only: inject an out-of-bounds location
-                // in a definitely unloaded chunk. The bounds guard must retire
-                // it before querying chunk availability, preventing a stuck save.
-                BlockPos unloaded=new BlockPos(s.x+4096,level.getSeaLevel(),s.z+4096);
-                s.snapshots.get(s.restoreIndex).putLong("pos",unloaded.asLong());
-                LOGGER.info("BLACK_FREQUENCY_TEST INVALID_UNLOADED_SNAPSHOT_INJECTED x={} z={}",unloaded.getX(),unloaded.getZ());
+                // This server-only fixture tests the radius guard, not chunk unloading:
+                // place one snapshot exactly one block beyond the allowed fracture radius.
+                // The separate normal-client deferred probe exercises a genuinely unloaded,
+                // in-radius chunk and verifies that player travel re-enters it later.
+                BlockPos outOfRadius=new BlockPos(s.x+RADIUS+1,level.getSeaLevel(),s.z);
+                s.ciOutOfRadiusSnapshotPos=outOfRadius.asLong();
+                s.ciOutOfRadiusSnapshotQuarantined=false;
+                s.snapshots.get(s.restoreIndex).putLong("pos",s.ciOutOfRadiusSnapshotPos);
+                LOGGER.info("BLACK_FREQUENCY_TEST OUT_OF_RADIUS_SNAPSHOT_INJECTED x={} z={} radius={} loadedOnly=true",
+                    outOfRadius.getX(),outOfRadius.getZ(),RADIUS);
             }
             // Add one deliberately truncated record to the disposable server
             // scenario, after the fluid/write-retry fixtures are prepared.
