@@ -2662,7 +2662,8 @@ def capture_test_world():
         # Reuse the proven T-chat + slash-prefixed input path. A literal '/' keysym
         # is not present on every X11 keymap and can leave the following text in gameplay.
         if not send_isolated_chat_command(
-                "/"+command,None,"set exact disposable-world camera rotation"):
+                "/"+command,r"Teleported .* to ",
+                "set exact disposable-world camera rotation",timeout=10.0):
             print("WORLD_CAPTURE_FAIL: could not submit exact disposable-world camera rotation",
                   flush=True)
             return None
@@ -6724,9 +6725,10 @@ def capture_test_world():
                     or "private static double canopyAccentVerticalClearanceFallbackY(double groundY,double accentY)" not in camera_source
                     or "isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z," not in camera_source
                     or "boolean sourceChunkPrevalidated" not in camera_source
-                                        or "private static boolean shouldProbeCanopyAccentTargetChunk(int targetX,int targetZ," not in camera_source
+                    or "private static boolean shouldProbeCanopyAccentTargetChunk(int targetX,int targetZ," not in camera_source
                     or "return !sourceChunkPrevalidated" not in camera_source
-                    or "shouldProbeCanopyAccentTargetChunk(targetX,targetZ,sourceX,sourceZ,sourceChunkPrevalidated)" not in camera_source
+                                        or "shouldProbeCanopyAccentTargetChunk(" not in camera_source
+                    or "targetX,targetZ,sourceX,sourceZ,sourceChunkPrevalidated)" not in camera_source
                     or "worldAnchorX,worldAnchorZ,x,z,true))" not in camera_source
                     or "GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT=1.05D;" not in camera_source
                     or "isCanopyAccentLeafEdgeOffsetSafe(" not in camera_source):
