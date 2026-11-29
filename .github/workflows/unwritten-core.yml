@@ -35,3 +35,4 @@ jobs:
           java -cp /tmp/unwritten-classes dev.unwritten.SacrificeLayoutTest
           java -cp /tmp/unwritten-classes dev.unwritten.ReturnAnchorPolicyTest
           java -cp /tmp/unwritten-classes dev.unwritten.DimensionReturnPolicyTest
+          java -cp /tmp/unwritten-classes dev.unwritten.DimensionTravelPolicyTest

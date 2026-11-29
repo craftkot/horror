@@ -31,6 +31,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -45,7 +46,8 @@ public final class UnwrittenMod {
     private final OreEncounter ores = new OreEncounter();
     private final ChaseEncounter chases = new ChaseEncounter();
     private final MimicEncounter mimics = new MimicEncounter();
-    private final NarrativeEvents narrative = new NarrativeEvents();
+    private final DimensionTravelManager dimensions = new DimensionTravelManager();
+    private final NarrativeEvents narrative = new NarrativeEvents(dimensions);
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
     private final SocialAnomalies social = new SocialAnomalies();
     private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save);
@@ -55,6 +57,9 @@ public final class UnwrittenMod {
         modBus.addListener(TabPayload::register);
         modBus.addListener(SkinPayload::register);
         NeoForge.EVENT_BUS.addListener(returns::registerCommands);
+        NeoForge.EVENT_BUS.addListener(dimensions::registerCommands);
+        NeoForge.EVENT_BUS.addListener(dimensions::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(dimensions::onLogout);
         NeoForge.EVENT_BUS.addListener(returns::onTravel);
         NeoForge.EVENT_BUS.addListener(returns::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(returns::onLogin);
@@ -74,8 +79,8 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDrops);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { returns.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
-    private void stopping(ServerStoppingEvent event) { returns.clear(); sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
+    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
+    private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
             var state=sessions.remove(player.getUUID());
@@ -130,6 +135,7 @@ public final class UnwrittenMod {
         ++ticks;
         if(stateDirectory==null)stateDirectory=event.getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten");
         returns.tick(event.getServer());
+        dimensions.tick(event.getServer());
         chases.tick(event.getServer().getPlayerList().getPlayers());
         mimics.tick(event.getServer().getPlayerList().getPlayers(),chases);
         narrative.tick(event.getServer().getPlayerList().getPlayers(),apparitions,chases,mimics);

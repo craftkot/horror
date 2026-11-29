@@ -13,13 +13,15 @@ import net.minecraft.ChatFormatting;
 
 /** Targeted narrative, with optional air-only Help structure placement. */
 final class NarrativeEvents {
+ private final DimensionTravelManager dimensions;
+ NarrativeEvents(DimensionTravelManager dimensions){this.dimensions=Objects.requireNonNull(dimensions);}
  private enum Kind { COORDS, HELP, RITUAL }
  private record Sequence(ServerPlayer player,Object world,Kind kind,int age,HorrorDirector director,BlockPos corridor){}
  private final Map<UUID,Sequence> active=new HashMap<>();
  boolean busy(ServerPlayer p){return active.containsKey(p.getUUID());}
  void coords(ServerPlayer p){active.putIfAbsent(p.getUUID(),new Sequence(p,p.level(),Kind.COORDS,0,null,null));}
  void help(ServerPlayer p,HorrorDirector director){
-  if(busy(p))return;
+  if(busy(p)||!p.level().dimension().identifier().toString().equals("minecraft:overworld"))return;
   active.put(p.getUUID(),new Sequence(p,p.level(),Kind.HELP,0,director,null));
   p.sendSystemMessage(Component.translatable("event.unwritten.help.request").withStyle(ChatFormatting.GRAY));
   Apparitions.soundBehind(p,SoundEvents.AMBIENT_CAVE.value(),.5f,.8f);
@@ -47,10 +49,14 @@ final class NarrativeEvents {
    if(s.kind()==Kind.RITUAL){
     var anchor=s.corridor();
     if(!p.level().hasChunkAt(anchor.getX(),anchor.getZ())||!SacrificeLayout.within(p.distanceToSqr(anchor.getX()+.5,anchor.getY()+.5,anchor.getZ()+.5))||!p.level().getBlockState(anchor).is(RitualStructures.altarBlock())){it.remove();continue;}
-    if(age>=duration){s.director().markRitualHeard();it.remove();continue;}
+    if(age>=duration){
+     if(dimensions.enterFromStory(p,"sacrifice"))s.director().markRitualHeard();
+     it.remove();continue;
+    }
     int line=SacrificeLayout.dialogLine(age);
     if(line>=0)p.sendSystemMessage(Component.translatable("event.unwritten.ritual.line."+line).withStyle(ChatFormatting.GRAY));
    }
+   if(s.kind()==Kind.HELP&&age>=duration){dimensions.enterFromStory(p,"help");it.remove();continue;}
    if(NarrativePolicy.expired(age,duration)){it.remove();continue;}
    if(s.kind()==Kind.COORDS&&NarrativePolicy.coordsFrame(age)){
     var pos=p.blockPosition();

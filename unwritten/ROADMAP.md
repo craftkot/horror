@@ -18,12 +18,14 @@ Active development branch: `the-unwritten-26.3`
 
 ## In progress / not yet integrated
 
-- Implement actual Help and Sacrifice dimension registrations and safe spawn/return.
+- Data-pack registered `unwritten:help` and `unwritten:sacrifice` dimensions with distinct environment effects and a fixed no-mob void biome over Overworld noise terrain.
+- Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Test live recovery after death/disconnect/server restart and a missing destination dimension in a dedicated server.
 - Protect structure placement against claims/protection mods and improve crash-safe placement.
 - Replace temporary husk/chase proxies with custom entities, models, animation and sounds.
 - Optional Essential integration through a supported, local opt-in API.
-- Dedicated-server and multiplayer runtime smoke tests.
+- Dedicated-server runtime smoke test for data-pack dimension loading and story-dimension registration.
+- Multiplayer runtime smoke tests.
 
 ## Verification boundaries
 
