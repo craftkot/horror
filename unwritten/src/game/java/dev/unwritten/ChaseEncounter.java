@@ -9,7 +9,7 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 
-/** Real server-side chase, using a vanilla husk as a temporary entity/model. */
+/** Real server-side chase using the registered, owner-bound Stalker mob. */
 final class ChaseEncounter {
  private static final String MARK="unwritten_chase_proxy";
  private record Chase(ServerPlayer player,Mob mob,int age,int lost,Vec3 lastSeen){}

@@ -6,7 +6,7 @@ Active development branch: `the-unwritten-26.3`
 ## Implemented and CI-checked
 
 - Per-player horror director, karma, progression and bounded persistent state, with lower tension scaling in Help and stronger pressure in Sacrifice.
-- Watcher apparitions, Null presence/whispers and a provisional chase adapter.
+- Watcher apparitions, Null presence/whispers and a registered Stalker chase mob with owner-bound targeting and bounded last-seen pursuit.
 - Mineshaft and ore-triggered encounter conditions.
 - Fake-player mimic movement and a synthetic player-profile rendering path.
 - Reversible fake join/leave and client-only TAB presentation.
