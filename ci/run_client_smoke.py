@@ -1559,6 +1559,15 @@ def verify_restoration_particle_source():
     target_start=source.find("private static FissureTarget findVisibleFissureTarget(")
     target_end=source.find("\n    // Run after ordinary explosion modifiers",target_start+1)
     target_body=source[target_start:target_end] if target_start>=0 and target_end>target_start else ""
+    target_preflight_end=target_body.find("findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)")
+    target_preflight=target_body[:target_preflight_end] if target_preflight_end>=0 else ""
+    visible_sample_start=source.find("private static boolean isVisibleFissureSample(")
+    visible_sample_end=source.find("\n    private static void verifyFissureTargetSelectionPolicy",visible_sample_start+1)
+    visible_sample_body=(source[visible_sample_start:visible_sample_end]
+        if visible_sample_start>=0 and visible_sample_end>visible_sample_start else "")
+    visible_sample_preflight_end=visible_sample_body.find("findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)")
+    visible_sample_preflight=(visible_sample_body[:visible_sample_preflight_end]
+        if visible_sample_preflight_end>=0 else "")
     radius_helper_start=source.find("private static boolean isFissureSampleWithinRadius(")
     radius_helper_end=source.find("\n    private static void verifyFissureSampleRadiusGuard",radius_helper_start+1)
     radius_helper=source[radius_helper_start:radius_helper_end] if radius_helper_start>=0 and radius_helper_end>radius_helper_start else ""
@@ -1601,9 +1610,19 @@ def verify_restoration_particle_source():
             or "double particleY=groundSample.particleY;" not in fissure_emitter
             or "findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)" not in target_body
             or "groundSample.particleY" not in target_body
+            or visible_sample_start<0 or visible_sample_end<0 or visible_sample_preflight_end<0
+            or "isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)" not in visible_sample_preflight
+            or "getWorldBorder()" in visible_sample_preflight or "hasChunk(" in visible_sample_preflight
+            or "groundSample.surfaceY>=level.getMaxBuildHeight()" in visible_sample_body
+            or target_preflight_end<0
+            or "isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)" not in target_preflight
+            or "getWorldBorder()" in target_preflight or "hasChunk(" in target_preflight
+            or "groundSample.surfaceY>=level.getMaxBuildHeight()" in target_body
+            or "groundSample.surfaceY>=level.getMaxBuildHeight()" in fissure_emitter
             or "level.getBlockState(cursor)" in fissure_emitter
             or "level.getBlockState(cursor)" in target_body):
-        raise RuntimeError("BLACK FREQUENCY fissure samples must reuse one validated surface BlockState for height and particle placement")
+        raise RuntimeError("BLACK FREQUENCY fissure samples must reuse one validated surface BlockState and centralize radius, border, chunk, and height preflight")
+    print("FISSURE_SAMPLER_PREFLIGHT_OWNERSHIP_VERIFIED visibilityUsesSharedSampler=true targetUsesSharedSampler=true duplicateBorderChecks=0 duplicateChunkChecks=0 redundantHeightChecks=0",flush=True)
     if ("SURFACE_FISSURE_SAMPLE_STATE_REUSE_VERIFIED" not in source
             or "scratchReusable=true" not in source
             or "surfaceReads=1 particleRereads=0" not in source
