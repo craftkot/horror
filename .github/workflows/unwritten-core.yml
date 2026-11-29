@@ -47,12 +47,14 @@ jobs:
           for name in ("help_shrine", "sacrifice_shrine"):
               feature = json.loads((root / "worldgen" / "feature" / f"{name}.json").read_text())
               pool = json.loads((root / "worldgen" / "template_pool" / f"{name}.json").read_text())
+              placed = json.loads((root / "worldgen" / "placed_feature" / f"{name}.json").read_text())
               structure = json.loads((root / "worldgen" / "structure" / f"{name}.json").read_text())
               structure_set = json.loads((root / "worldgen" / "structure_set" / f"{name}.json").read_text())
               tag = json.loads((root / "tags" / "worldgen" / "biome" / "has_structure" / f"{name}.json").read_text())
               assert feature == {"type": f"unwritten:{name}"}
               assert pool["elements"][0]["element"]["element_type"] == "minecraft:feature_pool_element"
               assert pool["elements"][0]["element"]["feature"] == f"unwritten:{name}"
+              assert placed["feature"] == f"unwritten:{name}" and placed["placement"] == []
               assert structure["type"] == "minecraft:jigsaw" and structure["start_pool"] == f"unwritten:{name}"
               assert structure["biomes"] == f"#unwritten:has_structure/{name}"
               assert structure_set["structures"][0]["structure"] == f"unwritten:{name}"
