@@ -902,8 +902,8 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_MAX_HORIZONTAL_DISTANCE_SQR=
             GROUND_CANOPY_ACCENT_MAX_HORIZONTAL_DISTANCE*GROUND_CANOPY_ACCENT_MAX_HORIZONTAL_DISTANCE;
         private static final double GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA=.35D;
-        // Leaf-top motes clear the leaf billboard edge; plant and ground accents keep the lower offset.
-        private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.25D;
+        // Lift leaf-top motes farther beyond the leaf plane so the fissure remains readable under dense canopies.
+        private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.34D;
         // Move leaf-top motes just beyond the camera-facing canopy edge, but only into loaded air.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.52D;
         // Only try the secondary camera-facing axis when it still has a meaningful forward component.
@@ -917,8 +917,8 @@ public final class RiftClientState {
         private static final int GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS=2;
         // Lift canopy motes clear of the leaf billboard edge; the eight-particle emission budget stays unchanged.
         private static final float GROUND_CANOPY_ACCENT_PARTICLE_SCALE=1.75F;
-        // Leaf-top and lifted-bush accents get a stronger silhouette without increasing particle count.
-        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=1.95F;
+        // A slightly larger cached Dust option strengthens leaf-top and lifted-bush silhouettes without adding particles.
+        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.05F;
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_OFFSET=.40D;
         // Keep canopy accents close to the fissure instead of letting them drift above the foliage.
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_SPEED=.003D;
@@ -3712,7 +3712,7 @@ public final class RiftClientState {
                 && GROUND_CANOPY_ACCENT_PARTICLE_SCALE<=1.80F;
             boolean liftedParticleScaleBounded=Float.isFinite(GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE)
                 && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=1.90F
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.00F;
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.10F;
             boolean particleOffsetBounded=Double.isFinite(GROUND_CANOPY_ACCENT_VERTICAL_OFFSET)
                 && GROUND_CANOPY_ACCENT_VERTICAL_OFFSET>=.36D
                 && GROUND_CANOPY_ACCENT_VERTICAL_OFFSET<=.44D;
@@ -3832,16 +3832,25 @@ public final class RiftClientState {
             double stackedLeafAccent=canopyAccentLeafParticleY(
                 canopyAccentPlantSurfaceParticleY(70,.8D,1),1);
             boolean leafAccentClearanceProfile=Double.isFinite(GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET)
-                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.20D
-                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.30D
-                && Math.abs(directLeafAccent-71.65D)<1.0E-9D
-                && Math.abs(stackedLeafAccent-72.65D)<1.0E-9D
+                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.30D
+                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.38D
+                && Math.abs(directLeafAccent-71.74D)<1.0E-9D
+                && Math.abs(stackedLeafAccent-72.74D)<1.0E-9D
                 && Math.abs(canopyAccentPlantSurfaceParticleY(70,.8D,1)-72.40D)<1.0E-9D
                 && Double.isNaN(canopyAccentLeafParticleY(Double.NaN,0))
                 && Double.isNaN(canopyAccentLeafParticleY(Double.POSITIVE_INFINITY,1))
                 && Double.isNaN(canopyAccentLeafParticleY(70.0D,-1))
                 && Double.isNaN(canopyAccentLeafParticleY(70.0D,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS+1))
                 && Double.isNaN(canopyAccentLeafParticleY(Double.MAX_VALUE,0));
+            boolean foliageVisibilityProfile=
+                GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.30D
+                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.38D
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.00F
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.10F
+                && GROUND_CANOPY_ACCENT_PARTICLE_BUDGET==8
+                && GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET==12
+                && Math.abs(GROUND_CANOPY_ACCENT_VERTICAL_OFFSET
+                    +GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET-.74D)<1.0E-9D;
             double eastLeafEdgeX=canopyAccentLeafEdgeOffset(8.0D,0.0D,true);
             double eastLeafEdgeZ=canopyAccentLeafEdgeOffset(8.0D,0.0D,false);
             double diagonalLeafEdgeX=canopyAccentLeafEdgeOffset(3.0D,4.0D,true);
@@ -4085,7 +4094,7 @@ public final class RiftClientState {
                 && leafTopMotionProfile && sourceAwareParticleLogProfile
                 && particleDriftProfile && particleColorTransitionProfile
                 && foliageClearanceProfile && canopyAccentHeadroomProfile
-                && plantClearanceProfile && leafAccentClearanceProfile && leafEdgeOffsetProfile
+                && plantClearanceProfile && leafAccentClearanceProfile && foliageVisibilityProfile && leafEdgeOffsetProfile
                 && leafEdgeFallbackProfile && leafEdgeAlternateCellProfile
                 && plantCollisionShapePrefilterProfile && vanillaDoublePlantProfile
                 && leafSurfaceScanProfile && heightmapTopNormalizationProfile
@@ -4166,6 +4175,11 @@ public final class RiftClientState {
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_CLEARANCE_PROFILE_VERIFIED extraOffset={} effectiveOffset={} directShape=true stackedClearCell=true basePlantOffset=0.4 bounded=true",
                 GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET,
                 GROUND_CANOPY_ACCENT_VERTICAL_OFFSET+GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_VISIBILITY_PROFILE_VERIFIED leafTopExtraOffset={} liftedScale={} effectiveOffset={} particles={} budgetUnchanged=true loadedAirOnly=true radiusBounded=true",
+                GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET,GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE,
+                GROUND_CANOPY_ACCENT_VERTICAL_OFFSET+GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET,
+                GROUND_CANOPY_ACCENT_PARTICLE_BUDGET);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET_PROFILE_VERIFIED maxOffset={} dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET);
