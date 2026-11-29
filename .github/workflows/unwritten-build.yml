@@ -95,6 +95,7 @@ jobs:
                   if response_id != index:
                       raise RuntimeError("Unexpected RCON response for: " + command)
                   print(response)
+              send_packet(connection, len(sys.argv) + 2, 2, "stop")
           PY
             for _ in $(seq 1 120); do
               if ! kill -0 "$server_pid" 2>/dev/null; then
