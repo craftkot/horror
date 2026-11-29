@@ -13,6 +13,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Validate story dimension JSON
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("unwritten/src/main/resources/data/unwritten")
+          for name, effects in (("help", "minecraft:overworld"), ("sacrifice", "minecraft:the_end")):
+              dimension = json.loads((root / "dimension" / f"{name}.json").read_text())
+              dimension_type = json.loads((root / "dimension_type" / f"{name}.json").read_text())
+              assert dimension["type"] == f"unwritten:{name}"
+              assert dimension["generator"]["type"] == "minecraft:noise"
+              assert dimension["generator"]["settings"] == "minecraft:overworld"
+              assert dimension["generator"]["biome_source"] == {"type": "minecraft:fixed", "biome": "minecraft:the_void"}
+              assert dimension_type["effects"] == effects
+              assert dimension_type["min_y"] % 16 == 0 and dimension_type["height"] % 16 == 0
+              assert dimension_type["logical_height"] <= dimension_type["height"]
+              assert dimension_type["natural"] is False
+          print("Both story dimension data packs are valid.")
+          PY
       - run: |
           mkdir -p /tmp/unwritten-classes
           javac -d /tmp/unwritten-classes unwritten/src/main/java/dev/unwritten/*.java unwritten/src/test/java/dev/unwritten/*.java
