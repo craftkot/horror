@@ -1,8 +1,6 @@
 package dev.unwritten;
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
@@ -22,8 +20,8 @@ final class ChaseEncounter {
   if(hasChase(p)||!p.isAlive()||p.isCreative()||p.isSpectator())return false;
   var level=p.level();var pos=BlockPos.containing(point);
   if(!level.hasChunkAt(pos.getX(),pos.getZ())||!level.getBlockState(pos).isAir()||!level.getBlockState(pos.above()).isAir()||!level.getBlockState(pos.below()).isSolidRender())return false;
-  var type=BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("husk"));
-  if(type==null||!(type.create(level,EntitySpawnReason.EVENT) instanceof Mob mob))return false;
+  Mob mob=StalkerEntityRegistry.STALKER.get().create(level,EntitySpawnReason.EVENT);
+  if(mob==null)return false;
   mob.setPos(point.x,point.y,point.z);
   if(!level.noCollision(mob))return false;
   mob.getPersistentData().putBoolean(MARK,true);mob.setCanPickUpLoot(false);

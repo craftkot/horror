@@ -54,6 +54,7 @@ public final class UnwrittenMod {
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
     public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus) {
         WorldgenFeatureRegistry.register(modBus);
+        StalkerEntityRegistry.register(modBus);
         modBus.addListener(SocialPayload::register);
         modBus.addListener(TabPayload::register);
         modBus.addListener(SkinPayload::register);

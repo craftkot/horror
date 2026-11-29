@@ -39,5 +39,6 @@
   "event.unwritten.dimension.arrived.sacrifice": "The altar vanishes behind you. You have entered the Sacrifice dimension.",
   "event.unwritten.dimension.unsafe": "No safe arrival position was found. The transfer was cancelled.",
   "event.unwritten.dimension.failed": "The dimension rejected the transfer. You remain where you were.",
-  "event.unwritten.dimension.timeout": "The destination area did not load in time. Try again later."
+  "event.unwritten.dimension.timeout": "The destination area did not load in time. Try again later.",
+  "entity.unwritten.stalker": "The Stalker"
 }
