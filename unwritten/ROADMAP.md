@@ -27,10 +27,10 @@ Active development branch: `the-unwritten-26.3`
 - Dedicated-server GameTests now exercise the login and respawn recovery callbacks with persisted return anchors; still verify a real disconnect/restart cycle and missing-destination recovery.
 - Replace the current procedural feature-pool elements with hand-authored NBT templates and multi-piece jigsaw connections, retaining the biome-specific variants and safe placement rules.
 - Story-structure placement checks `mayInteract` for every block and uses a versioned write-ahead journal forced to disk before each block; v2 recovery compares full block-state properties, while v1 journals remain readable, so same-block player edits are preserved. Verify claim-mod compatibility and test forced-crash recovery.
-- A dedicated `unwritten:stalker` entity type now owns chase lifecycle and registration; its first renderer still reuses the vanilla husk model/texture. Custom model, animation, texture and sound assets remain in progress.
+- A dedicated `unwritten:stalker` entity type now owns chase lifecycle and registration; its first renderer now uses a deterministic generated pixel-art texture but still reuses the vanilla husk model. Custom geometry, animation and sound assets remain in progress.
 - Optional Essential integration through a supported, local opt-in API.
 - GameTests authored for transient Stalker registration, Help-entry/return, Help-to-Sacrifice origin preservation, two-player anchor isolation, login/respawn recovery, and both multi-room shrine feature layouts; latest CI execution is pending.
-- Client-rendering smoke test, death/respawn recovery, and third-party claim-mod compatibility.
+- Client-rendering smoke test, a real in-game death/reconnect cycle, and third-party claim-mod compatibility.
 
 ## Verification boundaries
 
