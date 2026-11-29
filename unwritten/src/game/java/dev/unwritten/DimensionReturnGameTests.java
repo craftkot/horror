@@ -2,7 +2,6 @@ package dev.unwritten;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -14,9 +13,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.chunk.ChunkStatus;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -61,10 +57,10 @@ public final class DimensionReturnGameTests {
   var from=source.dimension();
   var to=target.dimension();
   returns.onTravel(new EntityTravelToDimensionEvent(player,to));
-  BlockPos landing=findSafeLanding(target);
-  boolean entered=player.teleportTo(target,landing.getX()+.5,landing.getY(),landing.getZ()+.5,
-   Set.of(),player.getYRot(),player.getXRot(),true);
-  helper.assertTrue(entered,"Player must enter Help");
+  boolean[] completed={false};
+  DimensionTravelManager travel=new DimensionTravelManager();
+  boolean accepted=travel.enterFromStory(player,"help",success->completed[0]=success);
+  helper.assertTrue(accepted&&completed[0],"Safe story travel must complete immediately on preloaded spawn chunks");
   returns.onChangedDimension(new PlayerEvent.PlayerChangedDimensionEvent(player,from,to));
   helper.assertTrue(states.get(player.getUUID()).history().returnAnchor().isPresent(),"First origin must be saved");
 
@@ -76,27 +72,5 @@ public final class DimensionReturnGameTests {
   helper.succeed();
  }
 
- private static BlockPos findSafeLanding(ServerLevel level){
-  int[] offsets={0,1,-1,2,-2};
-  for(int radius=0;radius<=8;radius++){
-   for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++){
-    if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
-    int x=dx,z=dz;
-    if(!level.getChunkSource().hasChunk(x>>4,z>>4))continue;
-    BlockPos surface=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,BlockPos.containing(x,level.getMinY(),z));
-    for(int offset:offsets){
-     int y=surface.getY()+offset;
-     BlockPos feet=new BlockPos(x,y,z),head=feet.above(),floor=feet.below();
-     if(level.isOutsideBuildHeight(floor)||level.isOutsideBuildHeight(head))continue;
-     if(!level.getWorldBorder().isWithinBounds(feet)||!level.getWorldBorder().isWithinBounds(head))continue;
-     if(!level.getFluidState(feet).isEmpty()||!level.getFluidState(head).isEmpty())continue;
-     if(!level.getBlockState(feet).getCollisionShape(level,feet).isEmpty()||!level.getBlockState(head).getCollisionShape(level,head).isEmpty())continue;
-     if(!level.getBlockState(floor).isFaceSturdy(level,floor,Direction.UP))continue;
-     if(level.noCollision(new AABB(x+.2,y,z+.2,x+.8,y+1.8,z+.8)))return feet;
-    }
-   }
-  }
-  throw new AssertionError("No safe Help landing position found");
- }
  private DimensionReturnGameTests(){}
 }
