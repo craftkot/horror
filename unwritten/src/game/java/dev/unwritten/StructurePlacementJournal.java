@@ -146,6 +146,7 @@ final class StructurePlacementJournal {
     LogUtils.getLogger().warn("Unwritten: skipping malformed placement journal entry",ex);
    }
   }
+ }
 
  private StructurePlacementJournal(){throw new AssertionError();}
 }
