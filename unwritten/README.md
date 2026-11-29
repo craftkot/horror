@@ -11,6 +11,6 @@ Original standalone adaptive horror mod for Minecraft 26.3, NeoForge 26.3.0.118,
 - CI compiles the mod and runs the standalone policy tests.
 - A dedicated Minecraft 26.3 server boots in CI, generates the arrival chunks in both dimensions, verifies the fixed biome IDs and confirms safe landing surfaces.
 - Actual player teleport/return, death recovery, client presentation and multiplayer behavior still need in-game smoke testing.
-- Help uses an amplified custom forest biome and custom podzol surface. Sacrifice uses upper floating islands plus a second sparse lower island belt, a custom ash biome and a void-start arrival platform. Additive biome tags enable selected vanilla structures in both dimensions; bespoke structure templates remain future work.
+- Help uses an amplified custom forest biome and custom podzol surface. Sacrifice uses upper floating islands plus a second sparse lower island belt, a custom ash biome and a void-start arrival platform. Procedural deepslate shrines and basalt altars appear on suitable flat surfaces, while additive biome tags enable selected vanilla structures. Larger multi-piece structure templates remain future work.
 ## Build
 From repository root: gradle -p unwritten build (Gradle 9.2.1, JDK 25). CI uploads the JAR only on success.

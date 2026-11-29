@@ -44,6 +44,14 @@ jobs:
           assert final_density["left"]["type"] == "minecraft:max"
           assert final_density["left"]["right"]["input"]["input"] == "unwritten:sacrifice/low_islands"
           assert "minecraft:void_start_platform" in sacrifice["features"][10]
+          for name in ("help_shrine", "sacrifice_shrine"):
+              feature = json.loads((root / "worldgen" / "feature" / f"{name}.json").read_text())
+              placed = json.loads((root / "worldgen" / "placed_feature" / f"{name}.json").read_text())
+              assert feature["type"] == f"unwritten:{name}" and feature["config"] == {}
+              assert placed["feature"] == f"unwritten:{name}"
+              biome_name = "help" if name.startswith("help") else "sacrifice"
+              biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())
+              assert f"unwritten:{name}" in biome["features"][10]
           print("Both custom biome/noise/material-rule stacks and the Sacrifice spawn platform are structurally valid.")
           PY
       - run: |

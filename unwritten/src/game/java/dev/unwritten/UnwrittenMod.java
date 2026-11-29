@@ -53,6 +53,7 @@ public final class UnwrittenMod {
     private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save);
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
     public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus) {
+        WorldgenFeatureRegistry.register(modBus);
         modBus.addListener(SocialPayload::register);
         modBus.addListener(TabPayload::register);
         modBus.addListener(SkinPayload::register);

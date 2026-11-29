@@ -123,7 +123,8 @@
       "minecraft:spring_lava"
     ],
     [
-      "minecraft:void_start_platform"
+      "minecraft:void_start_platform",
+      "unwritten:sacrifice_shrine"
     ]
   ],
   "has_precipitation": false,

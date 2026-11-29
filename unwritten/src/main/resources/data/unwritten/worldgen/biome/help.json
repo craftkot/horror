@@ -203,7 +203,8 @@
       "minecraft:patch_firefly_bush_near_water"
     ],
     [
-      "minecraft:freeze_top_layer"
+      "minecraft:freeze_top_layer",
+      "unwritten:help_shrine"
     ]
   ],
   "has_precipitation": false,
