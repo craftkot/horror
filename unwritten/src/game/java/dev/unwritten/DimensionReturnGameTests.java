@@ -110,6 +110,7 @@ public final class DimensionReturnGameTests {
   boolean[] secondDone={false};
   helper.assertTrue(travel.enterFromStory(second,"help",success->secondDone[0]=success)&&secondDone[0],"Second player must enter Help without colliding with the first");
   returns.onChangedDimension(new PlayerEvent.PlayerChangedDimensionEvent(second,from,to));
+  helper.assertTrue(!first.getBoundingBox().intersects(second.getBoundingBox()),"Concurrent arrivals must not overlap player hitboxes");
 
   var firstAnchor=states.get(first.getUUID()).history().returnAnchor().orElseThrow();
   var secondAnchor=states.get(second.getUUID()).history().returnAnchor().orElseThrow();
