@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.biome.Biome;
@@ -49,10 +50,32 @@ final class DimensionTravelManager {
    for(int chunkX=-1;chunkX<=0;chunkX++)for(int chunkZ=-1;chunkZ<=0;chunkZ++)level.getChunk(chunkX,chunkZ);
    var biomeKey=ResourceKey.create(Registries.BIOME,Identifier.fromNamespaceAndPath("unwritten",destination));
    if(!level.getBiome(new BlockPos(0,64,0)).is(biomeKey))throw new IllegalStateException("Wrong fixed biome in story dimension "+id);
-   if(!hasSafeArrival(level))throw new IllegalStateException("No safe generated arrival surface in story dimension "+id);
+   if(!hasSafeArrival(level)){
+    createEmergencyArrivalPlatform(level,destination);
+    if(!hasSafeArrival(level))throw new IllegalStateException("No safe arrival surface, even after creating the emergency platform, in story dimension "+id);
+    LogUtils.getLogger().warn("Created emergency arrival platform for story dimension {}",id);
+   }
    LogUtils.getLogger().info("Generated story dimension and verified safe arrival: {}",id);
   }
   LogUtils.getLogger().info("The Unwritten story dimensions are ready: {}, {}",DimensionTravelPolicy.HELP_ID,DimensionTravelPolicy.SACRIFICE_ID);
+ }
+ private void createEmergencyArrivalPlatform(ServerLevel level,String destination){
+  // The amplified forest and floating-island density functions can produce a seed
+  // with no collision-safe natural surface near the origin. Keep the spawn reliable.
+  int floorY=level.getMaxY()-8;
+  if(level.isOutsideBuildHeight(floorY)||level.isOutsideBuildHeight(floorY+2))return;
+  var floor=destination.equals("help")?Blocks.POLISHED_DEEPSLATE.defaultBlockState():Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+  var wall=destination.equals("help")?Blocks.DEEPSLATE_BRICKS.defaultBlockState():Blocks.POLISHED_BASALT.defaultBlockState();
+  for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++){
+   level.setBlock(new BlockPos(x,floorY,z),floor,3);
+   for(int y=1;y<=2;y++)level.setBlock(new BlockPos(x,floorY+y,z),Blocks.AIR.defaultBlockState(),3);
+   if(Math.abs(x)==5||Math.abs(z)==5){
+    level.setBlock(new BlockPos(x,floorY+1,z),wall,3);
+    level.setBlock(new BlockPos(x,floorY+2,z),wall,3);
+   }
+  }
+  for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)for(int y=1;y<=2;y++)
+   level.setBlock(new BlockPos(x,floorY+y,z),Blocks.AIR.defaultBlockState(),3);
  }
  private boolean hasSafeArrival(ServerLevel target){
   for(int radius=0;radius<=SEARCH_RADIUS;radius++){

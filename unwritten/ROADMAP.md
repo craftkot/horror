@@ -34,4 +34,4 @@ Active development branch: `the-unwritten-26.3`
 
 ## Verification boundaries
 
-The dedicated-server CI verifies both custom dimensions, generated safe arrival surfaces, and recovery of interrupted placement journals across a server restart. The isolated GameTestServer creates only its test Overworld, so the test harness skips dimension bootstrap there; three independent GameTests cover Stalker registration and both shrine feature layouts. Real-player dimension round-trip, reconnect/respawn recovery, client rendering, and multiplayer behavior remain unverified.
+The dedicated-server CI verifies both custom dimensions, generated safe arrival surfaces, and recovery of interrupted placement journals across a server restart. The isolated GameTestServer creates only its test Overworld, so the test harness skips dimension bootstrap there; three enabled, explicitly registered GameTests cover Stalker registration and both shrine feature layouts. Real-player dimension round-trip, reconnect/respawn recovery, client rendering, and multiplayer behavior remain unverified.

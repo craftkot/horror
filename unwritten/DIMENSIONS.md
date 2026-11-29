@@ -16,7 +16,7 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 
 ## Arrival and recovery
 - Both dimensions are data-pack registered; no static Java registry mutation is needed.
-- The server generates the arrival chunks, verifies each dimension's fixed biome and confirms a safe arrival surface.
+- The server generates the arrival chunks, verifies each dimension's fixed biome and confirms a safe arrival surface. If a seed has no safe natural surface near the origin, it creates a small, dimension-themed emergency platform at the upper build range.
 - Entry loads the spawn area using a temporary chunk ticket and searches a bounded radius for a safe surface position.
 - Landing rejects fluids, collision, non-sturdy floors, out-of-bounds positions, unloaded chunks and occupied player hitboxes.
 - Failed entry leaves the player in the source dimension and does not create a return anchor.
