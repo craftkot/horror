@@ -25,7 +25,7 @@ if (not math.isfinite(LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS)
         or GROUND_FISSURE_CAPTURE_TIMEOUT_SECONDS
             < LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS+GROUND_FISSURE_CAPTURE_POST_FIXTURE_RESERVE_SECONDS):
     raise RuntimeError("BLACK FREQUENCY ground capture window cannot finish the leaf-edge and player-view probes")
-FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE=3.0
+FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE=4.0
 FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE=12.0
 LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET=4.0
 LEAF_EDGE_CAMERA_VERTICAL_LIFT=4.0
@@ -7142,7 +7142,7 @@ def capture_test_world():
             density_bend=float(density.group(4))
             supported_density_spacing=any(
                 math.isclose(density_spacing,allowed,rel_tol=0.0,abs_tol=1.0e-9)
-                for allowed in (0.45,0.60))
+                for allowed in (0.80,))
             if (density_samples!=FISSURE_PARTICLE_SAMPLES
                     or not supported_density_spacing
                     or not math.isclose(density_extent,12*density_spacing,
@@ -7231,7 +7231,7 @@ def capture_test_world():
             if "BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_SPARSE_RANGE_FIXTURE_VERIFIED horizontalSquared=58.11826889234223 acceptedBeyondLegacySixBlockCap=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: observed Sparse fissure standoff regression fixture was not verified",flush=True)
                 return False
-            if "BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET_SELECTION_VERIFIED policy=balanced-view-span targetPitch=45 visibilityTieWindowDegrees=8.0 neighbors=2 ties=stable invalidRejected=true minHorizontal=3.0 maxHorizontal=12.0" not in log_after:
+            if "BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET_SELECTION_VERIFIED policy=balanced-view-span targetPitch=45 visibilityTieWindowDegrees=8.0 neighbors=2 ties=stable invalidRejected=true minHorizontal=4.0 maxHorizontal=12.0" not in log_after:
                 print("WORLD_CAPTURE_FAIL: contiguous visible fissure camera target policy was not verified",flush=True)
                 return False
             if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_STRUCTURAL_SUPPORT_FILTER_VERIFIED" not in log_after:

@@ -1421,7 +1421,7 @@ public final class RiftClientState {
             double extent=SEGMENTS_PER_ARM*SAMPLE_SPACING;
             double expectedExtent=RiftGeometry.FISSURE_SEGMENTS_PER_ARM*RiftGeometry.FISSURE_SAMPLE_SPACING;
             if(ARM_COUNT!=4 || SEGMENTS_PER_ARM!=24 || samples!=96
-                || !Double.isFinite(SAMPLE_SPACING) || SAMPLE_SPACING<.22D || SAMPLE_SPACING>.31D
+                || !Double.isFinite(SAMPLE_SPACING) || SAMPLE_SPACING<.22D || SAMPLE_SPACING>.41D
                 || Math.abs(SAMPLE_SPACING-RiftGeometry.FISSURE_SAMPLE_SPACING*.5D)>1.0E-9D
                 || GROUND_ENDPOINT_TAPER_SAMPLES!=RiftGeometry.FISSURE_SEGMENTS_PER_ARM/2
                 || !Double.isFinite(RiftGeometry.FISSURE_BEND_AMPLITUDE)

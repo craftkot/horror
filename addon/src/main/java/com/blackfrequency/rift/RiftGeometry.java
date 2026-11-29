@@ -8,9 +8,9 @@ public final class RiftGeometry {
     public static final int RADIUS=48;
     public static final int FISSURE_ARM_COUNT=4;
     public static final int FISSURE_SEGMENTS_PER_ARM=12;
-    // Longer arms make the ground catastrophe readable beyond the beacon pad;
-    // all samples remain well inside the shared 48-block fracture radius.
-    public static final double FISSURE_SAMPLE_SPACING=.60D;
+    // Extend each arm beyond small canopy pockets without increasing sample or particle counts.
+    // Twelve 0.80-block steps reach 9.6 blocks; every sample remains inside the 48-block radius.
+    public static final double FISSURE_SAMPLE_SPACING=.80D;
     // Shared lateral irregularity keeps the ground ribbon and server motes on the same jagged path.
     public static final double FISSURE_BEND_AMPLITUDE=.24D;
 
