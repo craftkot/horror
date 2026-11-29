@@ -87,6 +87,7 @@ final class DimensionTravelManager {
   }
  }
  private Attempt attempt(Pending request){
+  if(!request.target().getChunkSource().hasChunk(request.chunk().x(),request.chunk().z()))return Attempt.WAITING;
   Search search=findSafe(request.player(),request.target());
   if(!search.anyLoaded())return Attempt.WAITING;
   if(search.position()==null)return Attempt.UNSAFE;

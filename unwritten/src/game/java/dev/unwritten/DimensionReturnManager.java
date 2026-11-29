@@ -171,6 +171,8 @@ final class DimensionReturnManager {
   var player=pending.player();
   var target=pending.target();
   var anchor=pending.anchor();
+  BlockPos origin=BlockPos.containing(anchor.x(),anchor.y(),anchor.z());
+  if(!target.getChunkSource().hasChunk(origin.getX()>>4,origin.getZ()>>4))return Attempt.WAITING;
   var search=findSafe(player,target,anchor);
   if(!search.anyLoaded())return Attempt.WAITING;
   if(search.position()==null)return Attempt.UNSAFE;
