@@ -511,9 +511,13 @@ def verify_leaf_edge_fixture_command_profile():
     expected_pitch=leaf_edge_camera_pitch(camera)
     expected_horizontal=math.hypot(LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET,LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET)
     expected_vertical=LEAF_EDGE_CAMERA_VERTICAL_LIFT+LEAF_EDGE_CAMERA_EYE_HEIGHT-LEAF_EDGE_CAMERA_TARGET_HEIGHT
+    sample_x,sample_z=513,512
+    sample_camera_delta_x=camera[0]-(sample_x+.5)
+    sample_camera_delta_z=camera[2]-(sample_z+.5)
     sample_relative_marker=(
         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED "
-        "x=513 z=512 cameraDeltaX=9.0 cameraDeltaZ=-9.0 "
+        f"x={sample_x} z={sample_z} cameraDeltaX={sample_camera_delta_x:.1f} "
+        f"cameraDeltaZ={sample_camera_delta_z:.1f} "
         "primaryTargetX=514 primaryTargetY=78 primaryTargetZ=511 "
         "firstFallbackTargetX=514 firstFallbackTargetY=78 firstFallbackTargetZ=512 "
         "alternateTargetX=513 alternateTargetY=78 alternateTargetZ=511 "
@@ -521,8 +525,12 @@ def verify_leaf_edge_fixture_command_profile():
     )
     sample_relative_match=LEAF_EDGE_ALTERNATE_MARKER_RE.fullmatch(sample_relative_marker)
     wrong_delta_match=LEAF_EDGE_ALTERNATE_MARKER_RE.fullmatch(
-        sample_relative_marker.replace("cameraDeltaX=9.0","cameraDeltaX=8.0"))
+        sample_relative_marker.replace(
+            f"cameraDeltaX={sample_camera_delta_x:.1f}",
+            f"cameraDeltaX={sample_camera_delta_x+1.0:.1f}"))
     if (fixture_pose is None or safe_pad_pose is None or expected_pitch is None
+            or not math.isclose(sample_camera_delta_x,5.0,rel_tol=0.0,abs_tol=1.0E-9)
+            or not math.isclose(sample_camera_delta_z,-5.0,rel_tol=0.0,abs_tol=1.0E-9)
             or not math.isclose(math.tan(math.radians(expected_pitch))*expected_horizontal,
                                 expected_vertical,rel_tol=0.0,abs_tol=1.0E-9)
             or leaf_edge_camera_pose_expectation((519.5,77.0,515.5)) is not None
@@ -592,8 +600,8 @@ def verify_leaf_edge_fixture_command_profile():
     print("CI_PROFILE: mesh-local leaf fixture blocks all horizontal cells and reserves same-column vertical air",
           "mutations=7","checks=3","maxCommandLength=256","verticalRefresh=2",
           "primary=515,75,519","firstFallback=515,75,518",
-          "alternate=514,75,519","vertical=514,76,518","cameraDelta=8,8",
-          "cameraLift=32","loadedChunkOnly=true","radius=48",flush=True)
+          "alternate=514,75,519","vertical=514,76,518","cameraDelta=4,4",
+          "cameraLift=4","loadedChunkOnly=true","radius=48",flush=True)
 
 
 verify_stacked_plant_fixture_command_profile()
@@ -6480,7 +6488,7 @@ def capture_test_world():
             canopy_branch_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED "
                 "candidateBudget=32 particleBudget=8 arms=4 selection=round-robin-arm-then-farthest "
-                "uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorStep=1"
+                "uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visited"
             )
             if (canopy_branch_marker not in log_after
                     or "buildCanopyAccentSpatialOrder(GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z,\n                GROUND_CANOPY_ACCENT_ARM," not in camera_source
@@ -6488,10 +6496,20 @@ def capture_test_world():
                     or "armCounts[arm]<=armSelected[arm]" not in camera_source
                     or "int i=GROUND_CANOPY_ACCENT_SPATIAL_ORDER[offset];" not in camera_source
                     or "candidateDistanceSquared<nearestDistanceSquared[candidate]" not in camera_source
-                    or "groundCanopyAccentCandidateCursor=canopyAccentCandidateIndex(start,1,candidateCount);" not in camera_source
+                    or "groundCanopyAccentCandidateCursor=nextCanopyAccentCandidateCursor(start,visited,candidateCount);" not in camera_source
+                    or "groundCanopyAccentCandidateCursor=canopyAccentCandidateIndex(start,1,candidateCount);" in camera_source
                     or "unevenBranchBalanceProfile" not in camera_source
                     or "GROUND_CANOPY_ACCENT_UNEVEN_BRANCH_BALANCE_VERIFIED" not in log_after):
                 print("WORLD_CAPTURE_FAIL: canopy accents are not balanced across the four bounded fissure arms",flush=True)
+                return False
+            canopy_cursor_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CURSOR_PROGRESS_VERIFIED "
+                "visitedPrefix=true wrap=true fullScanStable=true invalidSafe=true"
+            )
+            if (canopy_cursor_marker not in log_after
+                    or "private static int nextCanopyAccentCandidateCursor(int start,int visited,int candidateCount)" not in camera_source
+                    or "int advance=Math.max(1,Math.min(visited,candidateCount));" not in camera_source):
+                print("WORLD_CAPTURE_FAIL: canopy sampling cursor did not advance past the inspected prefix",flush=True)
                 return False
             canopy_emission_throttle_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_EMISSION_THROTTLE_PROFILE_VERIFIED "
