@@ -17,5 +17,12 @@ public class DirectorTest {
   var otherWorld=new HorrorDirector(99);
   var otherObservation=new HorrorDirector.Observation(true,true,true,false,-1,false);
   for(int i=0;i<20000;i++)if(otherWorld.tick(otherObservation).map(e->e.event()==HorrorDirector.Event.SACRIFICE).orElse(false))throw new AssertionError("Sacrifice event outside the Overworld");
+  var overworldPressure=new HorrorDirector(101);var helpPressure=new HorrorDirector(101);var sacrificePressure=new HorrorDirector(101);
+  for(int i=0;i<30;i++){
+   overworldPressure.tick(new HorrorDirector.Observation(true,true,true,false,0,HorrorDirector.Environment.OVERWORLD));
+   helpPressure.tick(new HorrorDirector.Observation(true,true,true,false,0,HorrorDirector.Environment.HELP));
+   sacrificePressure.tick(new HorrorDirector.Observation(true,true,true,false,0,HorrorDirector.Environment.SACRIFICE));
+  }
+  if(!(overworldPressure.pressure()<helpPressure.pressure()&&helpPressure.pressure()<sacrificePressure.pressure()))throw new AssertionError("dimension-specific horror pressure");
  }
 }

@@ -3,7 +3,7 @@ Original standalone adaptive horror mod for Minecraft 26.3, NeoForge 26.3.0.118,
 ## Implemented code
 - Per-player director with tension, karma-dependent event probability and cooldowns.
 - Bounded region visit history and per-world, per-player versioned state files under unwritten/. Periodic, disconnect and shutdown saves.
-- Data-pack registered Help and Sacrifice story dimensions with a safe spawn manager and story-triggered transitions.
+- Data-pack registered Help and Sacrifice story dimensions with a safe spawn manager, story-triggered transitions and distinct horror-pressure tuning.
 - Karma changes from killing monsters (+1), passive land or water creatures (-3).
 - Targeted spatial sounds and temporary client-only watcher using a vanilla enderman placeholder; false presence currently combines both effects.
 - Private temporary obsidian apparition restored from authoritative world state, without changing actual blocks.

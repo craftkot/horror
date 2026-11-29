@@ -3,9 +3,12 @@ import java.util.*;
 import java.io.*;
 /** Server-side policy; game adapter supplies observations once per second. */
 public final class HorrorDirector {
+ public enum Environment { OVERWORLD, HELP, SACRIFICE, OTHER }
  public enum Event { FOOTSTEPS, DISTANT_SILHOUETTE, ECHO, FALSE_PRESENCE, LOCAL_ANOMALY, BREATH, DOOR, TEXT, NULL_NEAR, NULL_WHISPER, MIMIC, NULL_TITLE, COORDS, FREEZE_SKY, FALSE_TIME, FALSE_JOIN, FALSE_KICK, FALSE_LEAVE, SACRIFICE }
- public record Observation(boolean dark, boolean alone, boolean underground, boolean safe, int moralDelta, boolean overworld) {
-  public Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta){this(dark,alone,underground,safe,moralDelta,true);}
+ public record Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta,Environment environment) {
+  public Observation{Objects.requireNonNull(environment,"environment");}
+  public Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta){this(dark,alone,underground,safe,moralDelta,Environment.OVERWORLD);}
+  public Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta,boolean overworld){this(dark,alone,underground,safe,moralDelta,overworld?Environment.OVERWORLD:Environment.OTHER);}
  }
  public record Decision(Event event, int stage) {}
  private final Random random;
@@ -24,14 +27,16 @@ public final class HorrorDirector {
  public Optional<Decision> tick(Observation o){return tick(o,true);}
  public Optional<Decision> tick(Observation o,boolean allowEvents){
   karma=Math.clamp(karma+Math.clamp(o.moralDelta(),-10,10),-100,100);
-  pressure=Math.clamp(pressure+(o.dark()?2:0)+(o.alone()?1:0)+(o.underground()?1:0)-(o.safe()?4:0),0,1000);
+  int environmentPressure=switch(o.environment()){case HELP->1;case SACRIFICE->2;default->0;};
+  pressure=Math.clamp(pressure+(o.dark()?2:0)+(o.alone()?1:0)+(o.underground()?1:0)-(o.safe()?4:0)+environmentPressure,0,1000);
   if(cooldown>0) cooldown--;
   if(sleepCooldown>0)sleepCooldown--;
   if(mineCooldown>0)mineCooldown--;
   if(quiet>0){quiet--;return Optional.empty();}
   if(!allowEvents||o.safe()||cooldown>0||pressure<60)return Optional.empty();
   int stage=Math.min(5,1+pressure/200);
-  if(random.nextDouble()>0.008*stage*(1.0-karma/250.0))return Optional.empty();
+  double environmentMultiplier=switch(o.environment()){case HELP->1.10;case SACRIFICE->1.25;default->1.0;};
+  if(random.nextDouble()>0.008*stage*(1.0-karma/250.0)*environmentMultiplier)return Optional.empty();
   var choices=new ArrayList<>(List.of(Event.FOOTSTEPS,Event.ECHO,Event.BREATH,Event.DOOR));
   if(stage>=2)choices.add(Event.DISTANT_SILHOUETTE);
   if(stage>=3){choices.add(Event.FALSE_PRESENCE);choices.add(Event.TEXT);choices.add(Event.FALSE_TIME);}
@@ -40,7 +45,7 @@ public final class HorrorDirector {
   if(nullPresent){choices.add(Event.NULL_WHISPER);choices.add(Event.NULL_TITLE);choices.add(Event.COORDS);}
   if(nullPresent&&stage>=4){choices.add(Event.MIMIC);choices.add(Event.FALSE_JOIN);choices.add(Event.FALSE_LEAVE);}
   if(nullPresent&&stage>=5)choices.add(Event.FALSE_KICK);
-  if(stage>=4&&karma<=-25&&ritualSite==null&&o.overworld())choices.add(Event.SACRIFICE);
+  if(stage>=4&&karma<=-25&&ritualSite==null&&o.environment()==Environment.OVERWORLD)choices.add(Event.SACRIFICE);
   if(choices.size()>1)choices.remove(last);
   last=choices.get(random.nextInt(choices.size()));
   if(last==Event.NULL_NEAR)nullPresent=true;

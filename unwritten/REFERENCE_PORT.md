@@ -20,6 +20,7 @@ Original God uses shared MapVariables and gamerule-derived values; our state int
 - Help and Sacrifice are real data-pack dimensions with separate biomes, terrain settings, surface material rules, ambience, mob spawns and additive structure-eligibility tags.
 - Sacrifice has a second sparse lower island band and a generated void-start platform.
 - Both dimensions generate their four arrival chunks on dedicated-server startup; CI checks the fixed biome and a safe landing surface in each.
+- The horror director applies modestly increased pressure/event odds in Help and stronger scaling in Sacrifice; the Overworld-only Sacrifice trigger cannot be consumed in either story dimension.
 - Procedural 5×5 deepslate shrines and basalt/blackstone altars are registered as custom 26.3 feature types and only place on flat, clear surfaces outside the spawn safety area.
 - Story transitions use bounded chunk tickets and safe landing checks. The first non-mod return anchor is retained; ritual completion is committed only after successful travel.
 - Help corridor and Sacrifice altar placement checks per-block player edit permission through `mayInteract` and rolls back blocks it placed after a failed write.

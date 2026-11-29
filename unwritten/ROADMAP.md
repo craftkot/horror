@@ -5,7 +5,7 @@ Active development branch: `the-unwritten-26.3`
 
 ## Implemented and CI-checked
 
-- Per-player horror director, karma, progression and bounded persistent state.
+- Per-player horror director, karma, progression and bounded persistent state, with lower tension scaling in Help and stronger pressure in Sacrifice.
 - Watcher apparitions, Null presence/whispers and a provisional chase adapter.
 - Mineshaft and ore-triggered encounter conditions.
 - Fake-player mimic movement and a synthetic player-profile rendering path.
