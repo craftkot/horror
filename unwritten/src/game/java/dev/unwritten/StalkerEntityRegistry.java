@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -26,7 +27,7 @@ final class StalkerEntityRegistry {
   modBus.addListener(StalkerEntityRegistry::attributes);
  }
  private static void attributes(EntityAttributeCreationEvent event){
-  event.put(STALKER.get(),Husk.createAttributes().build());
+  event.put(STALKER.get(),Husk.createAttributes().add(Attributes.MOVEMENT_SPEED,.28).add(Attributes.MAX_HEALTH,24.0).add(Attributes.ATTACK_DAMAGE,4.0).add(Attributes.FOLLOW_RANGE,48.0).build());
  }
  @EventBusSubscriber(modid=MOD_ID,value=Dist.CLIENT)
  private static final class ClientEvents {
