@@ -82,6 +82,7 @@ public final class DimensionReturnGameTests {
   target.getChunkSource().getChunk(-1,0,ChunkStatus.FULL,true);
   target.getChunkSource().getChunk(0,-1,ChunkStatus.FULL,true);
   target.getChunkSource().getChunk(0,0,ChunkStatus.FULL,true);
+  prepareSafeLanding(target,8,8);
 
   ServerPlayer first=helper.makeMockServerPlayerInLevel();
   ServerPlayer second=helper.makeMockServerPlayerInLevel();
@@ -121,6 +122,17 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(second.distanceToSqr(secondOrigin.getX()+.5,secondOrigin.getY(),secondOrigin.getZ()+.5)<1.0,"Second player must recover their own position");
   helper.assertTrue(states.get(first.getUUID()).history().returnAnchor().isEmpty()&&states.get(second.getUUID()).history().returnAnchor().isEmpty(),"Both successful returns must consume only their own anchors");
   helper.succeed();
+ }
+
+ private static void prepareSafeLanding(ServerLevel level,int x,int z){
+  BlockPos surface=level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,BlockPos.containing(x,level.getMinY(),z));
+  int y=surface.getY();
+  for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
+   BlockPos floor=new BlockPos(x+dx,y-1,z+dz);
+   level.setBlock(floor,Blocks.STONE.defaultBlockState(),3);
+   level.setBlock(floor.above(),Blocks.AIR.defaultBlockState(),3);
+   level.setBlock(floor.above(2),Blocks.AIR.defaultBlockState(),3);
+  }
  }
 
  private static void prepareOrigin(ServerLevel level,BlockPos origin){
