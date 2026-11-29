@@ -64,7 +64,7 @@ jobs:
               return bytes(chunks)
           def send_packet(sock, request_id, packet_type, command):
               payload = command.encode("utf-8")
-              packet = struct.pack("<iii", len(payload) + 10, request_id, packet_type) + payload + b"\\x00\\x00"
+              packet = struct.pack("<iii", len(payload) + 10, request_id, packet_type) + payload + b"\x00\x00"
               sock.sendall(packet)
           def receive_packet(sock):
               length = struct.unpack("<i", recv_exact(sock, 4))[0]
