@@ -63,7 +63,7 @@ final class StalkerRenderer extends HuskRenderer {
   image.fillRect(20,36,8,4,0xFF222127);
   image.fillRect(22,37,1,2,0xFF625C64);
   image.fillRect(26,38,1,1,0xFF8A3036);
-  DynamicTexture texture=new DynamicTexture("The Unwritten Stalker",image);
+  DynamicTexture texture=new DynamicTexture(() -> "The Unwritten Stalker",image);
   Minecraft.getInstance().getTextureManager().register(TEXTURE,texture);
   textureRegistered=true;
  }

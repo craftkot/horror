@@ -20,6 +20,7 @@ neoForge {
     }
     mods { unwritten { sourceSet(sourceSets.main) } }
 }
+dependencies { implementation 'net.neoforged:testframework:26.3.0.118' }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 // Existing tests are standalone Java main programs, not JUnit.

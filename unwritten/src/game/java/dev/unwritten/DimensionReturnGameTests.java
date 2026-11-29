@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -15,30 +14,42 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.GameType;
+import net.neoforged.testframework.DynamicTest;
+import net.neoforged.testframework.annotation.TestHolder;
+import net.neoforged.testframework.annotation.ForEachTest;
+import net.neoforged.testframework.gametest.EmptyTemplate;
+import net.neoforged.testframework.gametest.GameTest;
+import net.neoforged.testframework.gametest.ExtendedGameTestHelper;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /** Dedicated-server integration test for an actual player dimension round trip. */
-@GameTestHolder("unwritten")
-@PrefixGameTestTemplate(false)
+@ForEachTest(groups = "unwritten")
 public final class DimensionReturnGameTests {
- @GameTest(template="empty",timeoutTicks=40)
- public static void stalkerIsRegisteredAndTransient(GameTestHelper helper){
+ @GameTest(timeoutTicks=40)
+ @EmptyTemplate("3x3x3")
+ @TestHolder(description="stalker Is Registered And Transient")
+ static void stalkerIsRegisteredAndTransient(DynamicTest test){
+  test.onGameTest(helper -> {
   UnwrittenStalker stalker=helper.spawn(StalkerEntityRegistry.STALKER.get(),2.0,2.0,2.0,EntitySpawnReason.EVENT);
   helper.assertTrue(stalker!=null,"Stalker entity type must spawn");
   helper.assertTrue(stalker.getMaxHealth()>=24.0,"Stalker attributes must be registered");
   helper.assertTrue(!stalker.shouldBeSaved(),"Story Stalker must remain transient");
-  helper.succeed();
+  test.pass();
+ 
+  });
  }
 
- @GameTest(template="empty",timeoutTicks=200)
- public static void helpEntryAndReturnPreserveOrigin(GameTestHelper helper){
+ @GameTest(timeoutTicks=200)
+ @EmptyTemplate("3x3x3")
+ @TestHolder(description="help Entry And Return Preserve Origin")
+ static void helpEntryAndReturnPreserveOrigin(DynamicTest test){
+  test.onGameTest(helper -> {
   ServerLevel source=helper.getLevel();
-  ServerPlayer player=helper.makeMockServerPlayerInLevel();
+  ServerPlayer player=helper.makeTickingMockServerPlayerInLevel(GameType.SURVIVAL);
   var server=source.getServer();
   var target=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","help")));
   helper.assertTrue(target!=null,"Help dimension must be registered");
@@ -73,11 +84,16 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(player.level()==source,"Player must return to the original dimension");
   helper.assertTrue(states.get(player.getUUID()).history().returnAnchor().isEmpty(),"Anchor is consumed only after successful return");
   helper.assertTrue(player.distanceToSqr(origin.getX()+.5,origin.getY(),origin.getZ()+.5)<1.0,"Original position must be restored");
-  helper.succeed();
+  test.pass();
+ 
+  });
  }
  
- @GameTest(template="empty",timeoutTicks=300)
- public static void multiplayerReturnAnchorsRemainIndependent(GameTestHelper helper){
+ @GameTest(timeoutTicks=300)
+ @EmptyTemplate("16x4x16")
+ @TestHolder(description="multiplayer Return Anchors Remain Independent")
+ static void multiplayerReturnAnchorsRemainIndependent(DynamicTest test){
+  test.onGameTest(helper -> {
   ServerLevel source=helper.getLevel();
   var server=source.getServer();
   var target=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","help")));
@@ -88,8 +104,8 @@ public final class DimensionReturnGameTests {
   target.getChunkSource().getChunk(0,0,ChunkStatus.FULL,true);
   prepareSafeLanding(target,8,8);
 
-  ServerPlayer first=helper.makeMockServerPlayerInLevel();
-  ServerPlayer second=helper.makeMockServerPlayerInLevel();
+  ServerPlayer first=helper.makeTickingMockServerPlayerInLevel(GameType.SURVIVAL);
+  ServerPlayer second=helper.makeTickingMockServerPlayerInLevel(GameType.SURVIVAL);
   BlockPos firstOrigin=helper.absolutePos(new BlockPos(2,2,2));
   BlockPos secondOrigin=helper.absolutePos(new BlockPos(10,2,2));
   prepareOrigin(source,firstOrigin);
@@ -126,13 +142,18 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(first.distanceToSqr(firstOrigin.getX()+.5,firstOrigin.getY(),firstOrigin.getZ()+.5)<1.0,"First player must recover their own position");
   helper.assertTrue(second.distanceToSqr(secondOrigin.getX()+.5,secondOrigin.getY(),secondOrigin.getZ()+.5)<1.0,"Second player must recover their own position");
   helper.assertTrue(states.get(first.getUUID()).history().returnAnchor().isEmpty()&&states.get(second.getUUID()).history().returnAnchor().isEmpty(),"Both successful returns must consume only their own anchors");
-  helper.succeed();
+  test.pass();
+ 
+  });
  }
 
 
 
- @GameTest(template="empty",timeoutTicks=300)
- public static void helpToSacrificeKeepsFirstOrigin(GameTestHelper helper){
+ @GameTest(timeoutTicks=300)
+ @EmptyTemplate("3x3x3")
+ @TestHolder(description="help To Sacrifice Keeps First Origin")
+ static void helpToSacrificeKeepsFirstOrigin(DynamicTest test){
+  test.onGameTest(helper -> {
   ServerLevel source=helper.getLevel();
   var server=source.getServer();
   var help=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","help")));
@@ -142,7 +163,7 @@ public final class DimensionReturnGameTests {
    for(int x=-1;x<=0;x++)for(int z=-1;z<=0;z++)target.getChunkSource().getChunk(x,z,ChunkStatus.FULL,true);
    prepareSafeLanding(target,8,8);
   }
-  ServerPlayer player=helper.makeMockServerPlayerInLevel();
+  ServerPlayer player=helper.makeTickingMockServerPlayerInLevel(GameType.SURVIVAL);
   BlockPos origin=helper.absolutePos(new BlockPos(2,2,2));
   prepareOrigin(source,origin);
   player.setPos(origin.getX()+.5,origin.getY(),origin.getZ()+.5);
@@ -166,30 +187,42 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(returns.requestReturn(player,false)>0,"Player must be able to return from Sacrifice");
   helper.assertTrue(player.level()==source,"Return must restore the original dimension");
   helper.assertTrue(player.distanceToSqr(original.x(),original.y(),original.z())<1.0,"Return must restore the first origin position");
-  helper.succeed();
+  test.pass();
+ 
+  });
  }
 
 
- @GameTest(template="empty",timeoutTicks=200)
- public static void helpShrineFeatureBuildsConnectedRooms(GameTestHelper helper){
+ @GameTest(timeoutTicks=200)
+ @EmptyTemplate("16x100x16")
+ @TestHolder(description="help Shrine Feature Builds Connected Rooms")
+ static void helpShrineFeatureBuildsConnectedRooms(DynamicTest test){
+  test.onGameTest(helper -> {
   ServerLevel level=helper.getLevel();
   BlockPos origin=prepareFlatFeatureSite(helper,level);
   boolean placed=new StoryShrineFeatures.Help().place(level,level.getChunkSource().getGenerator(),RandomSource.create(71L),origin);
   helper.assertTrue(placed,"Help shrine feature must place on a verified flat site");
   int blocks=countFeatureBlocks(level,origin);
   helper.assertTrue(blocks>=150,"Help shrine must generate its connected multi-room layout");
-  helper.succeed();
+  test.pass();
+ 
+  });
  }
 
- @GameTest(template="empty",timeoutTicks=200)
- public static void sacrificeShrineFeatureBuildsRitualCourt(GameTestHelper helper){
+ @GameTest(timeoutTicks=200)
+ @EmptyTemplate("16x100x16")
+ @TestHolder(description="sacrifice Shrine Feature Builds Ritual Court")
+ static void sacrificeShrineFeatureBuildsRitualCourt(DynamicTest test){
+  test.onGameTest(helper -> {
   ServerLevel level=helper.getLevel();
   BlockPos origin=prepareFlatFeatureSite(helper,level);
   boolean placed=new StoryShrineFeatures.Sacrifice().place(level,level.getChunkSource().getGenerator(),RandomSource.create(97L),origin);
   helper.assertTrue(placed,"Sacrifice shrine feature must place on a verified flat site");
   int blocks=countFeatureBlocks(level,origin);
   helper.assertTrue(blocks>=140,"Sacrifice shrine must generate its ritual court and pylons");
-  helper.succeed();
+  test.pass();
+ 
+  });
  }
 
  private static BlockPos prepareFlatFeatureSite(GameTestHelper helper,ServerLevel level){
@@ -210,17 +243,27 @@ public final class DimensionReturnGameTests {
   return count;
  }
 
- @GameTest(template="empty",timeoutTicks=200)
- public static void respawnInsideHelpRecoversSavedOrigin(GameTestHelper helper){
+ @GameTest(timeoutTicks=200)
+ @EmptyTemplate("3x3x3")
+ @TestHolder(description="respawn Inside Help Recovers Saved Origin")
+ static void respawnInsideHelpRecoversSavedOrigin(DynamicTest test){
+  test.onGameTest(helper -> {
   assertAutomaticRecovery(helper,false);
+ 
+  });
  }
 
- @GameTest(template="empty",timeoutTicks=200)
- public static void reconnectInsideHelpRecoversSavedOrigin(GameTestHelper helper){
+ @GameTest(timeoutTicks=200)
+ @EmptyTemplate("3x3x3")
+ @TestHolder(description="reconnect Inside Help Recovers Saved Origin")
+ static void reconnectInsideHelpRecoversSavedOrigin(DynamicTest test){
+  test.onGameTest(helper -> {
   assertAutomaticRecovery(helper,true);
+ 
+  });
  }
 
- private static void assertAutomaticRecovery(GameTestHelper helper,boolean login){
+ private static void assertAutomaticRecovery(ExtendedGameTestHelper helper,boolean login){
   ServerLevel source=helper.getLevel();
   var server=source.getServer();
   var target=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","help")));
