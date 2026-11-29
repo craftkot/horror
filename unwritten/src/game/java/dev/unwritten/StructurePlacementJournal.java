@@ -122,7 +122,7 @@ final class StructurePlacementJournal {
   try{
    List<String> lines=Files.readAllLines(file,StandardCharsets.UTF_8);
    if(lines.size()<2||(!HEADER.equals(lines.get(0))&&!HEADER_V1.equals(lines.get(0))))throw new IOException("Unknown journal format");
-   rollbackLines(level,lines.subList(2,lines.size()));
+   rollbackLines(level,lines.subList(2,lines.size()),HEADER_V1.equals(lines.get(0)));
    level.getChunkSource().save(true);
    Files.deleteIfExists(file);
   }catch(IOException|RuntimeException ex){LogUtils.getLogger().error("Unwritten: structure rollback deferred to next startup",ex);}
