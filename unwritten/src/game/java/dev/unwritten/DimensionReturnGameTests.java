@@ -71,6 +71,64 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(player.distanceToSqr(origin.getX()+.5,origin.getY(),origin.getZ()+.5)<1.0,"Original position must be restored");
   helper.succeed();
  }
+ 
+ @GameTest(template="empty",timeoutTicks=300)
+ public static void multiplayerReturnAnchorsRemainIndependent(GameTestHelper helper){
+  ServerLevel source=helper.getLevel();
+  var server=source.getServer();
+  var target=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","help")));
+  helper.assertTrue(target!=null,"Help dimension must be registered");
+  target.getChunkSource().getChunk(-1,-1,ChunkStatus.FULL,true);
+  target.getChunkSource().getChunk(-1,0,ChunkStatus.FULL,true);
+  target.getChunkSource().getChunk(0,-1,ChunkStatus.FULL,true);
+  target.getChunkSource().getChunk(0,0,ChunkStatus.FULL,true);
+
+  ServerPlayer first=helper.makeMockServerPlayerInLevel();
+  ServerPlayer second=helper.makeMockServerPlayerInLevel();
+  BlockPos firstOrigin=helper.absolutePos(new BlockPos(2,2,2));
+  BlockPos secondOrigin=helper.absolutePos(new BlockPos(10,2,2));
+  prepareOrigin(source,firstOrigin);
+  prepareOrigin(source,secondOrigin);
+  first.setPos(firstOrigin.getX()+.5,firstOrigin.getY(),firstOrigin.getZ()+.5);
+  second.setPos(secondOrigin.getX()+.5,secondOrigin.getY(),secondOrigin.getZ()+.5);
+
+  Map<UUID,PlayerStateStore.State> states=new HashMap<>();
+  DimensionReturnManager returns=new DimensionReturnManager(
+   p->states.computeIfAbsent(p.getUUID(),id->PlayerStateStore.fresh(23L)),
+   (id,state)->{});
+  DimensionTravelManager travel=new DimensionTravelManager();
+  var from=source.dimension();
+  var to=target.dimension();
+
+  returns.onTravel(new EntityTravelToDimensionEvent(first,to));
+  boolean[] firstDone={false};
+  helper.assertTrue(travel.enterFromStory(first,"help",success->firstDone[0]=success)&&firstDone[0],"First player must enter Help");
+  returns.onChangedDimension(new PlayerEvent.PlayerChangedDimensionEvent(first,from,to));
+
+  returns.onTravel(new EntityTravelToDimensionEvent(second,to));
+  boolean[] secondDone={false};
+  helper.assertTrue(travel.enterFromStory(second,"help",success->secondDone[0]=success)&&secondDone[0],"Second player must enter Help without colliding with the first");
+  returns.onChangedDimension(new PlayerEvent.PlayerChangedDimensionEvent(second,from,to));
+
+  var firstAnchor=states.get(first.getUUID()).history().returnAnchor().orElseThrow();
+  var secondAnchor=states.get(second.getUUID()).history().returnAnchor().orElseThrow();
+  helper.assertTrue(!firstAnchor.equals(secondAnchor),"Players must retain distinct origin anchors");
+
+  helper.assertTrue(returns.requestReturn(second,false)>0,"Second player return must succeed");
+  helper.assertTrue(returns.requestReturn(first,false)>0,"First player return must succeed");
+  helper.assertTrue(first.level()==source&&second.level()==source,"Both players must return to the source dimension");
+  helper.assertTrue(first.distanceToSqr(firstOrigin.getX()+.5,firstOrigin.getY(),firstOrigin.getZ()+.5)<1.0,"First player must recover their own position");
+  helper.assertTrue(second.distanceToSqr(secondOrigin.getX()+.5,secondOrigin.getY(),secondOrigin.getZ()+.5)<1.0,"Second player must recover their own position");
+  helper.assertTrue(states.get(first.getUUID()).history().returnAnchor().isEmpty()&&states.get(second.getUUID()).history().returnAnchor().isEmpty(),"Both successful returns must consume only their own anchors");
+  helper.succeed();
+ }
+
+ private static void prepareOrigin(ServerLevel level,BlockPos origin){
+  level.getChunkSource().getChunk(origin.getX()>>4,origin.getZ()>>4,ChunkStatus.FULL,true);
+  level.setBlock(origin.below(),Blocks.STONE.defaultBlockState(),3);
+  level.setBlock(origin,Blocks.AIR.defaultBlockState(),3);
+  level.setBlock(origin.above(),Blocks.AIR.defaultBlockState(),3);
+ }
 
  private DimensionReturnGameTests(){}
 }
