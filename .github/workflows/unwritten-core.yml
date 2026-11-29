@@ -59,6 +59,9 @@ jobs:
               assert structure["biomes"] == f"#unwritten:has_structure/{name}"
               assert structure_set["structures"][0]["structure"] == f"unwritten:{name}"
               assert structure_set["placement"]["type"] == "minecraft:random_spread"
+              assert structure["step"] == "surface_structures"
+              assert structure["start_height"]["type"] == "minecraft:uniform"
+              assert structure_set["placement"]["separation"] < structure_set["placement"]["spacing"]
               assert tag["values"] == [f"unwritten:{'help' if name.startswith('help') else 'sacrifice'}"]
               biome_name = "help" if name.startswith("help") else "sacrifice"
               biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())
