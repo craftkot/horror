@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -25,6 +26,15 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @GameTestHolder("unwritten")
 @PrefixGameTestTemplate(false)
 public final class DimensionReturnGameTests {
+ @GameTest(template="empty",timeoutTicks=40)
+ public static void stalkerIsRegisteredAndTransient(GameTestHelper helper){
+  UnwrittenStalker stalker=helper.spawn(StalkerEntityRegistry.STALKER.get(),2.0,2.0,2.0,EntitySpawnReason.EVENT);
+  helper.assertTrue(stalker!=null,"Stalker entity type must spawn");
+  helper.assertTrue(stalker.getMaxHealth()>=24.0,"Stalker attributes must be registered");
+  helper.assertTrue(!stalker.shouldBeSaved(),"Story Stalker must remain transient");
+  helper.succeed();
+ }
+
  @GameTest(template="empty",timeoutTicks=200)
  public static void helpEntryAndReturnPreserveOrigin(GameTestHelper helper){
   ServerLevel source=helper.getLevel();
