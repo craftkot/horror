@@ -115,7 +115,7 @@ final class DimensionReturnManager {
   return Command.SINGLE_SUCCESS;
  }
 
- private int requestReturn(ServerPlayer player,boolean notify){
+ int requestReturn(ServerPlayer player,boolean notify){
   var playerState=state.apply(player);
   var anchor=playerState.history().returnAnchor().orElse(null);
   if(anchor==null){

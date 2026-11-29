@@ -85,6 +85,13 @@ jobs:
           grep -Fq 'rolled back interrupted structure placement in minecraft:overworld' /tmp/unwritten-server-recovery.log
           grep -Fq 'UNWRITTEN_JOURNAL_RECOVERY_OK' /tmp/unwritten-server-recovery.log
           grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:|rolled back interrupted structure placement' /tmp/unwritten-server-recovery.log
+      - name: Run player dimension round-trip GameTest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p unwritten/run/gameTestServer
+          printf 'eula=true\n' > unwritten/run/gameTestServer/eula.txt
+          gradle -p unwritten runGameTestServer --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: the-unwritten-alpha

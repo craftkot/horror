@@ -12,6 +12,11 @@ neoForge {
     runs {
         client { client() }
         server { server(); programArgument '--nogui' }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = project.file('run/gameTestServer')
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'unwritten'
+        }
     }
     mods { unwritten { sourceSet(sourceSets.main) } }
 }
