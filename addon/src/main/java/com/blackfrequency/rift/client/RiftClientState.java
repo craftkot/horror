@@ -907,6 +907,7 @@ public final class RiftClientState {
         // Move lifted motes far enough into the neighboring camera-facing air cell to clear oversized Dust billboards.
         // The extra 0.14-block clearance remains bounded by loaded-air, world-border, and 48-block radius guards.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.64D;
+        private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_MIN_CLEARANCE=.12D;
         // Only try the secondary camera-facing axis when it still has a meaningful forward component.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO=.25D;
         private static final int CANOPY_ACCENT_LEAF_EDGE_NO_FALLBACK=0;
@@ -3184,13 +3185,24 @@ public final class RiftClientState {
                 && level.getBlockState(SURFACE_CURSOR).isAir();
         }
 
+        // Reject offsets that only cross the block boundary by floating-point noise;
+        // the dominant camera-facing component must clear a visible 0.12-block margin.
+        private static boolean hasCanopyAccentLeafEdgeClearance(double offsetX,double offsetZ) {
+            if(!Double.isFinite(offsetX) || !Double.isFinite(offsetZ)) return false;
+            double dominant=Math.max(Math.abs(offsetX),Math.abs(offsetZ));
+            return Double.isFinite(dominant)
+                && dominant>=.5D+GROUND_CANOPY_ACCENT_LEAF_EDGE_MIN_CLEARANCE
+                && dominant<=GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET;
+        }
+
         private static boolean isCanopyAccentLeafEdgeOffsetSafe(Level level,
                 double particleX,double accentY,double particleZ,double offsetX,double offsetZ,
                 int worldAnchorX,int worldAnchorZ) {
             if(level==null || !Double.isFinite(particleX) || !Double.isFinite(accentY)
                 || !Double.isFinite(particleZ) || !Double.isFinite(offsetX) || !Double.isFinite(offsetZ)
                 || Math.abs(offsetX)>GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET
-                || Math.abs(offsetZ)>GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET) return false;
+                || Math.abs(offsetZ)>GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET
+                || !hasCanopyAccentLeafEdgeClearance(offsetX,offsetZ)) return false;
             double targetXValue=Math.floor(particleX+offsetX);
             double targetYValue=Math.floor(accentY);
             double targetZValue=Math.floor(particleZ+offsetZ);
@@ -3896,7 +3908,14 @@ public final class RiftClientState {
             double diagonalLeafEdgeZ=canopyAccentLeafEdgeOffset(3.0D,4.0D,false);
             double neighborCellClearance=GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET-.5D;
             boolean leafEdgeClearanceProfile=Double.isFinite(neighborCellClearance)
-                && neighborCellClearance>=.12D && neighborCellClearance<=.16D
+                && neighborCellClearance>=GROUND_CANOPY_ACCENT_LEAF_EDGE_MIN_CLEARANCE
+                && neighborCellClearance<=.16D
+                && hasCanopyAccentLeafEdgeClearance(eastLeafEdgeX,eastLeafEdgeZ)
+                && hasCanopyAccentLeafEdgeClearance(diagonalLeafEdgeX,diagonalLeafEdgeZ)
+                && !hasCanopyAccentLeafEdgeClearance(.52D,0.0D)
+                && !hasCanopyAccentLeafEdgeClearance(.48D,.51D)
+                && !hasCanopyAccentLeafEdgeClearance(0.0D,0.0D)
+                && !hasCanopyAccentLeafEdgeClearance(Double.NaN,.64D)
                 && Math.floor(.5D+eastLeafEdgeX)==1.0D
                 && Math.floor(.5D+canopyAccentLeafEdgeOffset(-8.0D,0.0D,true))==-1.0D;
             boolean leafEdgeOffsetProfile=Double.isFinite(GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET)
