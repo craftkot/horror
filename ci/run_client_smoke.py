@@ -364,6 +364,21 @@ LEAF_EDGE_ALTERNATE_MARKER_RE=re.compile(
     r"primarySafe=false firstFallbackSafe=false alternateSafe=true loadedOnly=true radius=48"
 )
 
+LEAF_EDGE_VERTICAL_TARGET_MARKER_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_TARGET_RUNTIME "
+    r"applied=(\d+) lift=1\.05 sourceX=(-?\d+) sourceZ=(-?\d+) targetY=(-?\d+) "
+    r"sameColumn=true chunkPrevalidated=true duplicateChunkProbe=false loadedAirOnly=true radius=48 heightBounded=true"
+)
+
+
+def find_leaf_edge_vertical_target_marker(log_text,fixture_x,fixture_y,fixture_z):
+    for match in reversed(list(LEAF_EDGE_VERTICAL_TARGET_MARKER_RE.finditer(log_text))):
+        applied,source_x,source_z,target_y=map(int,match.groups())
+        if (applied>0 and abs(source_x-fixture_x)<=2 and abs(source_z-fixture_z)<=2
+                and target_y==fixture_y+1):
+            return match
+    return None
+
 
 def leaf_edge_alternate_marker_matches(match,fixture_x,fixture_z,camera,anchor_x,anchor_z):
     if match is None or leaf_edge_camera_pose_expectation(camera) is None:
@@ -443,21 +458,22 @@ def leaf_edge_fixture_commands(x,y,z,anchor_x,anchor_z):
          f"run setblock {primary[0]} {primary[1]} {primary[2]} minecraft:barrier"),
         (f"/execute unless block {first_fallback[0]} {first_fallback[1]} {first_fallback[2]} minecraft:barrier "
          f"run setblock {first_fallback[0]} {first_fallback[1]} {first_fallback[2]} minecraft:barrier"),
-        (f"/execute unless block {alternate[0]} {alternate[1]} {alternate[2]} minecraft:air "
-         f"run setblock {alternate[0]} {alternate[1]} {alternate[2]} minecraft:air"),
+        (f"/execute unless block {alternate[0]} {alternate[1]} {alternate[2]} minecraft:barrier "
+         f"run setblock {alternate[0]} {alternate[1]} {alternate[2]} minecraft:barrier"),
     )
     checks=(
         (f"/execute if block {support[0]} {support[1]} {support[2]} minecraft:grass_block "
          f"if block {x} {y} {z} minecraft:oak_leaves[persistent=true] "
          f"if block {x} {y+1} {z} minecraft:air run say BF_CANOPY_LEAF_EDGE_BASE_VERIFIED",
-         r"BF_CANOPY_LEAF_EDGE_BASE_VERIFIED","verify leaf support, candidate, and headroom"),
+         r"BF_CANOPY_LEAF_EDGE_BASE_VERIFIED","verify leaf support, candidate, and vertical headroom"),
         (f"/execute if block {primary[0]} {primary[1]} {primary[2]} minecraft:barrier "
          f"if block {first_fallback[0]} {first_fallback[1]} {first_fallback[2]} minecraft:barrier "
+         f"if block {alternate[0]} {alternate[1]} {alternate[2]} minecraft:barrier "
          f"run say BF_CANOPY_LEAF_EDGE_BLOCKED_CELLS_VERIFIED",
-         r"BF_CANOPY_LEAF_EDGE_BLOCKED_CELLS_VERIFIED","verify blocked primary and first fallback cells"),
-        (f"/execute if block {alternate[0]} {alternate[1]} {alternate[2]} minecraft:air "
-         f"run say BF_CANOPY_LEAF_EDGE_ALTERNATE_AIR_VERIFIED",
-         r"BF_CANOPY_LEAF_EDGE_ALTERNATE_AIR_VERIFIED","verify clear alternate fallback cell"),
+         r"BF_CANOPY_LEAF_EDGE_BLOCKED_CELLS_VERIFIED","verify all three horizontal fallback cells are blocked"),
+        (f"/execute if block {x} {y+1} {z} minecraft:air "
+         f"run say BF_CANOPY_LEAF_EDGE_VERTICAL_AIR_VERIFIED",
+         r"BF_CANOPY_LEAF_EDGE_VERTICAL_AIR_VERIFIED","verify same-column vertical fallback air cell"),
     )
     return mutations,checks,positions
 
@@ -558,24 +574,23 @@ def verify_leaf_edge_fixture_command_profile():
     if (returned_positions!=positions or len(mutations)!=6 or len(checks)!=3
             or any(not command.startswith("/") or len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH
                    for command in all_commands)
-            or "minecraft:barrier" not in mutations[3]
-            or "minecraft:barrier" not in mutations[4]
-            or "execute unless block" not in mutations[5]
-            or "minecraft:air" not in mutations[5]
+            or any("minecraft:barrier" not in mutations[index] for index in (3,4,5))
+            or "minecraft:air" not in mutations[2]
             or "minecraft:oak_leaves[persistent=true]" not in mutations[1]
             or any(confirmation not in command for command,confirmation,_ in checks)
-            or not any("BF_CANOPY_LEAF_EDGE_ALTERNATE_AIR_VERIFIED" in command for command,_,_ in checks)):
-        raise RuntimeError("BLACK FREQUENCY diagonal leaf-edge fixture command regression")
+            or not any("BF_CANOPY_LEAF_EDGE_VERTICAL_AIR_VERIFIED" in command for command,_,_ in checks)):
+        raise RuntimeError("BLACK FREQUENCY vertical canopy fallback fixture command regression")
     if (isolated_chat_command_body("/"+"x"*(MAX_ISOLATED_CHAT_COMMAND_LENGTH-1)) is None
             or isolated_chat_command_body("/"+"x"*MAX_ISOLATED_CHAT_COMMAND_LENGTH) is not None):
         raise RuntimeError("BLACK FREQUENCY Minecraft chat command length boundary regression")
     print("CI_PROFILE: sample-relative alternate marker and spectator-to-survival pose verified",
           "sampleOffset=1,1","cameraPitch",round(expected_pitch,4),
           "loadedOnly=true","radius=48","returnPose=true",flush=True)
-    print("CI_PROFILE: mesh-local chunk-edge leaf fixture and chat-safe verification commands verified",
+    print("CI_PROFILE: mesh-local leaf fixture blocks all horizontal cells and reserves same-column vertical air",
           "mutations=6","checks=3","maxCommandLength=256","verticalRefresh=2",
           "primary=515,75,519","firstFallback=515,75,518",
-          "alternate=514,75,519","cameraDelta=8,8","cameraLift=32","loadedChunkOnly=true","radius=48",flush=True)
+          "alternate=514,75,519","vertical=514,75,518","cameraDelta=8,8",
+          "cameraLift=32","loadedChunkOnly=true","radius=48",flush=True)
 
 
 verify_stacked_plant_fixture_command_profile()
@@ -3934,8 +3949,8 @@ def capture_test_world():
                     fixture_mutations,fixture_checks,fixture_positions=fixture_plan
                     for mutation,description in zip(fixture_mutations,(
                             "prepare leaf-edge support","place persistent leaf candidate",
-                            "clear leaf headroom","block primary fallback cell",
-                            "block first fallback cell","clear alternate fallback cell")):
+                            "clear vertical fallback headroom","block primary fallback cell",
+                            "block first fallback cell","block alternate fallback cell")):
                         if not send_isolated_chat_command(mutation,None,description):
                             terrain_capture_failed=True
                             print("WORLD_CAPTURE_FAIL: could not submit deterministic leaf-edge fixture mutation",
@@ -4007,8 +4022,8 @@ def capture_test_world():
                     fixture_x,fixture_y,fixture_z=leaf_edge_fixture_position
                     primary,first_fallback,alternate,camera=leaf_edge_fixture_positions(
                         fixture_x,fixture_y,fixture_z,*leaf_edge_fixture_anchor)
-                    alternate_match=find_leaf_edge_alternate_marker(
-                        logs,fixture_x,fixture_z,camera,*leaf_edge_fixture_anchor)
+                    vertical_match=find_leaf_edge_vertical_target_marker(
+                        logs,fixture_x,fixture_y,fixture_z)
                     camera_pose_pattern=re.compile(
                         r"BLACK_FREQUENCY_TEST CLIENT_CAMERA_POSE x=([-+0-9.eE]+) y=([-+0-9.eE]+) "
                         r"z=([-+0-9.eE]+) yaw=([-+0-9.eE]+) pitch=([-+0-9.eE]+)"
@@ -4024,19 +4039,22 @@ def capture_test_world():
                                              rel_tol=0.0,abs_tol=.15 if i<3 else 1.0)
                                 for i in range(5))
                     )
-                    if alternate_match and camera_pose_verified:
+                    if vertical_match and camera_pose_verified:
                         leaf_edge_fixture_verified=True
-                        sample=(int(alternate_match.group(1)),int(alternate_match.group(2)))
-                        print("WORLD_CAPTURE: actual alternate leaf-edge fallback applied",
+                        sample=(int(vertical_match.group(2)),int(vertical_match.group(3)))
+                        target_y=int(vertical_match.group(4))
+                        print("WORLD_CAPTURE: actual same-column vertical canopy fallback applied",
                               {"fixture":leaf_edge_fixture_position,"sample":sample,
                                "sampleOffset":(sample[0]-fixture_x,sample[1]-fixture_z),
+                               "targetY":target_y,"expectedTargetY":fixture_y+1,
                                "primaryBlocked":primary,"firstFallbackBlocked":first_fallback,
-                               "alternateAir":alternate,"loadedOnly":True,"radius":48},flush=True)
+                               "alternateBlocked":alternate,"loadedOnly":True,"radius":48,
+                               "duplicateChunkProbe":False},flush=True)
                     elif leaf_edge_fixture_seeded_at is not None and time.monotonic()-leaf_edge_fixture_seeded_at>LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS:
                         terrain_capture_failed=True
-                        print("WORLD_CAPTURE_FAIL: actual alternate leaf-edge fallback was not applied within 25 seconds",
+                        print("WORLD_CAPTURE_FAIL: actual same-column vertical canopy fallback was not applied within 25 seconds",
                               {"fixture":leaf_edge_fixture_position,
-                               "alternateMarker":alternate_match is not None,
+                               "verticalMarker":vertical_match is not None,
                                "cameraPose":camera_pose_verified},flush=True)
                         return
                     else:
@@ -6600,6 +6618,9 @@ def capture_test_world():
                     or "GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED" not in camera_source
                     or "private static double canopyAccentVerticalClearanceFallbackY(double groundY,double accentY)" not in camera_source
                     or "isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z," not in camera_source
+                    or "boolean sourceChunkPrevalidated" not in camera_source
+                    or "(!sourceChunkPrevalidated && !level.hasChunk(targetX>>4,targetZ>>4))" not in camera_source
+                    or "worldAnchorX,worldAnchorZ,true))" not in camera_source
                     or "GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT=1.05D;" not in camera_source
                     or "isCanopyAccentLeafEdgeOffsetSafe(" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: camera-facing alternate and vertical canopy clearance profiles were not verified",flush=True)
@@ -6618,12 +6639,16 @@ def capture_test_world():
                 r"applied=(\d+) maxOffset=0\.64 cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 log_after)
             vertical_fallback_applied=re.search(
-                r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_RUNTIME "
-                r"applied=(\d+) lift=1\.05 sameColumn=true loadedAirOnly=true radius=48 heightBounded=true",
+                r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_TARGET_RUNTIME "
+                r"applied=(\d+) lift=1\.05 sourceX=(-?\d+) sourceZ=(-?\d+) targetY=(-?\d+) "
+                r"sameColumn=true chunkPrevalidated=true duplicateChunkProbe=false loadedAirOnly=true radius=48 heightBounded=true",
                 log_after)
             horizontal_edge_verified=leaf_edge_offset_applied is not None and int(leaf_edge_offset_applied.group(1))>0
             vertical_edge_verified=vertical_fallback_applied is not None and int(vertical_fallback_applied.group(1))>0
             if lifted_canopy_particle_emitted:
+                if os.environ.get("BF_ISOLATED_TEST")=="1" and not vertical_edge_verified:
+                    print("WORLD_CAPTURE_FAIL: deterministic canopy fixture did not exercise the same-column vertical fallback",flush=True)
+                    return False
                 if not (horizontal_edge_verified or vertical_edge_verified):
                     print("WORLD_CAPTURE_FAIL: lifted canopy motes had neither a camera-facing edge cell nor a safe vertical air-cell fallback",flush=True)
                     return False
