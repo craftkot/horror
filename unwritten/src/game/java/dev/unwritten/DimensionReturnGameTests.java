@@ -125,6 +125,45 @@ public final class DimensionReturnGameTests {
   helper.succeed();
  }
 
+
+ @GameTest(template="empty",timeoutTicks=200)
+ public static void respawnInsideHelpRecoversSavedOrigin(GameTestHelper helper){
+  assertAutomaticRecovery(helper,false);
+ }
+
+ @GameTest(template="empty",timeoutTicks=200)
+ public static void reconnectInsideHelpRecoversSavedOrigin(GameTestHelper helper){
+  assertAutomaticRecovery(helper,true);
+ }
+
+ private static void assertAutomaticRecovery(GameTestHelper helper,boolean login){
+  ServerLevel source=helper.getLevel();
+  var server=source.getServer();
+  var target=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","help")));
+  helper.assertTrue(target!=null,"Help dimension must be registered");
+  target.getChunkSource().getChunk(-1,-1,ChunkStatus.FULL,true);
+  target.getChunkSource().getChunk(-1,0,ChunkStatus.FULL,true);
+  target.getChunkSource().getChunk(0,-1,ChunkStatus.FULL,true);
+  target.getChunkSource().getChunk(0,0,ChunkStatus.FULL,true);
+  prepareSafeLanding(target,8,8);
+  ServerPlayer player=helper.makeMockServerPlayerInLevel();
+  BlockPos origin=helper.absolutePos(new BlockPos(2,2,2));
+  prepareOrigin(source,origin);
+  var state=PlayerStateStore.fresh(41L);
+  var anchor=new PlayerHistory.ReturnAnchor(source.dimension().identifier().toString(),origin.getX()+.5,origin.getY(),origin.getZ()+.5,37.0f,-12.0f);
+  helper.assertTrue(state.history().rememberReturnAnchor(anchor),"Test must seed the saved return anchor");
+  DimensionReturnManager returns=new DimensionReturnManager(p->state,(id,value)->{});
+  boolean moved=player.teleportTo(target,8.5,65.0,8.5,Set.of(),0.0f,0.0f,true);
+  helper.assertTrue(moved&&player.level()==target,"Player must begin in the story dimension");
+  if(login)returns.onLogin(new PlayerEvent.PlayerLoggedInEvent(player));
+  else returns.onRespawn(new PlayerEvent.PlayerRespawnEvent(player,false));
+  helper.assertTrue(player.level()==source,"Automatic recovery must return the player to the saved dimension");
+  helper.assertTrue(state.history().returnAnchor().isEmpty(),"Successful automatic recovery must consume the anchor");
+  helper.assertTrue(player.distanceToSqr(anchor.x(),anchor.y(),anchor.z())<1.0,"Recovery must restore the saved position");
+  helper.assertTrue(Math.abs(player.getYRot()-anchor.yaw())<0.01f&&Math.abs(player.getXRot()-anchor.pitch())<0.01f,"Recovery must restore saved orientation");
+  helper.succeed();
+ }
+
  private static void prepareSafeLanding(ServerLevel level,int x,int z){
   BlockPos surface=level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,BlockPos.containing(x,level.getMinY(),z));
   int y=surface.getY();
