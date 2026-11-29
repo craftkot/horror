@@ -90,6 +90,12 @@ public final class DimensionReturnGameTests {
    level.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState(),3);
    for(int y=origin.getY();y<=origin.getY()+5;y++)level.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState(),3);
   }
+  for(int x=(chunkX<<4)+2;x<=(chunkX<<4)+14;x++)for(int z=(chunkZ<<4)+2;z<=(chunkZ<<4)+14;z++){
+   int surface=level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(x,level.getMinY(),z)).getY();
+   if(surface!=origin.getY())throw new IllegalStateException("Test floor height mismatch at "+x+","+z+": expected "+origin.getY()+" got "+surface);
+   if(!level.getBlockState(new BlockPos(x,floorY,z)).isSolidRender())throw new IllegalStateException("Test floor is not solid at "+x+","+z);
+   if(!level.getBlockState(new BlockPos(x,origin.getY(),z)).isAir())throw new IllegalStateException("Test clearance is blocked at "+x+","+z);
+  }
   return origin;
  }
 
