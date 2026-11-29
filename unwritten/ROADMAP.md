@@ -17,7 +17,7 @@ Active development branch: `the-unwritten-26.3`
 - Automatic pre-travel origin capture committed only after successful entry into an `unwritten:` dimension; safe return command with temporary chunk tickets, collision/border/build-height/fluid/player checks, orientation restoration, auto-recovery on login/respawn, and cleanup on logout/server stop.
 - Custom 26.3 Help biome and amplified terrain with a podzol/dirt material rule, dark forest vegetation, cave ambience and a dedicated Help shrine structure set.
 - Custom 26.3 Sacrifice biome and floating-islands terrain with soul-soil/blackstone/basalt material rules, ash ambience, a void-start platform and procedural altar landmarks.
-- Procedural, seeded-variant deepslate shrines in Help and basalt/blackstone altars in Sacrifice, generated through biome-specific jigsaw structure sets; generation is chunk-local, flat-surface-only and never carves or replaces terrain.
+- Procedural, seeded-variant three-room deepslate shrines in Help and multi-chamber basalt/blackstone ritual courts in Sacrifice, generated through biome-specific jigsaw structure sets; generation is chunk-local, flat-surface-only and never carves or replaces terrain.
 - Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Dedicated-server CI generates arrival chunks, verifies each dimension's fixed biome and confirms a safe landing surface at startup.
 - Sacrifice's ritual completion flag is committed only after a successful dimension transfer.
@@ -25,7 +25,7 @@ Active development branch: `the-unwritten-26.3`
 ## In progress / not yet integrated
 
 - Test live recovery after death/disconnect/server restart and a missing destination dimension in a dedicated server.
-- Expand the initial single-piece shrine sets into multi-piece bespoke structure pools with tested NBT templates and biome-specific variation.
+- Replace the current procedural feature-pool elements with hand-authored NBT templates and multi-piece jigsaw connections, retaining the biome-specific variants and safe placement rules.
 - Story-structure placement checks `mayInteract` for every block and uses a write-ahead journal forced to disk before each block; interrupted placements are rolled back on server startup. Verify claim-mod compatibility and test forced-crash recovery.
 - A dedicated `unwritten:stalker` entity type now owns chase lifecycle and registration; its first renderer still reuses the vanilla husk model/texture. Custom model, animation, texture and sound assets remain in progress.
 - Optional Essential integration through a supported, local opt-in API.

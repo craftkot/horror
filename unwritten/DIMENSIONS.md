@@ -5,13 +5,13 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 ## Help — `unwritten:help`
 - Custom biome `unwritten:help`, amplified Overworld-derived terrain, podzol/dirt material rules, dark-forest vegetation and cave ambience.
 - No skylight, ceiling and near-zero ambient light.
-- A custom `unwritten:help_shrine` jigsaw structure set selects a procedural, chunk-local shrine feature. It is intentionally not registered as a vanilla mineshaft, ancient city, ruined portal or trial-chamber biome.
+- A custom `unwritten:help_shrine` jigsaw structure set selects a procedural, chunk-local three-room shrine compound. It is intentionally not registered as a vanilla mineshaft, ancient city, ruined portal or trial-chamber biome.
 - The Help narrative sequence enters this dimension after its 600-tick sequence finishes.
 
 ## Sacrifice — `unwritten:sacrifice`
 - Custom biome and floating-island density terrain, soul-soil/blackstone/basalt material rules and ash ambience.
 - A void-start platform is generated at the dimension origin.
-- A custom `unwritten:sacrifice_shrine` jigsaw structure set selects a procedural basalt/blackstone altar landmark.
+- A custom `unwritten:sacrifice_shrine` jigsaw structure set selects a procedural basalt/blackstone ritual court with a central altar and four pylons.
 - The altar dialogue enters this dimension after its 1200-tick sequence finishes.
 
 ## Arrival and recovery
@@ -24,4 +24,4 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 - `/unwritten enter help` and `/unwritten enter sacrifice` are operator-only test commands. `/unwritten return` remains available to a player holding a saved anchor.
 
 ## Structure implementation boundary
-The jigsaw pools currently contain feature-pool elements that call the mod's custom procedural features. They do not yet use hand-authored NBT structure templates or multi-piece jigsaw connections. The features place only into bounded, flat, air-clear sites and roll back partial placements if a block cannot be placed. Player-triggered Help corridors and Sacrifice altars use a disk-backed write-ahead journal; startup recovery removes only matching blocks from an interrupted placement and preserves unrelated edits.
+The jigsaw pools currently contain one feature-pool element per landmark. Each custom feature builds a connected multi-room compound inside one chunk, with seeded material variants. They do not yet use hand-authored NBT structure templates or multi-piece jigsaw connections. The features place only into bounded, flat, air-clear sites and roll back partial placements if a block cannot be placed. Player-triggered Help corridors and Sacrifice altars use a disk-backed write-ahead journal; startup recovery removes only matching blocks from an interrupted placement and preserves unrelated edits.
