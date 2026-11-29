@@ -39,5 +39,6 @@
   "event.unwritten.dimension.arrived.sacrifice": "Алтарь исчезает за спиной. Ты оказался в измерении Жертвоприношения.",
   "event.unwritten.dimension.unsafe": "Не удалось найти безопасное место для появления. Переход отменён.",
   "event.unwritten.dimension.failed": "Измерение отвергло переход. Ты остался на прежнем месте.",
-  "event.unwritten.dimension.timeout": "Область перехода не загрузилась вовремя. Попробуй позже."
+  "event.unwritten.dimension.timeout": "Область перехода не загрузилась вовремя. Попробуй позже.",
+  "entity.unwritten.stalker": "Сталкер"
 }
