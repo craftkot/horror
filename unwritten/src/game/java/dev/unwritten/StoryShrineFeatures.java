@@ -55,7 +55,7 @@ final class StoryShrineFeatures {
   plan.add(new Placement(site.offset(x,y,z),state));
  }
 
- static final class Help extends Feature {
+ static final class Help implements Feature {
   static final MapCodec<Help> CODEC=MapCodec.unit(new Help());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
@@ -103,7 +103,7 @@ final class StoryShrineFeatures {
   }
  }
 
- static final class Sacrifice extends Feature {
+ static final class Sacrifice implements Feature {
   static final MapCodec<Sacrifice> CODEC=MapCodec.unit(new Sacrifice());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
