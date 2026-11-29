@@ -17,52 +17,74 @@ jobs:
         with:
           gradle-version: '9.2.1'
       - run: gradle -p unwritten build --stacktrace --no-daemon
-      - name: Verify story dimensions on a dedicated server
+      - name: Verify dimensions and interrupted structure recovery on a dedicated server
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p unwritten/run
           printf 'eula=true\\n' > unwritten/run/eula.txt
           touch unwritten/run/server.properties
-          gradle -p unwritten runServer --no-daemon </dev/null >/tmp/unwritten-server.log 2>&1 &
-          server_pid=$!
-          ready=0
-          for _ in $(seq 1 240); do
-            if grep -Fq 'The Unwritten story dimensions are ready' /tmp/unwritten-server.log; then
-              ready=1
-              break
+          run_server() {
+            local log_file="$1"
+            shift
+            local pipe=/tmp/unwritten-server.stdin
+            rm -f "$pipe"
+            mkfifo "$pipe"
+            gradle -p unwritten runServer --no-daemon <"$pipe" >"$log_file" 2>&1 &
+            local server_pid=$!
+            exec 3>"$pipe"
+            local ready=0
+            for _ in $(seq 1 240); do
+              if grep -Fq 'The Unwritten story dimensions are ready' "$log_file"; then
+                ready=1
+                break
+              fi
+              if ! kill -0 "$server_pid" 2>/dev/null; then
+                cat "$log_file"
+                exec 3>&-
+                return 1
+              fi
+              sleep 1
+            done
+            if [[ "$ready" -ne 1 ]]; then
+              cat "$log_file"
+              kill "$server_pid" 2>/dev/null || true
+              exec 3>&-
+              return 1
             fi
-            if ! kill -0 "$server_pid" 2>/dev/null; then
-              cat /tmp/unwritten-server.log
-              exit 1
-            fi
-            sleep 1
-          done
-          if [[ "$ready" -ne 1 ]]; then
-            cat /tmp/unwritten-server.log
-            kill "$server_pid" 2>/dev/null || true
-            exit 1
-          fi
-          for dimension in unwritten:help unwritten:sacrifice; do
-            if ! grep -Fq "Generated story dimension and verified safe arrival: $dimension" /tmp/unwritten-server.log; then
-              cat /tmp/unwritten-server.log
-              exit 1
-            fi
-          done
-          grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:' /tmp/unwritten-server.log
-          java_pid=$(pgrep -f '[n]et\\.neoforged\\.devlaunch\\.Main' | head -n 1 || true)
-          if [[ -n "$java_pid" ]]; then
-            kill -TERM "$java_pid" 2>/dev/null || true
-          fi
-          for _ in $(seq 1 20); do
-            if ! kill -0 "$server_pid" 2>/dev/null; then
-              wait "$server_pid" || true
-              exit 0
-            fi
-            sleep 1
-          done
-          kill -TERM "$server_pid" 2>/dev/null || true
-          wait "$server_pid" || true
+            for dimension in unwritten:help unwritten:sacrifice; do
+              grep -Fq "Generated story dimension and verified safe arrival: $dimension" "$log_file"
+            done
+            for command in "$@"; do
+              printf '%s\\n' "$command" >&3
+            done
+            printf 'stop\\n' >&3
+            exec 3>&-
+            for _ in $(seq 1 90); do
+              if ! kill -0 "$server_pid" 2>/dev/null; then
+                wait "$server_pid"
+                rm -f "$pipe"
+                return 0
+              fi
+              sleep 1
+            done
+            cat "$log_file"
+            kill -TERM "$server_pid" 2>/dev/null || true
+            wait "$server_pid" || true
+            rm -f "$pipe"
+            return 1
+          }
+          run_server /tmp/unwritten-server-seed.log \\
+            'setblock 0 200 0 minecraft:stone' \\
+            'execute if block 0 200 0 minecraft:stone run say UNWRITTEN_JOURNAL_SEED_OK'
+          grep -Fq 'UNWRITTEN_JOURNAL_SEED_OK' /tmp/unwritten-server-seed.log
+          mkdir -p unwritten/run/unwritten/placement-journal
+          printf 'unwritten-placement-v1\\nminecraft:overworld\\n0,200,0,minecraft:stone\\n' > unwritten/run/unwritten/placement-journal/ci-recovery.journal
+          run_server /tmp/unwritten-server-recovery.log \\
+            'execute if block 0 200 0 minecraft:air run say UNWRITTEN_JOURNAL_RECOVERY_OK'
+          grep -Fq 'rolled back interrupted structure placement in minecraft:overworld' /tmp/unwritten-server-recovery.log
+          grep -Fq 'UNWRITTEN_JOURNAL_RECOVERY_OK' /tmp/unwritten-server-recovery.log
+          grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:|rolled back interrupted structure placement' /tmp/unwritten-server-recovery.log
       - uses: actions/upload-artifact@v4
         with:
           name: the-unwritten-alpha
