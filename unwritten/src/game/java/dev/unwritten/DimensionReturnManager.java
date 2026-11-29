@@ -131,7 +131,7 @@ final class DimensionReturnManager {
   var block=BlockPos.containing(anchor.x(),anchor.y(),anchor.z());
   var chunk=new ChunkPos(block.getX() >> 4,block.getZ() >> 4);
   target.getChunkSource().addTicketWithRadius(TicketType.PORTAL,chunk,1);
-  var pending=new PendingReturn(player,player.serverLevel(),target,chunk,anchor,0,notify);
+  var pending=new PendingReturn(player,player.level(),target,chunk,anchor,0,notify);
   returns.put(player.getUUID(),pending);
   Attempt attempt=attempt(pending);
   if(attempt==Attempt.WAITING){
