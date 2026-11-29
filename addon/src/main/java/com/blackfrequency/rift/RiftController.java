@@ -18,7 +18,9 @@ import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import org.joml.Vector3f;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -6320,11 +6322,37 @@ public final class RiftController {
         return s.restoreFailedWrites;
     }
 
+    // Validate the registry schema before NbtUtils decodes untrusted saved properties.
+    // Its tolerant fallback can otherwise log a warning and silently choose a default state.
+    private static boolean hasCanonicalSnapshotProperties(ServerLevel level,CompoundTag stateTag) {
+        if(stateTag==null || !stateTag.contains("Name",Tag.TAG_STRING)) return false;
+        boolean hasProperties=stateTag.contains("Properties");
+        if(stateTag.getAllKeys().size()!=(hasProperties?2:1)
+            || (hasProperties && !stateTag.contains("Properties",Tag.TAG_COMPOUND))) return false;
+        String blockId=stateTag.getString("Name");
+        if(!isValidSnapshotBlockId(blockId)) return false;
+        ResourceLocation id=ResourceLocation.tryParse(blockId);
+        if(id==null) return false;
+        Block block=level.registryAccess().registryOrThrow(Registries.BLOCK).getOptional(id).orElse(null);
+        if(block==null) return false;
+        var definition=block.getStateDefinition();
+        if(!hasProperties) return definition.getProperties().isEmpty();
+        CompoundTag properties=stateTag.getCompound("Properties");
+        if(properties.getAllKeys().size()!=definition.getProperties().size()) return false;
+        for(String key:properties.getAllKeys()) {
+            if(!properties.contains(key,Tag.TAG_STRING)) return false;
+            Property<?> property=definition.getProperty(key);
+            if(property==null || property.getValue(properties.getString(key)).isEmpty()) return false;
+        }
+        return true;
+    }
+
     // A syntactically bounded NBT payload is not necessarily a valid block state:
-    // unknown blocks and invalid property names/values can decode to a default state.
-    // Require an exact registry decode/encode round trip before any recovery write.
+    // unknown blocks and invalid property names/values must be rejected before decoding.
+    // The exact registry decode/encode round trip remains the final recovery-write guard.
     private static BlockState readCanonicalSnapshotBlockState(ServerLevel level,CompoundTag stateTag) {
         try {
+            if(!hasCanonicalSnapshotProperties(level,stateTag)) return Blocks.AIR.defaultBlockState();
             BlockState decoded=NbtUtils.readBlockState(level.holderLookup(Registries.BLOCK),stateTag);
             // Recovery snapshots contain only BlockState NBT, never block-entity data.
             // Restoring a chest/furnace/beacon from state alone would silently create
@@ -6348,6 +6376,21 @@ public final class RiftController {
         unknownProperty.getCompound("Properties").putString("blackfrequency_unknown","x");
         CompoundTag unknownBlock=validState.copy();
         unknownBlock.putString("Name","blackfrequency:missing_recovery_test_block");
+        CompoundTag missingProperty=validState.copy();
+        missingProperty.getCompound("Properties").remove("axis");
+        CompoundTag wrongPropertyType=validState.copy();
+        wrongPropertyType.getCompound("Properties").putInt("axis",1);
+        CompoundTag malformedProperties=validState.copy();
+        malformedProperties.putString("Properties","not-a-compound");
+        CompoundTag propertylessState=NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState());
+        boolean propertyPreflight=hasCanonicalSnapshotProperties(level,validState)
+            && !hasCanonicalSnapshotProperties(level,invalidValue)
+            && !hasCanonicalSnapshotProperties(level,unknownProperty)
+            && !hasCanonicalSnapshotProperties(level,unknownBlock)
+            && !hasCanonicalSnapshotProperties(level,missingProperty)
+            && !hasCanonicalSnapshotProperties(level,wrongPropertyType)
+            && !hasCanonicalSnapshotProperties(level,malformedProperties)
+            && hasCanonicalSnapshotProperties(level,propertylessState);
         CompoundTag chestState=NbtUtils.writeBlockState(Blocks.CHEST.defaultBlockState());
         CompoundTag furnaceState=NbtUtils.writeBlockState(Blocks.FURNACE.defaultBlockState());
         CompoundTag beaconState=NbtUtils.writeBlockState(Blocks.BEACON.defaultBlockState());
@@ -6355,12 +6398,14 @@ public final class RiftController {
             && readCanonicalSnapshotBlockState(level,furnaceState).isAir()
             && readCanonicalSnapshotBlockState(level,beaconState).isAir();
         if(decoded.isAir() || !NbtUtils.writeBlockState(decoded).equals(validState)
+            || !propertyPreflight
             || !readCanonicalSnapshotBlockState(level,invalidValue).isAir()
             || !readCanonicalSnapshotBlockState(level,unknownProperty).isAir()
             || !readCanonicalSnapshotBlockState(level,unknownBlock).isAir()
             || !blockEntitiesRejected)
             throw new IllegalStateException("CI recovery snapshot canonical block-state round-trip regression");
-        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_BLOCK_STATE_CANONICAL_ROUNDTRIP_VERIFIED valid=true invalidPropertyValue=true unknownProperty=true unknownBlock=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_BLOCK_STATE_CANONICAL_ROUNDTRIP_VERIFIED valid=true invalidPropertyValue=true unknownProperty=true unknownBlock=true propertyPreflight=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_PROPERTY_PREFLIGHT_VERIFIED valid=true invalidValue=true unknownProperty=true unknownBlock=true missingProperty=true wrongType=true malformedContainer=true propertyless=true");
         LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_BLOCK_ENTITY_STATE_REJECTED chest=true furnace=true beacon=true");
     }
 
