@@ -15,6 +15,7 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 /** Small, chunk-local landmarks. They never carve terrain or overwrite existing blocks. */
 final class StoryShrineFeatures {
  private record Placement(BlockPos pos,BlockState state){}
+ private static boolean isArrivalChunk(int chunkX,int chunkZ){return chunkX>=-1&&chunkX<=0&&chunkZ>=-1&&chunkZ<=0;}
  private static BlockPos findFlatSite(WorldGenLevel level,BlockPos origin){
   int chunkX=origin.getX()>>4,chunkZ=origin.getZ()>>4;
   int minX=(chunkX<<4)+6,minZ=(chunkZ<<4)+6;
@@ -57,7 +58,7 @@ final class StoryShrineFeatures {
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
    int cx=origin.getX()>>4,cz=origin.getZ()>>4;
-   if(Math.floorMod(cx,8)!=0||Math.floorMod(cz,8)!=0)return false;
+   if(Math.floorMod(cx,8)!=0||Math.floorMod(cz,8)!=0||isArrivalChunk(cx,cz))return false;
    BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
@@ -77,7 +78,7 @@ final class StoryShrineFeatures {
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
    int cx=origin.getX()>>4,cz=origin.getZ()>>4;
-   if(Math.floorMod(cx,8)!=0||Math.floorMod(cz,8)!=0)return false;
+   if(Math.floorMod(cx,8)!=0||Math.floorMod(cz,8)!=0||isArrivalChunk(cx,cz))return false;
    BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){

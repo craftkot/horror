@@ -23,6 +23,7 @@ jobs:
           set -euo pipefail
           mkdir -p unwritten/run
           printf 'eula=true\\n' > unwritten/run/eula.txt
+          touch unwritten/run/server.properties
           gradle -p unwritten runServer --no-daemon </dev/null >/tmp/unwritten-server.log 2>&1 &
           server_pid=$!
           ready=0
