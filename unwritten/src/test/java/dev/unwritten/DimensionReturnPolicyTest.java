@@ -8,6 +8,8 @@ public final class DimensionReturnPolicyTest {
   check(ReturnAnchorPolicy.shouldClearOnArrival(origin,"unwritten:help","minecraft:overworld"),"return arrival clears");
   check(!ReturnAnchorPolicy.shouldClearOnArrival(origin,"unwritten:sacrifice","minecraft:the_nether"),"wrong destination keeps anchor");
   check(!ReturnAnchorPolicy.shouldClearOnArrival(origin,"minecraft:the_nether","minecraft:overworld"),"vanilla portal cannot clear anchor");
+  check(ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,true),"same-dimension return consumes only after success");
+  check(!ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,false),"failed same-dimension return preserves anchor");
   check(ReturnAnchorPolicy.shouldRecover(origin,"unwritten:help"),"recover from mod dimension");
   check(!ReturnAnchorPolicy.shouldRecover(origin,"minecraft:overworld"),"no recovery in vanilla world");
   check(!ReturnAnchorPolicy.shouldRecover(origin,"unwritten:help")||origin.dimension().equals("unwritten:help"),"do not loop in saved dimension");

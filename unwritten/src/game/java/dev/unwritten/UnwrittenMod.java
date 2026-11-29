@@ -31,6 +31,9 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 @Mod("unwritten")
 public final class UnwrittenMod {
@@ -45,11 +48,19 @@ public final class UnwrittenMod {
     private final NarrativeEvents narrative = new NarrativeEvents();
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
     private final SocialAnomalies social = new SocialAnomalies();
+    private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save);
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
     public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus) {
         modBus.addListener(SocialPayload::register);
         modBus.addListener(TabPayload::register);
         modBus.addListener(SkinPayload::register);
+        NeoForge.EVENT_BUS.addListener(returns::registerCommands);
+        NeoForge.EVENT_BUS.addListener(returns::onTravel);
+        NeoForge.EVENT_BUS.addListener(returns::onChangedDimension);
+        NeoForge.EVENT_BUS.addListener(returns::onLogin);
+        NeoForge.EVENT_BUS.addListener(returns::onRespawn);
+        NeoForge.EVENT_BUS.addListener(returns::onLogout);
+        NeoForge.EVENT_BUS.addListener(this::logout);
         NeoForge.EVENT_BUS.addListener(this::tick);
         NeoForge.EVENT_BUS.addListener(this::stop);
         NeoForge.EVENT_BUS.addListener(this::stopping);
@@ -63,8 +74,8 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDrops);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
-    private void stopping(ServerStoppingEvent event) { sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
+    private void stop(ServerStoppedEvent event) { returns.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
+    private void stopping(ServerStoppingEvent event) { returns.clear(); sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
             var state=sessions.remove(player.getUUID());
@@ -77,6 +88,7 @@ public final class UnwrittenMod {
         catch(IOException ex){LogUtils.getLogger().warn("Unwritten: could not save state for {}",id,ex);}
     }
     private PlayerStateStore.State session(ServerPlayer p) {
+        if(stateDirectory==null)stateDirectory=p.getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten");
         return sessions.computeIfAbsent(p.getUUID(),id->{
             long seed=id.getMostSignificantBits() ^ System.nanoTime();
             try{return PlayerStateStore.load(stateDirectory,id,seed);}
@@ -117,6 +129,7 @@ public final class UnwrittenMod {
     private void tick(ServerTickEvent.Post event) {
         ++ticks;
         if(stateDirectory==null)stateDirectory=event.getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten");
+        returns.tick(event.getServer());
         chases.tick(event.getServer().getPlayerList().getPlayers());
         mimics.tick(event.getServer().getPlayerList().getPlayers(),chases);
         narrative.tick(event.getServer().getPlayerList().getPlayers(),apparitions,chases,mimics);
