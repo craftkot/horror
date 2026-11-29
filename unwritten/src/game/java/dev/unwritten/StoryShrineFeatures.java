@@ -56,7 +56,6 @@ final class StoryShrineFeatures {
   static final MapCodec<Help> CODEC=MapCodec.unit(new Help());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
-   int cx=origin.getX()>>4,cz=origin.getZ()>>4;
 
    BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
@@ -76,8 +75,6 @@ final class StoryShrineFeatures {
   static final MapCodec<Sacrifice> CODEC=MapCodec.unit(new Sacrifice());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
-   int cx=origin.getX()>>4,cz=origin.getZ()>>4;
-   if(Math.floorMod(cx,8)!=0||Math.floorMod(cz,8)!=0||isArrivalChunk(cx,cz))return false;
    BlockPos site=findFlatSite(level,origin);if(site==null)return false;
    var plan=new ArrayList<Placement>();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
