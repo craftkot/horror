@@ -4082,22 +4082,60 @@ def capture_test_world():
                                              rel_tol=0.0,abs_tol=.15 if i<3 else 1.0)
                                 for i in range(5))
                     )
-                    if vertical_match and camera_pose_verified:
+                    leaf_top_particle_emitted=(
+                        "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED" in logs
+                    )
+                    adjacent_lifted_particle_emitted=re.search(
+                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
+                        r"x=(-?[0-9]+) y=([-+0-9.eE]+) z=(-?[0-9]+) skippedPlants=([1-2]) "
+                        r"source=adjacent loadedOnly=true radius=48 clientOnly=true",
+                        logs)
+                    lifted_canopy_particle_emitted=(
+                        leaf_top_particle_emitted or adjacent_lifted_particle_emitted is not None
+                    )
+                    horizontal_edge_match=re.search(
+                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
+                        r"applied=(\\d+) maxOffset=0\\.64 cameraFacing=true loadedAirOnly=true radiusBounded=true",
+                        logs)
+                    horizontal_edge_verified=(
+                        horizontal_edge_match is not None and int(horizontal_edge_match.group(1))>0
+                    )
+                    vertical_edge_verified=vertical_match is not None
+                    fallback_profile=(
+                        "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
+                        else "green-phase" if os.environ.get("BF_TEST_GREEN_PHASE_PREVIEW")=="1"
+                        else "normal"
+                    )
+                    fallback_coverage_verified=(
+                        lifted_canopy_particle_emitted
+                        and canopy_fallback_coverage_valid(
+                            fallback_profile,horizontal_edge_verified,vertical_edge_verified)
+                    )
+                    if fallback_coverage_verified and camera_pose_verified:
                         leaf_edge_fixture_verified=True
-                        sample=(int(vertical_match.group(2)),int(vertical_match.group(3)))
-                        target_y=int(vertical_match.group(4))
-                        print("WORLD_CAPTURE: actual same-column vertical canopy fallback applied",
-                              {"fixture":leaf_edge_fixture_position,"sample":sample,
-                               "sampleOffset":(sample[0]-fixture_x,sample[1]-fixture_z),
-                               "targetY":target_y,"expectedTargetY":fixture_y+2,
-                               "primaryBlocked":primary,"firstFallbackBlocked":first_fallback,
-                               "alternateBlocked":alternate,"loadedOnly":True,"radius":48,
-                               "duplicateChunkProbe":False},flush=True)
+                        if vertical_match:
+                            sample=(int(vertical_match.group(2)),int(vertical_match.group(3)))
+                            target_y=int(vertical_match.group(4))
+                            print("WORLD_CAPTURE: actual same-column vertical canopy fallback applied",
+                                  {"fixture":leaf_edge_fixture_position,"sample":sample,
+                                   "sampleOffset":(sample[0]-fixture_x,sample[1]-fixture_z),
+                                   "targetY":target_y,"expectedTargetY":fixture_y+2,
+                                   "primaryBlocked":primary,"firstFallbackBlocked":first_fallback,
+                                   "alternateBlocked":alternate,"loadedOnly":True,"radius":48,
+                                   "duplicateChunkProbe":False},flush=True)
+                        else:
+                            print("WORLD_CAPTURE: sparse/green profile accepted observed horizontal leaf-edge path",
+                                  {"profile":fallback_profile,"horizontalEdge":horizontal_edge_verified,
+                                   "liftedParticle":lifted_canopy_particle_emitted,
+                                   "verticalFallbackRequired":False,"cameraPose":camera_pose_verified,
+                                   "loadedOnly":True,"radius":48},flush=True)
                     elif leaf_edge_fixture_seeded_at is not None and time.monotonic()-leaf_edge_fixture_seeded_at>LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS:
                         terrain_capture_failed=True
-                        print("WORLD_CAPTURE_FAIL: actual same-column vertical canopy fallback was not applied within 25 seconds",
-                              {"fixture":leaf_edge_fixture_position,
-                               "verticalMarker":vertical_match is not None,
+                        print("WORLD_CAPTURE_FAIL: canopy fallback evidence required by this profile was not observed within 25 seconds",
+                              {"fixture":leaf_edge_fixture_position,"profile":fallback_profile,
+                               "horizontalMarker":horizontal_edge_verified,
+                               "verticalMarker":vertical_edge_verified,
+                               "liftedParticle":lifted_canopy_particle_emitted,
                                "cameraPose":camera_pose_verified},flush=True)
                         return
                     else:
@@ -6636,6 +6674,16 @@ def capture_test_world():
                     or "canopyAccentLeafEdgeOffset(cameraDeltaX,cameraDeltaZ,false)" not in camera_source
                     or "GroundMesh mesh=buildSegments(level,worldAnchorX,worldAnchorZ,surfaceReferenceY,camera);" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: camera-facing leaf-edge offset policy was not verified",flush=True)
+                return False
+            chunk_probe_reuse_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CHUNK_PROBE_REUSE_VERIFIED "
+                "sameChunkProbeSkipped=true crossChunkProbeRequired=true unvalidatedProbeRequired=true "
+                "negativeBoundary=true loadedOnly=true"
+            )
+            if (chunk_probe_reuse_marker not in log_after
+                    or "private static boolean shouldProbeCanopyAccentTargetChunk(int targetX,int targetZ," not in camera_source
+                    or "shouldProbeCanopyAccentTargetChunk(\n                    targetX,targetZ,sourceX,sourceZ,sourceChunkPrevalidated)" not in camera_source):
+                print("WORLD_CAPTURE_FAIL: same-chunk canopy probes were not reused without skipping cross-chunk guards",flush=True)
                 return False
             leaf_edge_clearance_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CLEARANCE_PROFILE_VERIFIED "
