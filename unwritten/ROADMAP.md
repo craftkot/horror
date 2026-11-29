@@ -26,7 +26,7 @@ Active development branch: `the-unwritten-26.3`
 
 - Test live recovery after death/disconnect/server restart and a missing destination dimension in a dedicated server.
 - Replace reused vanilla structure sets with bespoke Help and Sacrifice structure templates.
-- Protect structure placement against claims/protection mods and improve crash-safe placement.
+- Structure placement checks `mayInteract` for every block before and during placement; test compatibility with common claim mods and add a crash-safe placement journal.
 - Replace temporary husk/chase proxies with custom entities, models, animation and sounds.
 - Optional Essential integration through a supported, local opt-in API.
 - Multiplayer runtime smoke tests.

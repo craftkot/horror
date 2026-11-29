@@ -16,6 +16,7 @@ final class RitualStructures {
  private static BlockPos at(BlockPos origin,int x,int y,int z,int direction){
   return origin.offset(HelpCorridor.dx(x,z,direction),y,HelpCorridor.dz(x,z,direction));
  }
+ private static boolean mayEdit(ServerPlayer p,ServerLevel level,BlockPos pos){return p.mayInteract(level,pos);}
  static Optional<BlockPos> tryHelp(ServerPlayer p){
   var level=p.level();
   if(!level.dimension().identifier().toString().equals("minecraft:overworld"))return Optional.empty();
@@ -27,7 +28,7 @@ final class RitualStructures {
    for(int y=2;y>=-2;y--){
     var origin=at(center.offset(0,y,0),-1,0,-10,direction);
     if(!available(p,level,origin,direction))continue;
-    if(place(level,origin,direction))return Optional.of(at(origin,1,1,0,direction));
+    if(place(p,level,origin,direction))return Optional.of(at(origin,1,1,0,direction));
    }
   }
   return Optional.empty();
@@ -37,9 +38,9 @@ final class RitualStructures {
   // Include both open entrances in the clearance check.
   for(int x=0;x<HelpCorridor.WIDTH;x++)for(int z=-1;z<=HelpCorridor.LENGTH;z++){
    var base=at(origin,x,0,z,direction);
-   if(!level.hasChunkAt(base.getX(),base.getZ())||!level.getWorldBorder().isWithinBounds(base))return false;
+   if(!level.hasChunkAt(base.getX(),base.getZ())||!level.getWorldBorder().isWithinBounds(base)||!mayEdit(p,level,base))return false;
    if(x==1&&!level.getBlockState(base.below()).isSolidRender())return false;
-   for(int y=0;y<HelpCorridor.HEIGHT;y++)if(!level.getBlockState(base.above(y)).isAir())return false;
+   for(int y=0;y<HelpCorridor.HEIGHT;y++){var cell=base.above(y);if(!mayEdit(p,level,cell)||!level.getBlockState(cell).isAir())return false;}
   }
   var far=at(origin,2,3,HelpCorridor.LENGTH-1,direction);
   var box=new AABB(Math.min(origin.getX(),far.getX()),origin.getY(),Math.min(origin.getZ(),far.getZ()),Math.max(origin.getX(),far.getX())+1,origin.getY()+4,Math.max(origin.getZ(),far.getZ())+1);
@@ -47,12 +48,12 @@ final class RitualStructures {
   if(level.players().stream().anyMatch(other->box.inflate(8).contains(other.position())))return false;
   return level.noCollision(box);
  }
- private static boolean place(ServerLevel level,BlockPos origin,int direction){
+ private static boolean place(ServerPlayer p,ServerLevel level,BlockPos origin,int direction){
   var placed=new ArrayList<Placement>();
   for(var c:HelpCorridor.cells()){
    var pos=at(origin,c.x(),c.y(),c.z(),direction);
    var state=(c.material()==HelpCorridor.Material.STONE?Blocks.COBBLED_DEEPSLATE:Blocks.REDSTONE_TORCH).defaultBlockState();
-   if(!level.getBlockState(pos).isAir()||!state.canSurvive(level,pos)||!level.setBlock(pos,state,3)){
+   if(!mayEdit(p,level,pos)||!level.getBlockState(pos).isAir()||!state.canSurvive(level,pos)||!level.setBlock(pos,state,3)){
     // Only revert our exact blocks, never overwrite a change made by another handler.
     for(int i=placed.size()-1;i>=0;i--){
      var old=placed.get(i);
@@ -74,7 +75,7 @@ final class RitualStructures {
    var center=player.offset((int)Math.round(Math.sin(a)*radius),0,(int)Math.round(-Math.cos(a)*radius));
    for(int y=1;y>=-2;y--){
     var origin=at(center.offset(0,y,0),-2,0,-8,direction);
-    if(!sacrificeAvailable(level,origin,direction))continue;
+    if(!sacrificeAvailable(p,level,origin,direction))continue;
     var plan=new ArrayList<Placement>();
     for(var cell:SacrificeLayout.cells()){
      var state=switch(cell.material()){
@@ -89,28 +90,28 @@ final class RitualStructures {
      };
      plan.add(new Placement(at(origin,cell.x(),cell.y(),cell.z(),direction),state));
     }
-    if(placePlan(level,plan))return Optional.of(at(origin,2,1,13,direction));
+    if(placePlan(p,level,plan))return Optional.of(at(origin,2,1,13,direction));
    }
   }
   return Optional.empty();
  }
- private static boolean sacrificeAvailable(ServerLevel level,BlockPos origin,int direction){
+ private static boolean sacrificeAvailable(ServerPlayer p,ServerLevel level,BlockPos origin,int direction){
   if(level.isOutsideBuildHeight(origin.below())||level.isOutsideBuildHeight(origin.above(3)))return false;
   for(int x=-1;x<=SacrificeLayout.WIDTH;x++)for(int z=-1;z<=SacrificeLayout.LENGTH;z++){
    var base=at(origin,x,0,z,direction);
-   if(!level.hasChunkAt(base.getX(),base.getZ())||!level.getWorldBorder().isWithinBounds(base))return false;
+   if(!level.hasChunkAt(base.getX(),base.getZ())||!level.getWorldBorder().isWithinBounds(base)||!mayEdit(p,level,base))return false;
    if(x<0||x>=SacrificeLayout.WIDTH)continue;
    if(!level.getBlockState(base.below()).isSolidRender())return false;
-   for(int y=0;y<SacrificeLayout.HEIGHT;y++)if(!level.getBlockState(base.above(y)).isAir())return false;
+   for(int y=0;y<SacrificeLayout.HEIGHT;y++){var cell=base.above(y);if(!mayEdit(p,level,cell)||!level.getBlockState(cell).isAir())return false;}
   }
   var far=at(origin,4,3,15,direction);
   var box=new AABB(Math.min(origin.getX(),far.getX()),origin.getY(),Math.min(origin.getZ(),far.getZ()),Math.max(origin.getX(),far.getX())+1,origin.getY()+4,Math.max(origin.getZ(),far.getZ())+1);
   return level.players().stream().noneMatch(p->box.inflate(8).contains(p.position()))&&level.noCollision(box);
  }
- private static boolean placePlan(ServerLevel level,List<Placement> plan){
+ private static boolean placePlan(ServerPlayer p,ServerLevel level,List<Placement> plan){
   var done=new ArrayList<Placement>();
   for(var cell:plan){
-   if(!level.getBlockState(cell.pos()).isAir()||!cell.state().canSurvive(level,cell.pos())||!level.setBlock(cell.pos(),cell.state(),3)){
+   if(!mayEdit(p,level,cell.pos())||!level.getBlockState(cell.pos()).isAir()||!cell.state().canSurvive(level,cell.pos())||!level.setBlock(cell.pos(),cell.state(),3)){
     for(int i=done.size()-1;i>=0;i--){
      var old=done.get(i);
      // Wall, bar and dust connections update their properties as adjacent pieces are added.
