@@ -109,6 +109,13 @@ final class RitualStructures {
     return false;
    }
   }
+  // Confirm final states only after all neighbor-dependent blocks have settled.
+  for(var cell:plan){
+   if(!journal.confirm(cell.pos(),level.getBlockState(cell.pos()))){
+    journal.rollback(level);
+    return false;
+   }
+  }
   if(!journal.commit(level)){
    journal.rollback(level);
    return false;

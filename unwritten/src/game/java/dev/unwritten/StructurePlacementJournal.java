@@ -54,7 +54,7 @@ final class StructurePlacementJournal {
  boolean record(BlockPos pos,BlockState state){
   if(closed)return false;
   String id=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-  String line=pos.getX()+","+pos.getY()+","+pos.getZ()+","+id+"|"+stateSignature(state)+"\n";
+  String line=pos.getX()+","+pos.getY()+","+pos.getZ()+","+id+"|*\n";
   long start=-1;
   try{
    start=channel.size();
@@ -65,6 +65,24 @@ final class StructurePlacementJournal {
   }catch(IOException ex){
    try{if(start>=0){channel.truncate(start);channel.force(true);}}catch(IOException truncateError){ex.addSuppressed(truncateError);}
    LogUtils.getLogger().warn("Unwritten: could not persist structure placement intent",ex);
+   return false;
+  }
+ }
+
+ boolean confirm(BlockPos pos,BlockState state){
+  if(closed)return false;
+  String id=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+  String line=pos.getX()+","+pos.getY()+","+pos.getZ()+","+id+"|"+stateSignature(state)+"\n";
+  long start=-1;
+  try{
+   start=channel.size();
+   ByteBuffer buffer=StandardCharsets.UTF_8.encode(line);
+   while(buffer.hasRemaining())channel.write(buffer);
+   channel.force(true);
+   return true;
+  }catch(IOException ex){
+   try{if(start>=0){channel.truncate(start);channel.force(true);}}catch(IOException truncateError){ex.addSuppressed(truncateError);}
+   LogUtils.getLogger().warn("Unwritten: could not persist final structure block state",ex);
    return false;
   }
  }
@@ -129,6 +147,7 @@ final class StructurePlacementJournal {
  }
 
  private static void rollbackLines(ServerLevel level,List<String> lines,boolean legacy){
+  var processed=new HashSet<BlockPos>();
   for(int i=lines.size()-1;i>=0;i--){
    try{
     String[] fields=lines.get(i).split(",",4);
@@ -148,10 +167,11 @@ final class StructurePlacementJournal {
     var expected=BuiltInRegistries.BLOCK.getValue(id);
     if(expected==null||expected==Blocks.AIR)continue;
     BlockPos pos=new BlockPos(x,y,z);
+    if(!processed.add(pos))continue;
     level.getChunkSource().getChunk(x>>4,z>>4,ChunkStatus.FULL,true);
     BlockState actualState=level.getBlockState(pos);
     String actualId=BuiltInRegistries.BLOCK.getKey(actualState.getBlock()).toString();
-    boolean matches=legacy
+    boolean matches=legacy||expectedSignature.equals("*")
      ? StructurePlacementJournalPolicy.shouldRollback(actualId,expectedId)
      : StructurePlacementJournalPolicy.shouldRollback(actualId,stateSignature(actualState),expectedId,expectedSignature);
     if(matches)level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
