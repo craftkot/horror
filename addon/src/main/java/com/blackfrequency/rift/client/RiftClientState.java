@@ -1093,12 +1093,13 @@ public final class RiftClientState {
         // Two deterministic core-only gaps expose the dark seam while the violet envelope stays connected.
         private static final long GROUND_CORE_SEGMENT_GAP_SALT=0x2E2AC13EF8E8D8D2L;
         // RGB values are invariant across every frame and segment; pack them once at class initialization.
+        // The recessed core is deep violet, not black, but remains darker than the bevel and filament.
         private static final int GROUND_GLOW_RED_CHANNEL=colorChannel(.20F);
         private static final int GROUND_GLOW_GREEN_CHANNEL=colorChannel(.025F);
         private static final int GROUND_GLOW_BLUE_CHANNEL=colorChannel(.43F);
-        private static final int GROUND_CORE_RED_CHANNEL=colorChannel(.008F);
-        private static final int GROUND_CORE_GREEN_CHANNEL=colorChannel(.001F);
-        private static final int GROUND_CORE_BLUE_CHANNEL=colorChannel(.022F);
+        private static final int GROUND_CORE_RED_CHANNEL=colorChannel(.018F);
+        private static final int GROUND_CORE_GREEN_CHANNEL=colorChannel(.002F);
+        private static final int GROUND_CORE_BLUE_CHANNEL=colorChannel(.05F);
         private static final int GROUND_BEVEL_RED_CHANNEL=colorChannel(.055F);
         private static final int GROUND_BEVEL_GREEN_CHANNEL=colorChannel(.008F);
         private static final int GROUND_BEVEL_BLUE_CHANNEL=colorChannel(.12F);
@@ -5245,8 +5246,8 @@ public final class RiftClientState {
             if(ribbonColorCacheProfileLogged) return;
             boolean glow=GROUND_GLOW_RED_CHANNEL==51
                 && GROUND_GLOW_GREEN_CHANNEL==6 && GROUND_GLOW_BLUE_CHANNEL==110;
-            boolean core=GROUND_CORE_RED_CHANNEL==2
-                && GROUND_CORE_GREEN_CHANNEL==0 && GROUND_CORE_BLUE_CHANNEL==6;
+            boolean core=GROUND_CORE_RED_CHANNEL==5
+                && GROUND_CORE_GREEN_CHANNEL==1 && GROUND_CORE_BLUE_CHANNEL==13;
             boolean filament=GROUND_FILAMENT_RED_CHANNEL==71
                 && GROUND_FILAMENT_GREEN_CHANNEL==4 && GROUND_FILAMENT_BLUE_CHANNEL==158;
             boolean bevel=GROUND_BEVEL_RED_CHANNEL==14
@@ -5260,7 +5261,7 @@ public final class RiftClientState {
                 throw new IllegalStateException("BLACK FREQUENCY ground mesh static RGB cache regression");
             ribbonColorCacheProfileLogged=true;
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_GROUND_MESH_RIBBON_COLOR_CACHE_VERIFIED staticRgbChannels=15 dynamicAlphaChannels=10 edgeAlphaBaseShared=true edgeNotchesCached=true edgePaletteBound={}",
+                "BLACK_FREQUENCY_GROUND_MESH_RIBBON_COLOR_CACHE_VERIFIED staticRgbChannels=15 dynamicAlphaChannels=10 coreRgb=5,1,13 edgeAlphaBaseShared=true edgeNotchesCached=true edgePaletteBound={}",
                 edgePaletteBound);
         }
 
