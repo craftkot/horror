@@ -2831,8 +2831,7 @@ public final class RiftController {
                 int blockZ=(int)Math.floor(pz);
                 if(!isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)) continue;
                 // The sampler owns world-border and loaded-chunk preflight; do not probe both twice.
-                if(!findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)
-                    || groundSample.surfaceY>=level.getMaxBuildHeight()) continue;
+                if(!findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)) continue;
                 double particleY=groundSample.particleY;
                 double wave=fissurePulseWave(phase,sample);
                 double pulse=wave*.05D;
@@ -2963,13 +2962,8 @@ public final class RiftController {
         double horizontalSquared=vx*vx+vz*vz;
         if(!isFissureTargetHorizontalDistance(horizontalSquared)) return false;
         int blockX=(int)Math.floor(px),blockZ=(int)Math.floor(pz);
-        long dx=(long)blockX-s.x,dz=(long)blockZ-s.z;
-        cursor.set(blockX,level.getMinBuildHeight(),blockZ);
-        if(dx*dx+dz*dz>(long)RADIUS*RADIUS
-            || !level.getWorldBorder().isWithinBounds(cursor)
-            || !level.hasChunk(blockX>>4,blockZ>>4)
-            || !findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)
-            || groundSample.surfaceY>=level.getMaxBuildHeight()) return false;
+        if(!isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)
+            || !findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)) return false;
         net.minecraft.world.phys.Vec3 target=new net.minecraft.world.phys.Vec3(
             px,groundSample.particleY,pz);
         if(Math.abs(target.y-eye.y)>24.0D
@@ -3470,18 +3464,13 @@ public final class RiftController {
                 double horizontalSquared=vx*vx+vz*vz;
                 if(!isFissureTargetHorizontalDistance(horizontalSquared)) continue;
                 int blockX=(int)Math.floor(px),blockZ=(int)Math.floor(pz);
-                long dx=(long)blockX-s.x,dz=(long)blockZ-s.z;
-                cursor.set(blockX,level.getMinBuildHeight(),blockZ);
-                if(dx*dx+dz*dz>(long)RADIUS*RADIUS
-                    || !level.getWorldBorder().isWithinBounds(cursor)
-                    || !level.hasChunk(blockX>>4,blockZ>>4)) continue;
-                if(!findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)
-                    || groundSample.surfaceY>=level.getMaxBuildHeight()) continue;
+                if(!isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)
+                    || !findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)) continue;
                 net.minecraft.world.phys.Vec3 target=new net.minecraft.world.phys.Vec3(
                     px,groundSample.particleY,pz);
                 if(!fissureRayChunksLoaded(eye,target,(chunkX,chunkZ)->level.hasChunk(chunkX,chunkZ))) continue;
                 double vy=target.y-eye.y;
-                // The horizontal range was checked before chunk and heightmap reads above.
+                // The radius is checked before the shared sampler owns border, chunk and heightmap preflight.
                 // Keep the vertical bound here because surface height is only known after sampling.
                 if(Math.abs(vy)>24.0D) continue;
                 // Collision shapes ignore foliage; use the visible shape so a cue is not
