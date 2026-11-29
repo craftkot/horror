@@ -1,6 +1,8 @@
 package dev.unwritten;
 
 import java.util.*;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -14,6 +16,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -233,13 +236,19 @@ public final class DimensionReturnGameTests {
   var state=PlayerStateStore.fresh(41L);
   var anchor=new PlayerHistory.ReturnAnchor(source.dimension().identifier().toString(),origin.getX()+.5,origin.getY(),origin.getZ()+.5,37.0f,-12.0f);
   helper.assertTrue(state.history().rememberReturnAnchor(anchor),"Test must seed the saved return anchor");
-  DimensionReturnManager returns=new DimensionReturnManager(p->state,(id,value)->{});
+  var stateDirectory=source.getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten-gametest");
+  try{PlayerStateStore.save(stateDirectory,player.getUUID(),state);}
+  catch(IOException error){throw new AssertionError("Could not seed persisted return anchor",error);}
+  Map<UUID,PlayerStateStore.State> loaded=new HashMap<>();
+  DimensionReturnManager returns=new DimensionReturnManager(
+   p->loaded.computeIfAbsent(p.getUUID(),id->{try{return PlayerStateStore.load(stateDirectory,id,41L);}catch(IOException error){throw new UncheckedIOException(error);}}),
+   (id,value)->{try{PlayerStateStore.save(stateDirectory,id,value);}catch(IOException error){throw new UncheckedIOException(error);}});
   boolean moved=player.teleportTo(target,8.5,65.0,8.5,Set.of(),0.0f,0.0f,true);
   helper.assertTrue(moved&&player.level()==target,"Player must begin in the story dimension");
   if(login)returns.onLogin(new PlayerEvent.PlayerLoggedInEvent(player));
   else returns.onRespawn(new PlayerEvent.PlayerRespawnEvent(player,false));
   helper.assertTrue(player.level()==source,"Automatic recovery must return the player to the saved dimension");
-  helper.assertTrue(state.history().returnAnchor().isEmpty(),"Successful automatic recovery must consume the anchor");
+  helper.assertTrue(loaded.get(player.getUUID()).history().returnAnchor().isEmpty(),"Successful automatic recovery must consume the persisted anchor");
   helper.assertTrue(player.distanceToSqr(anchor.x(),anchor.y(),anchor.z())<1.0,"Recovery must restore the saved position");
   helper.assertTrue(Math.abs(player.getYRot()-anchor.yaw())<0.01f&&Math.abs(player.getXRot()-anchor.pitch())<0.01f,"Recovery must restore saved orientation");
   helper.succeed();
