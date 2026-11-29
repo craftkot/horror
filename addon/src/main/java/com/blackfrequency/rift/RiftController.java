@@ -2281,9 +2281,7 @@ public final class RiftController {
         return segment>0 && segment<=FISSURE_SEGMENTS_PER_ARM && segment>previousSegment;
     }
 
-    // Prefer a canopy-clear edge mote when an arm exits foliage. Within the same
-    // exposure class keep the furthest valid sample; a fully covered arm falls back
-    // to its furthest valid terrain sample without piercing the canopy.
+    // Reject out-of-radius samples before querying world-border or chunk state.
     private static boolean isFissureSampleWithinRadius(int sampleX,int sampleZ,int originX,int originZ) {
         long dx=(long)sampleX-originX;
         long dz=(long)sampleZ-originZ;
@@ -2306,6 +2304,9 @@ public final class RiftController {
             RADIUS);
     }
 
+    // Prefer a canopy-clear edge mote when an arm exits foliage. Within the same
+    // exposure class keep the furthest valid sample; a fully covered arm falls back
+    // to its furthest valid terrain sample without piercing the canopy.
     private static boolean shouldReplaceFissureEdgeCandidate(int segment,int currentSegment,
             boolean sampleCanopyCovered,boolean currentCanopyCovered) {
         if(segment<=0 || segment>FISSURE_SEGMENTS_PER_ARM) return false;
