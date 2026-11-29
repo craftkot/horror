@@ -904,7 +904,7 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA=.35D;
         // Lift leaf-top motes farther beyond the leaf plane so the fissure remains readable under dense canopies.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.34D;
-        // Move leaf-top motes just beyond the camera-facing canopy edge, but only into loaded air.
+        // Move lifted leaf-top and stacked-bush motes toward the camera-facing canopy edge, but only into loaded air.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.52D;
         // Only try the secondary camera-facing axis when it still has a meaningful forward component.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO=.25D;
@@ -2179,6 +2179,10 @@ public final class RiftClientState {
                 && Double.isFinite(camera.z) && Math.abs(camera.z)<=30_000_000.0D;
         }
 
+        private static boolean shouldApplyCanopyAccentLeafEdgeOffset(boolean liftedAccent,Vec3 camera) {
+            return liftedAccent && isSafeCameraPosition(camera);
+        }
+
         private static long horizontalDistanceSquared(int blockX,int blockZ,int worldAnchorX,int worldAnchorZ) {
             long dx=(long)blockX-worldAnchorX;
             long dz=(long)blockZ-worldAnchorZ;
@@ -3375,7 +3379,7 @@ public final class RiftClientState {
                 if(liftedAccent)
                     verticalSpeed=canopyAccentLiftedVerticalSpeed(x,z,emissionEpoch,dimensionSalt);
                 double particleX=x+.5D,particleZ=z+.5D;
-                if(leafTopAccent && isSafeCameraPosition(camera)) {
+                if(shouldApplyCanopyAccentLeafEdgeOffset(liftedAccent,camera)) {
                     double cameraDeltaX=camera.x-particleX,cameraDeltaZ=camera.z-particleZ;
                     double leafEdgeOffsetX=canopyAccentLeafEdgeOffset(cameraDeltaX,cameraDeltaZ,true);
                     double leafEdgeOffsetZ=canopyAccentLeafEdgeOffset(cameraDeltaX,cameraDeltaZ,false);
@@ -3901,6 +3905,13 @@ public final class RiftClientState {
                 && isCanopyAccentLeafEdgeTargetWithinRadius(48,0,0,0)
                 && !isCanopyAccentLeafEdgeTargetWithinRadius(49,0,0,0)
                 && !isCanopyAccentLeafEdgeTargetWithinRadius(34,34,0,0);
+            Vec3 leafEdgeProfileCamera=new Vec3(8.5D,70.0D,8.5D);
+            boolean leafEdgeLiftedSourceProfile=
+                shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(true,false,0),leafEdgeProfileCamera)
+                && shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(false,true,1),leafEdgeProfileCamera)
+                && !shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(false,true,0),leafEdgeProfileCamera)
+                && !shouldApplyCanopyAccentLeafEdgeOffset(true,null)
+                && !shouldApplyCanopyAccentLeafEdgeOffset(true,new Vec3(Double.NaN,70.0D,8.5D));
             boolean leafEdgeFallbackProfile=Double.isFinite(GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO)
                 && GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO==.25D
                 && canopyAccentLeafEdgeFallbackAxis(8.0D,4.0D)==CANOPY_ACCENT_LEAF_EDGE_FALLBACK_Z
@@ -4129,7 +4140,7 @@ public final class RiftClientState {
                 && particleDriftProfile && particleColorTransitionProfile
                 && foliageClearanceProfile && canopyAccentHeadroomProfile
                 && plantClearanceProfile && leafAccentClearanceProfile && foliageVisibilityProfile && leafEdgeOffsetProfile
-                && leafEdgeFallbackProfile && leafEdgeAlternateCellProfile
+                && leafEdgeLiftedSourceProfile && leafEdgeFallbackProfile && leafEdgeAlternateCellProfile
                 && plantCollisionShapePrefilterProfile && vanillaDoublePlantProfile
                 && leafSurfaceScanProfile && heightmapTopNormalizationProfile
                 && Math.abs(plantTop-71.20D)<1.0E-9D
@@ -4226,6 +4237,8 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET_PROFILE_VERIFIED maxOffset={} dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_LIFTED_SOURCE_PROFILE_VERIFIED leafTop=true adjacentStacked=true ordinaryGround=false finiteCamera=true loadedAirOnly=true radiusBounded=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_PROFILE_VERIFIED minMinorRatio={} dominantRejectedFallback=true cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO);
