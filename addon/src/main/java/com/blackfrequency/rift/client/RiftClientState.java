@@ -3309,6 +3309,14 @@ public final class RiftClientState {
             return (int)Math.floorMod((long)start+(long)offset,(long)candidateCount);
         }
 
+        // Advance beyond the prefix actually inspected. A one-slot step repeatedly rechecks
+        // overlapping first-eight windows and can delay rare canopy fallbacks in a full queue.
+        private static int nextCanopyAccentCandidateCursor(int start,int visited,int candidateCount) {
+            if(candidateCount<=0) return 0;
+            int advance=Math.max(1,Math.min(visited,candidateCount));
+            return canopyAccentCandidateIndex(start,advance,candidateCount);
+        }
+
         // Round-robin across active fissure arms first, then use farthest-point sampling
         // inside each arm. This prevents a long arm from consuming the eight-mote budget.
         // All scratch storage is fixed-size and owned by the render thread.
@@ -3563,8 +3571,8 @@ public final class RiftClientState {
                     }
                 }
             }
-            // Rotate the seed by one slot per cadence so deterministic distance ties do not pin the same origin.
-            groundCanopyAccentCandidateCursor=canopyAccentCandidateIndex(start,1,candidateCount);
+            // Resume after the prefix inspected this cadence; only a complete scan returns to the same origin.
+            groundCanopyAccentCandidateCursor=nextCanopyAccentCandidateCursor(start,visited,candidateCount);
             // Record the bounded scan even when every candidate is rejected; otherwise rapid mesh
             // invalidations can repeat the same 32 distance/segment checks inside one rebuild interval.
             groundCanopyAccentLastAttemptTick=nextCanopyAccentAttemptTick(
@@ -4227,13 +4235,20 @@ public final class RiftClientState {
                 && shouldAttemptCanopyAccentScan(110L,100L)
                 && shouldAttemptCanopyAccentScan(99L,100L)
                 && shouldAttemptCanopyAccentScan(Long.MAX_VALUE,-1L);
+            boolean candidateCursorProgressProfile=
+                nextCanopyAccentCandidateCursor(0,8,32)==8
+                && nextCanopyAccentCandidateCursor(28,8,32)==4
+                && nextCanopyAccentCandidateCursor(5,32,32)==5
+                && nextCanopyAccentCandidateCursor(5,0,32)==6
+                && nextCanopyAccentCandidateCursor(5,-3,32)==6
+                && nextCanopyAccentCandidateCursor(5,0,0)==0;
             // Candidate scans can emit zero particles when terrain/segment guards reject every entry.
             // Their bounded work still counts toward the ten-tick attempt interval.
             boolean zeroEmissionScanRecorded=nextCanopyAccentAttemptTick(110L,100L,12)==110L;
             boolean emptyScanPreservesAttempt=nextCanopyAccentAttemptTick(110L,100L,0)==100L;
             if(!(selected && sparse && threeOfFourPattern && negativeCoordinatePattern && deterministic && candidateBudgetRejected && negativeCounterRejected && leafTopReserveProfile
                 && rotationProfile && branchBalanceProfile && unevenBranchBalanceProfile && emissionThrottleProfile && dimensionSaltProfile
-                && zeroEmissionScanRecorded && emptyScanPreservesAttempt
+                && zeroEmissionScanRecorded && emptyScanPreservesAttempt && candidateCursorProgressProfile
                 && leafSelected && leafSparse && nonAccentSurfacesRejected && leafHeightBounded
                 && adjacentScanProfile && oppositeSideScanProfile && secondRingScanProfile
                 && neighborScanBudgetProfile && neighborScanPassProfile && neighborColumnDedupProfile
@@ -4290,8 +4305,10 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ROTATION_PROFILE_VERIFIED candidateCount=12 budget=8 firstWindow=0-7 secondWindow=8-11 wrap=true negativeStart=true invalidCountRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED candidateBudget={} particleBudget={} arms={} selection=round-robin-arm-then-farthest uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorStep=1",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED candidateBudget={} particleBudget={} arms={} selection=round-robin-arm-then-farthest uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visited",
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET,GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,ARM_COUNT);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CURSOR_PROGRESS_VERIFIED visitedPrefix=true wrap=true fullScanStable=true invalidSafe=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNEVEN_BRANCH_BALANCE_VERIFIED counts=8,4,2,2 activeArms=4 firstWindow=2,2,2,2 deterministic=true");
             com.mojang.logging.LogUtils.getLogger().info(
