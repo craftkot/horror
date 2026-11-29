@@ -32,7 +32,7 @@ final class DimensionReturnManager {
  private final Map<UUID,PendingReturn> returns=new HashMap<>();
  private record PendingOrigin(String from,String to,PlayerHistory.ReturnAnchor anchor){}
  private record PendingReturn(ServerPlayer player,ServerLevel target,ChunkPos chunk,
-                               PlayerHistory.ReturnAnchor anchor,int age,boolean notify){}
+                               PlayerHistory.ReturnAnchor anchor,int age,boolean sendMessage){}
  private record Search(Vec3 position,boolean anyLoaded){}
  private enum Attempt { SUCCESS, WAITING, UNSAFE, FAILED }
 
@@ -122,14 +122,14 @@ final class DimensionReturnManager {
    if(notify)player.sendSystemMessage(Component.translatable("event.unwritten.return.none"));
    return 0;
   }
-  var target=resolve(player.getServer(),anchor.dimension());
+  var target=resolve(player.level().getServer(),anchor.dimension());
   if(target==null){
    if(notify)player.sendSystemMessage(Component.translatable("event.unwritten.return.dimension_missing"));
    return 0;
   }
   cancelReturn(player.getUUID());
   var block=BlockPos.containing(anchor.x(),anchor.y(),anchor.z());
-  var chunk=new ChunkPos(block);
+  var chunk=new ChunkPos(block.getX() >> 4,block.getZ() >> 4);
   target.getChunkSource().addTicketWithRadius(TicketType.PORTAL,chunk,1);
   var pending=new PendingReturn(player,target,chunk,anchor,0,notify);
   returns.put(player.getUUID(),pending);
@@ -154,16 +154,16 @@ final class DimensionReturnManager {
       !state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent()){
     removeTicket(pending);iterator.remove();continue;
    }
-   if(pending.target().getChunkSource().hasChunk(pending.chunk().x,pending.chunk().z)){
+   if(pending.target().getChunkSource().hasChunk(pending.chunk().x(),pending.chunk().z())){
     Attempt attempt=attempt(pending);
     if(attempt!=Attempt.WAITING){
      finish(entry.getKey(),pending,attempt);
      iterator.remove();
-    }else entry.setValue(new PendingReturn(player,pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.notify()));
+    }else entry.setValue(new PendingReturn(player,pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
    }else if(pending.age()+1>=CHUNK_WAIT_TICKS){
     finish(entry.getKey(),pending,Attempt.WAITING);
     iterator.remove();
-   }else entry.setValue(new PendingReturn(player,pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.notify()));
+   }else entry.setValue(new PendingReturn(player,pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
   }
  }
 
@@ -225,7 +225,7 @@ final class DimensionReturnManager {
 
  private void finish(UUID id,PendingReturn pending,Attempt result){
   removeTicket(pending);
-  if(!pending.notify())return;
+  if(!pending.sendMessage())return;
   var player=pending.player();
   switch(result){
    case SUCCESS -> player.sendSystemMessage(Component.translatable("event.unwritten.return.success"));

@@ -12,7 +12,10 @@ public final class DimensionReturnPolicyTest {
   check(!ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,false),"failed same-dimension return preserves anchor");
   check(ReturnAnchorPolicy.shouldRecover(origin,"unwritten:help"),"recover from mod dimension");
   check(!ReturnAnchorPolicy.shouldRecover(origin,"minecraft:overworld"),"no recovery in vanilla world");
-  check(!ReturnAnchorPolicy.shouldRecover(origin,"unwritten:help")||origin.dimension().equals("unwritten:help"),"do not loop in saved dimension");
+  var local=new PlayerHistory.ReturnAnchor("unwritten:help",0,64,0,0,0);
+  check(!ReturnAnchorPolicy.shouldRecover(local,"unwritten:help"),"do not loop in saved dimension");
+  check(ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,true),"same-dimension return consumes only after success");
+  check(!ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,false),"failed same-dimension return preserves anchor");
  }
  private static void check(boolean value,String label){if(!value)throw new AssertionError(label);}
 }

@@ -88,7 +88,7 @@ public final class UnwrittenMod {
         catch(IOException ex){LogUtils.getLogger().warn("Unwritten: could not save state for {}",id,ex);}
     }
     private PlayerStateStore.State session(ServerPlayer p) {
-        if(stateDirectory==null)stateDirectory=p.getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten");
+        if(stateDirectory==null)stateDirectory=p.level().getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten");
         return sessions.computeIfAbsent(p.getUUID(),id->{
             long seed=id.getMostSignificantBits() ^ System.nanoTime();
             try{return PlayerStateStore.load(stateDirectory,id,seed);}
