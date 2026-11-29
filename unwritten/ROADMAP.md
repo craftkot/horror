@@ -3,7 +3,7 @@
 Target: Minecraft 26.3, NeoForge 26.3.0.118, Java 25  
 Active development branch: `the-unwritten-26.3`
 
-## Implemented and CI-checked
+## Implemented (verification varies)
 
 - Per-player horror director, karma, progression and bounded persistent state, with lower tension scaling in Help and stronger pressure in Sacrifice.
 - Watcher apparitions, Null presence/whispers and a registered Stalker chase mob with owner-bound targeting and bounded last-seen pursuit.
@@ -34,4 +34,4 @@ Active development branch: `the-unwritten-26.3`
 
 ## Verification boundaries
 
-Green CI confirms compilation, standalone Java policy tests, JSON validation, actual chunk generation in both dimensions, expected biome IDs and safe arrival surfaces. It does not exercise a real player's teleport/return flow, death recovery, client rendering or multiplayer behavior.
+The last confirmed green CI run predates the custom jigsaw structure sets, dedicated Stalker entity, write-ahead placement journal and the new GameTests. It confirmed the earlier dimension implementation could compile and boot a dedicated server with both story dimensions loaded. The latest branch's build and test workflows are queued, so the newer changes are not yet verified. The new GameTests and crash-recovery server scenario are configured but have not reported results.
