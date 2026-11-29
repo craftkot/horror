@@ -90,7 +90,7 @@ final class StructurePlacementJournal {
   try{channel.close();}catch(IOException ex){LogUtils.getLogger().warn("Unwritten: could not close placement journal",ex);}
  }
 
- static void recover(ServerStartedEvent event){
+ static void onServerStarted(ServerStartedEvent event){
   recover(event.getServer());
  }
 
