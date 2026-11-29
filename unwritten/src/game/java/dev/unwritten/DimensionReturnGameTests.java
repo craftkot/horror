@@ -126,6 +126,45 @@ public final class DimensionReturnGameTests {
  }
 
 
+
+ @GameTest(template="empty",timeoutTicks=300)
+ public static void helpToSacrificeKeepsFirstOrigin(GameTestHelper helper){
+  ServerLevel source=helper.getLevel();
+  var server=source.getServer();
+  var help=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","help")));
+  var sacrifice=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten","sacrifice")));
+  helper.assertTrue(help!=null&&sacrifice!=null,"Both story dimensions must be registered");
+  for(ServerLevel target:List.of(help,sacrifice)){
+   for(int x=-1;x<=0;x++)for(int z=-1;z<=0;z++)target.getChunkSource().getChunk(x,z,ChunkStatus.FULL,true);
+   prepareSafeLanding(target,8,8);
+  }
+  ServerPlayer player=helper.makeMockServerPlayerInLevel();
+  BlockPos origin=helper.absolutePos(new BlockPos(2,2,2));
+  prepareOrigin(source,origin);
+  player.setPos(origin.getX()+.5,origin.getY(),origin.getZ()+.5);
+  Map<UUID,PlayerStateStore.State> states=new HashMap<>();
+  DimensionReturnManager returns=new DimensionReturnManager(p->states.computeIfAbsent(p.getUUID(),id->PlayerStateStore.fresh(53L)),(id,state)->{});
+  DimensionTravelManager travel=new DimensionTravelManager();
+
+  var overworld=source.dimension();
+  returns.onTravel(new EntityTravelToDimensionEvent(player,help.dimension()));
+  boolean[] helpDone={false};
+  helper.assertTrue(travel.enterFromStory(player,"help",success->helpDone[0]=success)&&helpDone[0],"Player must enter Help");
+  returns.onChangedDimension(new PlayerEvent.PlayerChangedDimensionEvent(player,overworld,help.dimension()));
+  var original=states.get(player.getUUID()).history().returnAnchor().orElseThrow();
+
+  returns.onTravel(new EntityTravelToDimensionEvent(player,sacrifice.dimension()));
+  boolean[] sacrificeDone={false};
+  helper.assertTrue(travel.enterFromStory(player,"sacrifice",success->sacrificeDone[0]=success)&&sacrificeDone[0],"Player must progress from Help to Sacrifice");
+  returns.onChangedDimension(new PlayerEvent.PlayerChangedDimensionEvent(player,help.dimension(),sacrifice.dimension()));
+  helper.assertTrue(states.get(player.getUUID()).history().returnAnchor().filter(original::equals).isPresent(),"Story progression must not overwrite the first origin");
+
+  helper.assertTrue(returns.requestReturn(player,false)>0,"Player must be able to return from Sacrifice");
+  helper.assertTrue(player.level()==source,"Return must restore the original dimension");
+  helper.assertTrue(player.distanceToSqr(original.x(),original.y(),original.z())<1.0,"Return must restore the first origin position");
+  helper.succeed();
+ }
+
  @GameTest(template="empty",timeoutTicks=200)
  public static void respawnInsideHelpRecoversSavedOrigin(GameTestHelper helper){
   assertAutomaticRecovery(helper,false);
