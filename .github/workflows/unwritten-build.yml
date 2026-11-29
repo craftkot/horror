@@ -87,7 +87,7 @@ jobs:
           printf 'unwritten-placement-v2\nminecraft:overworld\n1,200,0,minecraft:stone|\n' > unwritten/run/server/world/unwritten/placement-journal/ci-recovery-v2.journal
           run_server /tmp/unwritten-server-recovery.log \
             'execute if block 0 200 0 minecraft:air if block 1 200 0 minecraft:air run say UNWRITTEN_JOURNAL_RECOVERY_OK'
-          grep -Fq 'rolled back interrupted structure placement in minecraft:overworld' /tmp/unwritten-server-recovery.log
+          test "$(grep -Fc 'rolled back interrupted structure placement in minecraft:overworld' /tmp/unwritten-server-recovery.log)" -eq 2
           grep -Fq 'UNWRITTEN_JOURNAL_RECOVERY_OK' /tmp/unwritten-server-recovery.log
           grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:|rolled back interrupted structure placement' /tmp/unwritten-server-recovery.log
       - name: Run player dimension round-trip GameTest
