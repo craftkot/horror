@@ -7219,19 +7219,26 @@ def capture_test_world():
             if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_EDGE_DUST_CACHE_VERIFIED cached=true scale=0.7" not in log_after:
                 print("WORLD_CAPTURE_FAIL: compact violet edge Dust option was not verified as cached",flush=True)
                 return False
+            if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_SELECTION_VERIFIED exposedPreferred=true furthestWithinClass=true invalidRejected=true" not in log_after:
+                print("WORLD_CAPTURE_FAIL: canopy-aware fissure edge selection policy was not verified",flush=True)
+                return False
+            if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_SAMPLE_STATE_REUSE_VERIFIED surfaceReads=1 particleRereads=0 scratchReusable=true canopyStateCleared=true" not in log_after:
+                print("WORLD_CAPTURE_FAIL: reused fissure sample retained stale canopy state",flush=True)
+                return False
             if not valid_fissure_particle_emission(fissure):
                 print("WORLD_CAPTURE_FAIL: deep-violet dust/accent composition or loaded sample count is invalid",
                       fissure,flush=True)
                 return False
             edge_dust=re.search(
-                r"BLACK_FREQUENCY_TEST SURFACE_FISSURE_EDGE_DUST_EMITTED count=([0-9]+) validArms=([0-9]+) material=dust minScale=0.64 baseScale=0.7 maxScale=0.74 minCount=([0-9]+) baseCount=([0-9]+) maxCount=([0-9]+) fallbackArms=([0-9]+)",
+                r"BLACK_FREQUENCY_TEST SURFACE_FISSURE_EDGE_DUST_EMITTED count=([0-9]+) validArms=([0-9]+) material=dust minScale=0.64 baseScale=0.7 maxScale=0.74 minCount=([0-9]+) baseCount=([0-9]+) maxCount=([0-9]+) fallbackArms=([0-9]+) exposedArms=([0-9]+) canopyFallbackArms=([0-9]+)",
                 log_after)
             if (not edge_dust
                     or int(edge_dust.group(1))!=int(edge_dust.group(2))
                     or int(edge_dust.group(1))!=fissure[3]
                     or not 3<=int(edge_dust.group(2))<=4
                     or sum(int(edge_dust.group(index)) for index in (3,4,5))!=int(edge_dust.group(1))
-                    or not 0<=int(edge_dust.group(6))<=int(edge_dust.group(2))):
+                    or not 0<=int(edge_dust.group(6))<=int(edge_dust.group(2))
+                    or int(edge_dust.group(7))+int(edge_dust.group(8))!=int(edge_dust.group(2))):
                 print("WORLD_CAPTURE_FAIL: one compact edge Dust mote per valid fissure arm was not emitted",
                       flush=True)
                 return False
@@ -7239,7 +7246,8 @@ def capture_test_world():
             print("WORLD_CAPTURE: phase-driven violet fissure edge Dust verified",
                   {"count":edge_dust.group(1),"validArms":edge_dust.group(2),
                    "small":edge_dust.group(3),"base":edge_dust.group(4),
-                   "large":edge_dust.group(5)},flush=True)
+                   "large":edge_dust.group(5),"exposedArms":edge_dust.group(7),
+                   "canopyFallbackArms":edge_dust.group(8)},flush=True)
             if not fracture_seen:
                 print("WORLD_CAPTURE_FAIL: ground fracture never removed a block",flush=True)
                 return False

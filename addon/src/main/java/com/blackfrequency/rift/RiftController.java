@@ -2240,6 +2240,7 @@ public final class RiftController {
 
     private record FissureEmission(int samples,int accentDustMotes,int violetDustMotes,
             int edgeDustMotes,int edgeArmsWithSamples,int edgeFallbackArms,
+            int edgeExposedArms,int edgeCanopyFallbackArms,
             int edgeDustSmallMotes,int edgeDustBaseMotes,int edgeDustLargeMotes,double averageSurfaceY) {
         private int totalParticles() {
             return accentDustMotes+violetDustMotes+edgeDustMotes;
@@ -2278,6 +2279,34 @@ public final class RiftController {
 
     private static boolean isOutermostValidFissureSample(int segment,int previousSegment) {
         return segment>0 && segment<=FISSURE_SEGMENTS_PER_ARM && segment>previousSegment;
+    }
+
+    // Prefer a canopy-clear edge mote when an arm exits foliage. Within the same
+    // exposure class keep the furthest valid sample; a fully covered arm falls back
+    // to its furthest valid terrain sample without piercing the canopy.
+    private static boolean shouldReplaceFissureEdgeCandidate(int segment,int currentSegment,
+            boolean sampleCanopyCovered,boolean currentCanopyCovered) {
+        if(segment<=0 || segment>FISSURE_SEGMENTS_PER_ARM) return false;
+        if(currentSegment==0) return true;
+        if(currentSegment<0 || currentSegment>FISSURE_SEGMENTS_PER_ARM) return false;
+        if(currentCanopyCovered && !sampleCanopyCovered) return true;
+        return sampleCanopyCovered==currentCanopyCovered && segment>currentSegment;
+    }
+
+    private static void verifyCanopyAwareFissureEdgeSelection() {
+        boolean firstCovered=shouldReplaceFissureEdgeCandidate(9,0,true,false);
+        boolean exposedReplacesCloser=shouldReplaceFissureEdgeCandidate(4,9,false,true);
+        boolean coveredCannotReplaceExposed=!shouldReplaceFissureEdgeCandidate(12,4,true,false);
+        boolean furthestExposedWins=shouldReplaceFissureEdgeCandidate(12,4,false,false);
+        boolean furthestCoveredFallbackWins=shouldReplaceFissureEdgeCandidate(12,4,true,true);
+        boolean olderSameClassRejected=!shouldReplaceFissureEdgeCandidate(3,4,false,false);
+        boolean invalidSegmentRejected=!shouldReplaceFissureEdgeCandidate(13,12,false,false);
+        boolean invalidCurrentRejected=!shouldReplaceFissureEdgeCandidate(5,13,false,false);
+        if(!(firstCovered && exposedReplacesCloser && coveredCannotReplaceExposed
+            && furthestExposedWins && furthestCoveredFallbackWins
+            && olderSameClassRejected && invalidSegmentRejected && invalidCurrentRejected))
+            throw new IllegalStateException("BLACK FREQUENCY canopy-aware fissure edge selection regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_SELECTION_VERIFIED exposedPreferred=true furthestWithinClass=true invalidRejected=true");
     }
 
     // A motion-blocking heightmap includes leaves and can stop on a tree trunk or village roof.
@@ -2626,14 +2655,16 @@ public final class RiftController {
     private static final class FissureGroundSample {
         private int surfaceY=Integer.MIN_VALUE;
         private double particleY=Double.NaN;
+        private boolean canopyCovered;
 
         private void clear() {
             surfaceY=Integer.MIN_VALUE;
             particleY=Double.NaN;
+            canopyCovered=false;
         }
 
         private boolean isEmpty() {
-            return surfaceY==Integer.MIN_VALUE && Double.isNaN(particleY);
+            return surfaceY==Integer.MIN_VALUE && Double.isNaN(particleY) && !canopyCovered;
         }
     }
 
@@ -2654,13 +2685,17 @@ public final class RiftController {
             || !level.hasChunk(x>>4,z>>4)) return false;
         int y=level.getHeight(FISSURE_SURFACE_HEIGHTMAP,x,z);
         int min=level.getMinBuildHeight();
+        boolean canopyCovered=false;
         for(int depth=0;depth<FISSURE_SURFACE_SEARCH_DEPTH && y>min+1;depth++,y--) {
             cursor.set(x,y,z);
             BlockState surface=level.getBlockState(cursor);
             if(!isFissureSurfaceAvailable(surface)) {
                 // Vertical trunks and leaves are canopy, not a reason to abandon the ground scan.
                 // Horizontal logs and built roofs remain opaque so cracks never pass through structures.
-                if(isFissureCanopyOccluder(surface)) continue;
+                if(isFissureCanopyOccluder(surface)) {
+                    canopyCovered=true;
+                    continue;
+                }
                 return false;
             }
             double shapeHeight=surface.isAir() ? 0.0D
@@ -2670,6 +2705,7 @@ public final class RiftController {
             if(isFissureGroundSupport(support,level,cursor)) {
                 result.surfaceY=y;
                 result.particleY=fissureSurfaceParticleY(y,shapeHeight);
+                result.canopyCovered=canopyCovered;
                 return true;
             }
         }
@@ -2706,8 +2742,14 @@ public final class RiftController {
             || Math.abs(fissureSurfaceParticleY(65,2.0D)-66.10D)>1.0E-9D)
             throw new IllegalStateException("CI fissure surface particle height/sample reuse regression");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_PARTICLE_HEIGHT_VERIFIED");
-        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_SAMPLE_STATE_REUSE_VERIFIED surfaceReads=1 particleRereads=0 scratchReusable=true");
+        scratch.canopyCovered=true;
+        scratch.clear();
+        boolean canopyStateCleared=!scratch.canopyCovered && scratch.isEmpty();
+        if(!canopyStateCleared)
+            throw new IllegalStateException("BLACK FREQUENCY fissure canopy sample state was not cleared");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_SAMPLE_STATE_REUSE_VERIFIED surfaceReads=1 particleRereads=0 scratchReusable=true canopyStateCleared=true");
         verifyFissureCanopyTraversal();
+        verifyCanopyAwareFissureEdgeSelection();
     }
 
     /**
@@ -2724,6 +2766,8 @@ public final class RiftController {
         int edgeDustMotes=0;
         int edgeArmsWithSamples=0;
         int edgeFallbackArms=0;
+        int edgeExposedArms=0;
+        int edgeCanopyFallbackArms=0;
         int edgeDustSmallMotes=0;
         int edgeDustBaseMotes=0;
         int edgeDustLargeMotes=0;
@@ -2731,6 +2775,7 @@ public final class RiftController {
         for(int arm=0;arm<FISSURE_ARM_COUNT;arm++) {
             int edgeCandidateSegment=0;
             boolean hasEdgeCandidate=false;
+            boolean edgeCandidateCanopyCovered=false;
             double edgeX=0.0D,edgeY=0.0D,edgeZ=0.0D,edgePulse=0.0D,edgeWave=0.0D;
             for(int segment=1;segment<=FISSURE_SEGMENTS_PER_ARM;segment++) {
                 FissureSample sample=FISSURE_SAMPLES[arm*FISSURE_SEGMENTS_PER_ARM+segment-1];
@@ -2750,10 +2795,12 @@ public final class RiftController {
                 double wave=fissurePulseWave(phase,sample);
                 double pulse=wave*.05D;
                 DustParticleOptions dust=fissureDustForWave(wave);
-                // Keep the accent on the furthest usable sample. If the exact outer cell
-                // is unloaded or structurally blocked, the previous valid sample is used.
-                if(isOutermostValidFissureSample(segment,edgeCandidateSegment)) {
+                // Prefer the furthest sample outside traversed foliage. If an arm is
+                // entirely covered, retain the furthest valid ground sample instead.
+                if(shouldReplaceFissureEdgeCandidate(segment,edgeCandidateSegment,
+                        groundSample.canopyCovered,edgeCandidateCanopyCovered)) {
                     edgeCandidateSegment=segment;
+                    edgeCandidateCanopyCovered=groundSample.canopyCovered;
                     edgeX=px;
                     edgeY=particleY;
                     edgeZ=pz;
@@ -2776,6 +2823,8 @@ public final class RiftController {
             // Emit exactly one edge accent per arm that had a valid, already-loaded sample.
             if(hasEdgeCandidate) {
                 edgeArmsWithSamples++;
+                if(edgeCandidateCanopyCovered) edgeCanopyFallbackArms++;
+                else edgeExposedArms++;
                 DustParticleOptions edgeDust=fissureEdgeDustForWave(edgeWave);
                 level.sendParticles(edgeDust,
                     edgeX,edgeY+.025D+edgePulse,edgeZ,1,.025D,.012D,.025D,.004D);
@@ -2788,8 +2837,11 @@ public final class RiftController {
         }
         if(edgeDustMotes!=edgeArmsWithSamples)
             throw new IllegalStateException("BLACK FREQUENCY edge Dust must match valid fissure arms");
+        if(edgeExposedArms+edgeCanopyFallbackArms!=edgeArmsWithSamples)
+            throw new IllegalStateException("BLACK FREQUENCY edge Dust canopy accounting mismatch");
         return new FissureEmission(samples,accentDustMotes,violetDustMotes,edgeDustMotes,
-            edgeArmsWithSamples,edgeFallbackArms,edgeDustSmallMotes,edgeDustBaseMotes,edgeDustLargeMotes,
+            edgeArmsWithSamples,edgeFallbackArms,edgeExposedArms,edgeCanopyFallbackArms,
+            edgeDustSmallMotes,edgeDustBaseMotes,edgeDustLargeMotes,
             samples==0?Double.NaN:surfaceYTotal/samples);
     }
 
@@ -7295,11 +7347,12 @@ public final class RiftController {
                             LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_PARTICLES_EMITTED samples={} accentDust={} violetDust={} edgeDust={} total={} heightmap=motion-blocking ground=terrain-support-filtered averageY={}",
                                 emission.samples(),emission.accentDustMotes(),emission.violetDustMotes(),
                                 emission.edgeDustMotes(),emission.totalParticles(),emission.averageSurfaceY());
-                            LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_EDGE_DUST_EMITTED count={} validArms={} material=dust minScale={} baseScale={} maxScale={} minCount={} baseCount={} maxCount={} fallbackArms={}",
+                            LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_EDGE_DUST_EMITTED count={} validArms={} material=dust minScale={} baseScale={} maxScale={} minCount={} baseCount={} maxCount={} fallbackArms={} exposedArms={} canopyFallbackArms={}",
                                 emission.edgeDustMotes(),emission.edgeArmsWithSamples(),FISSURE_VIOLET_EDGE_DUST_SMALL.getScale(),
                                 FISSURE_VIOLET_EDGE_DUST.getScale(),FISSURE_VIOLET_EDGE_DUST_LARGE.getScale(),
                                 emission.edgeDustSmallMotes(),emission.edgeDustBaseMotes(),
-                                emission.edgeDustLargeMotes(),emission.edgeFallbackArms());
+                                emission.edgeDustLargeMotes(),emission.edgeFallbackArms(),
+                                emission.edgeExposedArms(),emission.edgeCanopyFallbackArms());
                             s.ciSurfaceFissureLogged=true;
                         }
                     }
