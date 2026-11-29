@@ -3180,11 +3180,19 @@ public final class RiftClientState {
         // Never query an adjacent column until its chunk is already loaded; only an air cell can receive the offset.
         private static boolean isCanopyAccentLeafEdgeTargetSafe(Level level,int targetX,int targetY,int targetZ,
                 int worldAnchorX,int worldAnchorZ) {
+            return isCanopyAccentLeafEdgeTargetSafe(
+                level,targetX,targetY,targetZ,worldAnchorX,worldAnchorZ,false);
+        }
+
+        // sourceChunkPrevalidated is only used for a same-column vertical fallback after the
+        // candidate loop has already confirmed that sourceX/sourceZ belongs to a loaded chunk.
+        private static boolean isCanopyAccentLeafEdgeTargetSafe(Level level,int targetX,int targetY,int targetZ,
+                int worldAnchorX,int worldAnchorZ,boolean sourceChunkPrevalidated) {
             if(level==null || targetY<level.getMinBuildHeight() || targetY>=level.getMaxBuildHeight()
-                || !isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)) return false;
+                || !isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)
+                || (!sourceChunkPrevalidated && !level.hasChunk(targetX>>4,targetZ>>4))) return false;
             SURFACE_CURSOR.set(targetX,targetY,targetZ);
             return level.getWorldBorder().isWithinBounds(SURFACE_CURSOR)
-                && level.hasChunk(targetX>>4,targetZ>>4)
                 && level.getBlockState(SURFACE_CURSOR).isAir();
         }
 
@@ -3377,6 +3385,9 @@ public final class RiftClientState {
             int leafEdgeAlternateAttempts=0;
             int leafEdgeAlternateApplied=0;
             int leafEdgeVerticalFallbacksApplied=0;
+            int leafEdgeVerticalFallbackSourceX=Integer.MIN_VALUE;
+            int leafEdgeVerticalFallbackSourceZ=Integer.MIN_VALUE;
+            int leafEdgeVerticalFallbackTargetY=Integer.MIN_VALUE;
             int leafEdgeFallbacksApplied=0;
             for(int offset=0;offset<orderedCount
                 && groundCanopyAccentParticlesEmitted<GROUND_CANOPY_ACCENT_PARTICLE_BUDGET;offset++) {
@@ -3482,7 +3493,12 @@ public final class RiftClientState {
                                 double targetYValue=Math.floor(verticalFallbackY);
                                 if(targetYValue>=Integer.MIN_VALUE && targetYValue<=Integer.MAX_VALUE
                                     && isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z,
-                                        worldAnchorX,worldAnchorZ)) {
+                                        worldAnchorX,worldAnchorZ,true)) {
+                                    if(leafEdgeVerticalFallbacksApplied==0) {
+                                        leafEdgeVerticalFallbackSourceX=x;
+                                        leafEdgeVerticalFallbackSourceZ=z;
+                                        leafEdgeVerticalFallbackTargetY=(int)targetYValue;
+                                    }
                                     accentY=verticalFallbackY;
                                     leafEdgeVerticalFallbacksApplied++;
                                 }
@@ -3541,6 +3557,10 @@ public final class RiftClientState {
                 com.mojang.logging.LogUtils.getLogger().info(
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_RUNTIME applied={} lift={} sameColumn=true loadedAirOnly=true radius=48 heightBounded=true",
                     leafEdgeVerticalFallbacksApplied,GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT);
+                com.mojang.logging.LogUtils.getLogger().info(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_TARGET_RUNTIME applied={} lift={} sourceX={} sourceZ={} targetY={} sameColumn=true chunkPrevalidated=true duplicateChunkProbe=false loadedAirOnly=true radius=48 heightBounded=true",
+                    leafEdgeVerticalFallbacksApplied,GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT,
+                    leafEdgeVerticalFallbackSourceX,leafEdgeVerticalFallbackSourceZ,leafEdgeVerticalFallbackTargetY);
                 canopyAccentVerticalFallbackRuntimeLogged=true;
             }
             return leafEdgeOffsetsApplied;
