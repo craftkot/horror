@@ -4888,10 +4888,11 @@ public final class RiftController {
             || accountedTerminal.skippedOccupied!=1 || accountedTerminal.isDirty()
             || !recoverySnapshotsFullyAccounted(2,1,1,0)
             || recoverySnapshotsFullyAccounted(2,1,0,0)
-             || recoverySnapshotsFullyAccounted(-1,0,0,0)
-             || recoverySnapshotsFullyAccounted(2,-1,3,0)
-             || recoverySnapshotsFullyAccounted(2,3,0,0)
-             || recoverySnapshotsFullyAccounted(MAX_EDITS+1,MAX_EDITS+1,0,0)
+            || recoverySnapshotsFullyAccounted(-1,1,2,0)
+            || recoverySnapshotsFullyAccounted(1,-1,2,0)
+            || recoverySnapshotsFullyAccounted(1,2,-1,0)
+            || recoverySnapshotsFullyAccounted(2,3,0,0)
+            || recoverySnapshotsFullyAccounted(MAX_EDITS+1,MAX_EDITS+1,0,0)
             || repairedWrongIndexType.restoreIndex!=1 || repairedWrongIndexType.restoreScan!=1
             || !repairedWrongIndexType.isDirty()
             || reloadedWrongIndexType.restoreIndex!=1 || reloadedWrongIndexType.restoreScan!=1
@@ -4908,7 +4909,7 @@ public final class RiftController {
             throw new IllegalStateException("CI recovery cursor repair persistence regression");
         LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_CURSOR_REPAIR_PERSISTENCE_VERIFIED indexClamped=true scanClamped=true dirty=true roundTrip=true validUnchanged=true malformedIndexType=true malformedScanType=true malformedCenterOutType=true missingCenterOutIndex=true");
         LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_TERMINAL_CURSOR_PENDING_SNAPSHOT_RECOVERY_VERIFIED pendingReplayed=true accountedTerminalPreserved=true countersReset=true dirty=true roundTrip=true");
-         LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_SNAPSHOT_ACCOUNTING_BOUNDS_VERIFIED valid=true incompleteRejected=true negativeRejected=true excessiveCounterRejected=true queueCapEnforced=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_SNAPSHOT_ACCOUNTING_BOUNDS_VERIFIED valid=true incompleteRejected=true negativeCountersRejected=true excessiveCounterRejected=true queueCapEnforced=true");
     }
 
     private static void verifyDuplicateRecoverySnapshotQuarantine() {
