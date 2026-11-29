@@ -151,8 +151,8 @@ final class DimensionReturnManager {
    var pending=entry.getValue();
    var player=pending.player();
    boolean samePlayer=server.getPlayerList().getPlayer(entry.getKey())==player&&!player.isRemoved();
-   boolean sameSource=player.level()==pending.source();
-   boolean anchorUnchanged=state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent();
+   boolean sameSource=samePlayer&&player.level()==pending.source();
+   boolean anchorUnchanged=samePlayer&&state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent();
    if(!ReturnAnchorPolicy.shouldContinuePendingReturn(samePlayer,sameSource,anchorUnchanged)){
     removeTicket(pending);iterator.remove();continue;
    }
