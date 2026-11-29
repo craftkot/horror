@@ -3309,11 +3309,12 @@ public final class RiftClientState {
             return (int)Math.floorMod((long)start+(long)offset,(long)candidateCount);
         }
 
-        // Advance beyond the prefix actually inspected. A one-slot step repeatedly rechecks
-        // overlapping first-eight windows and can delay rare canopy fallbacks in a full queue.
+        // Spatial ordering permutes candidate indices. Advancing by exactly the emitted budget
+        // can resonate with four-arm balancing and repeatedly select the same first-eight window.
+        // The extra slot rotates the tie-break seed; a complete scan keeps its original cursor.
         private static int nextCanopyAccentCandidateCursor(int start,int visited,int candidateCount) {
             if(candidateCount<=0) return 0;
-            int advance=Math.max(1,Math.min(visited,candidateCount));
+            int advance=visited>=candidateCount ? candidateCount : Math.max(1,visited+1);
             return canopyAccentCandidateIndex(start,advance,candidateCount);
         }
 
@@ -4236,19 +4237,94 @@ public final class RiftClientState {
                 && shouldAttemptCanopyAccentScan(99L,100L)
                 && shouldAttemptCanopyAccentScan(Long.MAX_VALUE,-1L);
             boolean candidateCursorProgressProfile=
-                nextCanopyAccentCandidateCursor(0,8,32)==8
-                && nextCanopyAccentCandidateCursor(28,8,32)==4
+                nextCanopyAccentCandidateCursor(0,8,32)==9
+                && nextCanopyAccentCandidateCursor(28,8,32)==5
                 && nextCanopyAccentCandidateCursor(5,32,32)==5
                 && nextCanopyAccentCandidateCursor(5,0,32)==6
                 && nextCanopyAccentCandidateCursor(5,-3,32)==6
+                && nextCanopyAccentCandidateCursor(5,33,32)==5
+                && nextCanopyAccentCandidateCursor(5,Integer.MAX_VALUE,32)==5
                 && nextCanopyAccentCandidateCursor(5,0,0)==0;
+            int fairnessCandidateCount=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET;
+            int fairnessPerArm=ARM_COUNT>0 ? fairnessCandidateCount/ARM_COUNT : 0;
+            int[] fairnessX=new int[fairnessCandidateCount];
+            int[] fairnessZ=new int[fairnessCandidateCount];
+            int[] fairnessArm=new int[fairnessCandidateCount];
+            boolean candidateCursorFairnessProfile=ARM_COUNT==4
+                && GROUND_CANOPY_ACCENT_PARTICLE_BUDGET==8
+                && fairnessCandidateCount==32
+                && fairnessCandidateCount%ARM_COUNT==0;
+            for(int arm=0;arm<ARM_COUNT;arm++) {
+                for(int sample=0;sample<fairnessPerArm;sample++) {
+                    int candidate=arm*fairnessPerArm+sample;
+                    fairnessArm[candidate]=arm;
+                    if(arm==0) {
+                        fairnessX[candidate]=0;
+                        fairnessZ[candidate]=sample+1;
+                    } else if(arm==1) {
+                        fairnessX[candidate]=sample+1;
+                        fairnessZ[candidate]=0;
+                    } else if(arm==2) {
+                        fairnessX[candidate]=0;
+                        fairnessZ[candidate]=-(sample+1);
+                    } else {
+                        fairnessX[candidate]=-(sample+1);
+                        fairnessZ[candidate]=0;
+                    }
+                }
+            }
+            int[] fairnessOrder=new int[fairnessCandidateCount];
+            boolean[] fairnessSelected=new boolean[fairnessCandidateCount];
+            double[] fairnessNearest=new double[fairnessCandidateCount];
+            int[] fairnessArmCounts=new int[ARM_COUNT];
+            int[] fairnessArmSelected=new int[ARM_COUNT];
+            boolean[] fairnessCoverage=new boolean[fairnessCandidateCount];
+            boolean[] legacyCoverage=new boolean[fairnessCandidateCount];
+            int fairnessCursor=0;
+            int legacyCursor=0;
+            for(int pass=0;pass<fairnessCandidateCount;pass++) {
+                int ordered=buildCanopyAccentSpatialOrder(fairnessX,fairnessZ,fairnessArm,
+                    fairnessCandidateCount,fairnessCursor,fairnessOrder,fairnessSelected,
+                    fairnessNearest,fairnessArmCounts,fairnessArmSelected);
+                candidateCursorFairnessProfile &= ordered==fairnessCandidateCount;
+                int inspected=Math.min(GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,Math.max(0,ordered));
+                for(int offset=0;offset<inspected;offset++) {
+                    int candidate=fairnessOrder[offset];
+                    if(candidate<0 || candidate>=fairnessCandidateCount)
+                        candidateCursorFairnessProfile=false;
+                    else
+                        fairnessCoverage[candidate]=true;
+                }
+                fairnessCursor=nextCanopyAccentCandidateCursor(
+                    fairnessCursor,inspected,fairnessCandidateCount);
+                int legacyOrdered=buildCanopyAccentSpatialOrder(fairnessX,fairnessZ,fairnessArm,
+                    fairnessCandidateCount,legacyCursor,fairnessOrder,fairnessSelected,
+                    fairnessNearest,fairnessArmCounts,fairnessArmSelected);
+                int legacyInspected=Math.min(GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,Math.max(0,legacyOrdered));
+                for(int offset=0;offset<legacyInspected;offset++) {
+                    int candidate=fairnessOrder[offset];
+                    if(candidate>=0 && candidate<fairnessCandidateCount)
+                        legacyCoverage[candidate]=true;
+                }
+                legacyCursor=canopyAccentCandidateIndex(
+                    legacyCursor,GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,fairnessCandidateCount);
+            }
+            int fairnessCovered=0;
+            int legacyCovered=0;
+            for(int candidate=0;candidate<fairnessCandidateCount;candidate++) {
+                if(fairnessCoverage[candidate]) fairnessCovered++;
+                if(legacyCoverage[candidate]) legacyCovered++;
+            }
+            candidateCursorFairnessProfile &= fairnessCovered==fairnessCandidateCount
+                && legacyCovered==GROUND_CANOPY_ACCENT_PARTICLE_BUDGET;
             // Candidate scans can emit zero particles when terrain/segment guards reject every entry.
             // Their bounded work still counts toward the ten-tick attempt interval.
             boolean zeroEmissionScanRecorded=nextCanopyAccentAttemptTick(110L,100L,12)==110L;
             boolean emptyScanPreservesAttempt=nextCanopyAccentAttemptTick(110L,100L,0)==100L;
             if(!(selected && sparse && threeOfFourPattern && negativeCoordinatePattern && deterministic && candidateBudgetRejected && negativeCounterRejected && leafTopReserveProfile
                 && rotationProfile && branchBalanceProfile && unevenBranchBalanceProfile && emissionThrottleProfile && dimensionSaltProfile
-                && zeroEmissionScanRecorded && emptyScanPreservesAttempt && candidateCursorProgressProfile
+                && zeroEmissionScanRecorded && emptyScanPreservesAttempt
+                && candidateCursorProgressProfile && candidateCursorFairnessProfile
                 && leafSelected && leafSparse && nonAccentSurfacesRejected && leafHeightBounded
                 && adjacentScanProfile && oppositeSideScanProfile && secondRingScanProfile
                 && neighborScanBudgetProfile && neighborScanPassProfile && neighborColumnDedupProfile
@@ -4305,10 +4381,11 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ROTATION_PROFILE_VERIFIED candidateCount=12 budget=8 firstWindow=0-7 secondWindow=8-11 wrap=true negativeStart=true invalidCountRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED candidateBudget={} particleBudget={} arms={} selection=round-robin-arm-then-farthest uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visited",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED candidateBudget={} particleBudget={} arms={} selection=round-robin-arm-then-farthest uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visitedPlusOne",
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET,GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,ARM_COUNT);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CURSOR_PROGRESS_VERIFIED visitedPrefix=true wrap=true fullScanStable=true invalidSafe=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CURSOR_PROGRESS_VERIFIED visitedPrefix=true wrap=true fullScanStable=true invalidSafe=true fairWindowRotation=true completeCandidateCoverage={} legacyStrideCoverage={}",
+                fairnessCovered==fairnessCandidateCount,legacyCovered);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNEVEN_BRANCH_BALANCE_VERIFIED counts=8,4,2,2 activeArms=4 firstWindow=2,2,2,2 deterministic=true");
             com.mojang.logging.LogUtils.getLogger().info(

@@ -6519,7 +6519,7 @@ def capture_test_world():
             canopy_branch_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED "
                 "candidateBudget=32 particleBudget=8 arms=4 selection=round-robin-arm-then-farthest "
-                "uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visited"
+                "uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visitedPlusOne"
             )
             if (canopy_branch_marker not in log_after
                     or "buildCanopyAccentSpatialOrder(GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z,\n                GROUND_CANOPY_ACCENT_ARM," not in camera_source
@@ -6535,11 +6535,13 @@ def capture_test_world():
                 return False
             canopy_cursor_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CURSOR_PROGRESS_VERIFIED "
-                "visitedPrefix=true wrap=true fullScanStable=true invalidSafe=true"
+                "visitedPrefix=true wrap=true fullScanStable=true invalidSafe=true "
+                "fairWindowRotation=true completeCandidateCoverage=true legacyStrideCoverage=8"
             )
             if (canopy_cursor_marker not in log_after
                     or "private static int nextCanopyAccentCandidateCursor(int start,int visited,int candidateCount)" not in camera_source
-                    or "int advance=Math.max(1,Math.min(visited,candidateCount));" not in camera_source):
+                    or "int advance=visited>=candidateCount ? candidateCount : Math.max(1,visited+1);" not in camera_source
+                    or "candidateCursorFairnessProfile" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: canopy sampling cursor did not advance past the inspected prefix",flush=True)
                 return False
             canopy_emission_throttle_marker=(
