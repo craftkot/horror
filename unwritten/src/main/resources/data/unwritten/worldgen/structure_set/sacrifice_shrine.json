@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "unwritten:sacrifice_shrine",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 36,
+    "separation": 16,
+    "salt": 29471083,
+    "spread_type": "linear"
+  }
+}

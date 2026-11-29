@@ -46,12 +46,21 @@ jobs:
           assert "minecraft:void_start_platform" in sacrifice["features"][10]
           for name in ("help_shrine", "sacrifice_shrine"):
               feature = json.loads((root / "worldgen" / "feature" / f"{name}.json").read_text())
-              placed = json.loads((root / "worldgen" / "placed_feature" / f"{name}.json").read_text())
+              pool = json.loads((root / "worldgen" / "template_pool" / f"{name}.json").read_text())
+              structure = json.loads((root / "worldgen" / "structure" / f"{name}.json").read_text())
+              structure_set = json.loads((root / "worldgen" / "structure_set" / f"{name}.json").read_text())
+              tag = json.loads((root / "tags" / "worldgen" / "biome" / "has_structure" / f"{name}.json").read_text())
               assert feature == {"type": f"unwritten:{name}"}
-              assert placed["feature"] == f"unwritten:{name}"
+              assert pool["elements"][0]["element"]["element_type"] == "minecraft:feature_pool_element"
+              assert pool["elements"][0]["element"]["feature"] == f"unwritten:{name}"
+              assert structure["type"] == "minecraft:jigsaw" and structure["start_pool"] == f"unwritten:{name}"
+              assert structure["biomes"] == f"#unwritten:has_structure/{name}"
+              assert structure_set["structures"][0]["structure"] == f"unwritten:{name}"
+              assert structure_set["placement"]["type"] == "minecraft:random_spread"
+              assert tag["values"] == [f"unwritten:{'help' if name.startswith('help') else 'sacrifice'}"]
               biome_name = "help" if name.startswith("help") else "sacrifice"
               biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())
-              assert f"unwritten:{name}" in biome["features"][10]
+              assert f"unwritten:{name}" not in biome["features"][10]
           print("Both custom biome/noise/material-rule stacks and the Sacrifice spawn platform are structurally valid.")
           PY
       - run: |

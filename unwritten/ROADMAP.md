@@ -25,7 +25,8 @@ Active development branch: `the-unwritten-26.3`
 ## In progress / not yet integrated
 
 - Test live recovery after death/disconnect/server restart and a missing destination dimension in a dedicated server.
-- Replace reused vanilla structure sets with bespoke Help and Sacrifice structure templates.
+- Custom Help and Sacrifice jigsaw structure sets now generate the mod's procedural shrine pieces; vanilla structure eligibility has been removed from the custom Help biome.
+- Expand the initial single-piece shrine sets into multi-piece bespoke structure pools with tested NBT templates and biome-specific variation.
 - Structure placement checks `mayInteract` for every block before and during placement; test compatibility with common claim mods and add a crash-safe placement journal.
 - Replace temporary husk/chase proxies with custom entities, models, animation and sounds.
 - Optional Essential integration through a supported, local opt-in API.
