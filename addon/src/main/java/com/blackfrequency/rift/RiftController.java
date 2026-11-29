@@ -198,8 +198,8 @@ public final class RiftController {
     // also lets the loaded-only camera preview see fissures from a recovery-beacon pad.
     private static final double FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE = FISSURE_SAMPLE_SPACING*5.0D;
     private static final double FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE = 12.0D;
-    // Allow a modest pitch trade-off when it exposes a longer uninterrupted fissure span.
-    private static final double FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES=8.0D;
+    // Prefer a longer visible fissure span when its camera pitch remains within a 16-degree trade-off.
+    private static final double FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES=16.0D;
     private static final int FISSURE_TARGET_NEIGHBOR_SAMPLE_COUNT=2;
     // The disposable CI pad is perpendicular to the anchor-to-beacon vector.
     // Two empty near rows let the raised player's eye ray enter the beacon instead of passing above it.
@@ -2988,15 +2988,15 @@ public final class RiftController {
             || isBetterFissureTarget(-1.0D,0.0D,false)
             || isBetterFissureTarget(4.0D,Double.NaN,true)
             || !isBetterFissureTarget(4.0D,2,4.0D,0,true)
-            || !isBetterFissureTarget(12.0D,2,4.0D,0,true)
-            || isBetterFissureTarget(12.01D,2,4.0D,0,true)
-            || !isBetterFissureTarget(.5D,0,12.0D,2,true)
+            || !isBetterFissureTarget(20.0D,2,4.0D,0,true)
+            || isBetterFissureTarget(20.01D,2,4.0D,0,true)
+            || !isBetterFissureTarget(.5D,0,20.0D,2,true)
             || isBetterFissureTarget(4.0D,0,4.0D,2,true)
             || isBetterFissureTarget(4.0D,1,4.0D,1,true)
             || isBetterFissureTarget(4.0D,3,4.0D,2,true)
             || isBetterFissureTarget(4.0D,-1,4.0D,0,true)
             || isBetterFissureTarget(4.0D,2,4.0D,3,true)
-            || Math.abs(FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES-8.0D)>1.0E-9D
+            || Math.abs(FISSURE_TARGET_VISIBILITY_TIE_WINDOW_DEGREES-16.0D)>1.0E-9D
             || FISSURE_TARGET_NEIGHBOR_SAMPLE_COUNT!=2
             || !isFissureTargetHorizontalDistance(minimumSquared)
             || !isFissureTargetHorizontalDistance(maximumSquared)
