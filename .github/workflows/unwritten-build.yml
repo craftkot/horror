@@ -61,7 +61,7 @@ jobs:
             printf 'stop\n' >&3
             exec 3>&-
             for _ in $(seq 1 90); do
-              if ! kill -0 "$server_pid" 2>/dev/null; then
+              if ! pgrep -f '[n]et\\.neoforged\\.devlaunch\\.Main' >/dev/null; then
                 wait "$server_pid"
                 rm -f "$pipe"
                 return 0
