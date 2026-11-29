@@ -1298,7 +1298,7 @@ def verify_restoration_particle_source():
             or "hasCanopyAccentCandidate(blockX,blockZ)" not in leaf_accent_body
             or "queueExposedLeafCanopyAccent(level,blockX,blockZ,groundY,arm,cursor)" not in client_source
             or "GROUND_CANOPY_LEAF_ACCENT_PROFILE_VERIFIED" not in client_source
-            or "GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.52D;" not in client_source
+            or "GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.64D;" not in client_source
             or "private static double canopyAccentLeafEdgeOffset(" not in client_source
             or "private static boolean isCanopyAccentLeafEdgeTargetSafe(" not in client_source
             or "level.hasChunk(targetX>>4,targetZ>>4)" not in client_source
@@ -6555,7 +6555,7 @@ def capture_test_world():
                 return False
             leaf_edge_offset_profile_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET_PROFILE_VERIFIED "
-                "maxOffset=0.52 dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true"
+                "maxOffset=0.64 dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true"
             )
             if (leaf_edge_offset_profile_marker not in log_after
                     or "private static boolean isCanopyAccentLeafEdgeTargetWithinRadius(" not in camera_source
@@ -6563,6 +6563,13 @@ def capture_test_world():
                     or "canopyAccentLeafEdgeOffset(cameraDeltaX,cameraDeltaZ,false)" not in camera_source
                     or "GroundMesh mesh=buildSegments(level,worldAnchorX,worldAnchorZ,surfaceReferenceY,camera);" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: camera-facing leaf-edge offset policy was not verified",flush=True)
+                return False
+            leaf_edge_clearance_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CLEARANCE_PROFILE_VERIFIED "
+                "neighborCellClearance=true positiveCell=true negativeCell=true loadedAirOnly=true radiusBounded=true"
+            )
+            if leaf_edge_clearance_marker not in log_after:
+                print("WORLD_CAPTURE_FAIL: canopy accent offset did not retain safe clearance inside the neighboring air cell",flush=True)
                 return False
             leaf_edge_lifted_source_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_LIFTED_SOURCE_PROFILE_VERIFIED "
@@ -6600,7 +6607,7 @@ def capture_test_world():
             lifted_canopy_particle_emitted=leaf_top_particle_emitted or adjacent_lifted_particle_emitted is not None
             leaf_edge_offset_applied=re.search(
                 r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
-                r"applied=(\d+) maxOffset=0\.52 cameraFacing=true loadedAirOnly=true radiusBounded=true",
+                r"applied=(\d+) maxOffset=0\.64 cameraFacing=true loadedAirOnly=true radiusBounded=true",
                 log_after)
             if lifted_canopy_particle_emitted:
                 if not leaf_edge_offset_applied or int(leaf_edge_offset_applied.group(1))<=0:
