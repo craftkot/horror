@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
@@ -163,6 +164,47 @@ public final class DimensionReturnGameTests {
   helper.assertTrue(player.level()==source,"Return must restore the original dimension");
   helper.assertTrue(player.distanceToSqr(original.x(),original.y(),original.z())<1.0,"Return must restore the first origin position");
   helper.succeed();
+ }
+
+
+ @GameTest(template="empty",timeoutTicks=200)
+ public static void helpShrineFeatureBuildsConnectedRooms(GameTestHelper helper){
+  ServerLevel level=helper.getLevel();
+  BlockPos origin=prepareFlatFeatureSite(helper,level);
+  boolean placed=new StoryShrineFeatures.Help().place(level,level.getChunkSource().getGenerator(),RandomSource.create(71L),origin);
+  helper.assertTrue(placed,"Help shrine feature must place on a verified flat site");
+  int blocks=countFeatureBlocks(level,origin);
+  helper.assertTrue(blocks>=150,"Help shrine must generate its connected multi-room layout");
+  helper.succeed();
+ }
+
+ @GameTest(template="empty",timeoutTicks=200)
+ public static void sacrificeShrineFeatureBuildsRitualCourt(GameTestHelper helper){
+  ServerLevel level=helper.getLevel();
+  BlockPos origin=prepareFlatFeatureSite(helper,level);
+  boolean placed=new StoryShrineFeatures.Sacrifice().place(level,level.getChunkSource().getGenerator(),RandomSource.create(97L),origin);
+  helper.assertTrue(placed,"Sacrifice shrine feature must place on a verified flat site");
+  int blocks=countFeatureBlocks(level,origin);
+  helper.assertTrue(blocks>=140,"Sacrifice shrine must generate its ritual court and pylons");
+  helper.succeed();
+ }
+
+ private static BlockPos prepareFlatFeatureSite(GameTestHelper helper,ServerLevel level){
+  BlockPos origin=helper.absolutePos(new BlockPos(8,80,8));
+  int chunkX=origin.getX()>>4,chunkZ=origin.getZ()>>4;
+  level.getChunkSource().getChunk(chunkX,chunkZ,ChunkStatus.FULL,true);
+  for(int x=(chunkX<<4)+1;x<=(chunkX<<4)+14;x++)for(int z=(chunkZ<<4)+1;z<=(chunkZ<<4)+14;z++){
+   level.setBlock(new BlockPos(x,79,z),Blocks.STONE.defaultBlockState(),3);
+   for(int y=80;y<=85;y++)level.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState(),3);
+  }
+  return origin;
+ }
+
+ private static int countFeatureBlocks(ServerLevel level,BlockPos origin){
+  int chunkX=origin.getX()>>4,chunkZ=origin.getZ()>>4,count=0;
+  for(int x=(chunkX<<4)+2;x<=(chunkX<<4)+10;x++)for(int z=(chunkZ<<4)+2;z<=(chunkZ<<4)+10;z++)for(int y=80;y<=84;y++)
+   if(!level.getBlockState(new BlockPos(x,y,z)).isAir())count++;
+  return count;
  }
 
  @GameTest(template="empty",timeoutTicks=200)
