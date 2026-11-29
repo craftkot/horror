@@ -30,6 +30,34 @@ LEAF_EDGE_CAMERA_VERTICAL_LIFT=4.0
 LEAF_EDGE_CAMERA_EYE_HEIGHT=1.62
 LEAF_EDGE_CAMERA_TARGET_HEIGHT=0.5
 
+def canopy_fallback_coverage_valid(profile,horizontal_edge_verified,vertical_edge_verified):
+    if profile not in {"normal","sparse","green-phase"}:
+        return False
+    if not (horizontal_edge_verified or vertical_edge_verified):
+        return False
+    # The normal dense-canopy fixture must exercise the vertical path.
+    # Sparse and green-phase fixtures may validly clear the camera-facing air cell.
+    return profile!="normal" or vertical_edge_verified
+
+
+def verify_canopy_fallback_coverage_policy():
+    cases=(
+        ("normal",True,True,True),
+        ("normal",True,False,False),
+        ("normal",False,True,True),
+        ("sparse",True,False,True),
+        ("sparse",False,True,True),
+        ("sparse",False,False,False),
+        ("green-phase",True,False,True),
+        ("green-phase",False,True,True),
+        ("green-phase",False,False,False),
+        ("unknown",True,True,False),
+    )
+    for profile,horizontal,vertical,expected in cases:
+        if canopy_fallback_coverage_valid(profile,horizontal,vertical)!=expected:
+            raise RuntimeError("BLACK FREQUENCY canopy fallback coverage policy regression")
+    print("CANOPY_FALLBACK_COVERAGE_POLICY_VERIFIED normalRequiresVertical=true sparseAllowsHorizontal=true greenAllowsHorizontal=true safePathRequired=true",flush=True)
+
 DEFERRED_RESTORE_RADIUS=48
 DEFERRED_RENDER_DISTANCE=4
 # Minecraft 1.20.1 clamps Simulation Distance to [5, 33]; 2 is rejected by Options.
@@ -6670,12 +6698,18 @@ def capture_test_world():
                 log_after)
             horizontal_edge_verified=leaf_edge_offset_applied is not None and int(leaf_edge_offset_applied.group(1))>0
             vertical_edge_verified=vertical_fallback_applied is not None and int(vertical_fallback_applied.group(1))>0
+            verify_canopy_fallback_coverage_policy()
+            fallback_profile=(
+                "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
+                else "green-phase" if os.environ.get("BF_TEST_GREEN_PHASE_PREVIEW")=="1"
+                else "normal"
+            )
             if lifted_canopy_particle_emitted:
-                if os.environ.get("BF_ISOLATED_TEST")=="1" and not vertical_edge_verified:
-                    print("WORLD_CAPTURE_FAIL: deterministic canopy fixture did not exercise the same-column vertical fallback",flush=True)
-                    return False
-                if not (horizontal_edge_verified or vertical_edge_verified):
-                    print("WORLD_CAPTURE_FAIL: lifted canopy motes had neither a camera-facing edge cell nor a safe vertical air-cell fallback",flush=True)
+                if not canopy_fallback_coverage_valid(
+                        fallback_profile,horizontal_edge_verified,vertical_edge_verified):
+                    print("WORLD_CAPTURE_FAIL: canopy fixture did not exercise a safe fallback required by its profile",
+                          {"profile":fallback_profile,"horizontal":horizontal_edge_verified,
+                           "vertical":vertical_edge_verified},flush=True)
                     return False
                 print("WORLD_CAPTURE: lifted-canopy clearance path was exercised",flush=True)
             elif horizontal_edge_verified or vertical_edge_verified:
