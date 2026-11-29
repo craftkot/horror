@@ -4,6 +4,9 @@ on:
     branches: [the-unwritten-26.3]
     paths: ['unwritten/**', '.github/workflows/unwritten-build.yml']
   workflow_dispatch:
+concurrency:
+  group: unwritten-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
