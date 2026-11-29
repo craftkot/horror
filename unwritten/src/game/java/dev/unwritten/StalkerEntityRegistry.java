@@ -33,7 +33,7 @@ final class StalkerEntityRegistry {
  private static final class ClientEvents {
   @SubscribeEvent
   static void renderers(EntityRenderersEvent.RegisterRenderers event){
-   event.registerEntityRenderer(STALKER.get(),net.minecraft.client.renderer.entity.HuskRenderer::new);
+   event.registerEntityRenderer(STALKER.get(),StalkerRenderer::new);
   }
  }
  private StalkerEntityRegistry(){}
