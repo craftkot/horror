@@ -1357,7 +1357,7 @@ def verify_restoration_particle_source():
             or "hasCanopyAccentCandidate(blockX,blockZ)" not in leaf_accent_body
             or "queueExposedLeafCanopyAccent(level,blockX,blockZ,groundY,arm,cursor)" not in client_source
             or "GROUND_CANOPY_LEAF_ACCENT_PROFILE_VERIFIED" not in client_source
-            or "GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.8D;" not in client_source
+            or "GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.1D;" not in client_source
             or "private static double canopyAccentLeafEdgeOffset(" not in client_source
             or "private static boolean isCanopyAccentLeafEdgeTargetSafe(" not in client_source
             or "level.hasChunk(targetX>>4,targetZ>>4)" not in client_source
@@ -6707,7 +6707,7 @@ def capture_test_world():
                 return False
             leaf_edge_offset_profile_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET_PROFILE_VERIFIED "
-                "maxOffset=0.8 dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true"
+                "maxOffset=1.1 dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true"
             )
             if (leaf_edge_offset_profile_marker not in log_after
                     or "private static boolean isCanopyAccentLeafEdgeTargetWithinRadius(" not in camera_source
