@@ -954,8 +954,9 @@ public final class RiftClientState {
             new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         // Vanilla's transition dust animates each mote from a bright violet core to a deep purple edge.
         // Reuse one immutable-by-convention option; the per-rebuild particle budget remains eight.
-        private static final Vector3f GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.62F,.26F,1.0F);
-        private static final Vector3f GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.20F,.04F,.46F);
+        // Raise the violet midtones slightly so leaf-top accents remain distinct over dark foliage.
+        private static final Vector3f GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.72F,.30F,1.0F);
+        private static final Vector3f GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.24F,.045F,.56F);
         private static final DustColorTransitionOptions GROUND_CANOPY_ACCENT_DUST=
             new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR,
                 GROUND_CANOPY_ACCENT_PARTICLE_SCALE);
@@ -3787,7 +3788,15 @@ public final class RiftClientState {
             boolean particleColorTransitionProfile=
                 isCanopyAccentTransitionColorValid(GROUND_CANOPY_ACCENT_START_COLOR)
                 && isCanopyAccentTransitionColorValid(GROUND_CANOPY_ACCENT_END_COLOR)
-                && !GROUND_CANOPY_ACCENT_START_COLOR.equals(GROUND_CANOPY_ACCENT_END_COLOR);
+                && GROUND_CANOPY_ACCENT_START_COLOR.x>=.70F
+                && GROUND_CANOPY_ACCENT_START_COLOR.y>=.28F
+                && GROUND_CANOPY_ACCENT_START_COLOR.z==1.0F
+                && GROUND_CANOPY_ACCENT_END_COLOR.x>=.22F
+                && GROUND_CANOPY_ACCENT_END_COLOR.y>=.04F
+                && GROUND_CANOPY_ACCENT_END_COLOR.z>=.50F
+                && GROUND_CANOPY_ACCENT_START_COLOR.x>GROUND_CANOPY_ACCENT_END_COLOR.x
+                && GROUND_CANOPY_ACCENT_START_COLOR.y>GROUND_CANOPY_ACCENT_END_COLOR.y
+                && GROUND_CANOPY_ACCENT_START_COLOR.z>GROUND_CANOPY_ACCENT_END_COLOR.z;
             boolean foliageClearanceProfile=particleOffsetBounded
                 && Math.abs((plantTop-70.8D)-GROUND_CANOPY_ACCENT_VERTICAL_OFFSET)<1.0E-9D
                 && Math.abs(groundSurfaceOffset(1.0D,Double.NaN)-1.0D)<1.0E-9D
@@ -4167,6 +4176,8 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS,GROUND_CANOPY_ACCENT_HORIZONTAL_SPEED);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_COLOR_TRANSITION_VERIFIED brightVioletToDeepViolet=true cachedOptions=true perParticleUpdate=true budgetUnchanged=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VIOLET_CONTRAST_PROFILE_VERIFIED start=0.72,0.30,1.0 end=0.24,0.045,0.56 startBrighter=true bounded=true cachedOptions=true budgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED offset={} particleScale={} liftedParticleScale={} baseRibbonUnchanged=true bounded=true",
                 GROUND_CANOPY_ACCENT_VERTICAL_OFFSET,GROUND_CANOPY_ACCENT_PARTICLE_SCALE,
