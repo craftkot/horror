@@ -1548,11 +1548,22 @@ def verify_restoration_particle_source():
     canopy_guard_start=source.find("private static void verifyFissureCanopyTraversal(")
     canopy_guard_end=source.find("\n    private static",canopy_guard_start+1)
     canopy_guard=source[canopy_guard_start:canopy_guard_end] if canopy_guard_start>=0 and canopy_guard_end>canopy_guard_start else ""
+    height_guard_start=source.find("private static boolean isFissureSurfaceSearchStartValid(")
+    height_guard_end=source.find("\n    private static void verifyFissureSurfaceSearchStart",height_guard_start+1)
+    height_guard=source[height_guard_start:height_guard_end] if height_guard_start>=0 and height_guard_end>height_guard_start else ""
     fissure_preflight_end=fissure_emitter.find("findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)")
     fissure_preflight=fissure_emitter[:fissure_preflight_end] if fissure_preflight_end>=0 else ""
     border_guard=ground_sampler.find("isFissureColumnInsideWorldBorder(level.getWorldBorder(),x,z,level.getMinBuildHeight(),cursor)")
     chunk_guard=ground_sampler.find("!level.hasChunk(x>>4,z>>4)")
+    height_preflight=ground_sampler.find("if(!isFissureSurfaceSearchStartValid(y,min,max)) return false;")
+    surface_scan=ground_sampler.find("for(int depth=0;depth<FISSURE_SURFACE_SEARCH_DEPTH")
     if (radius_helper_start<0 or radius_helper_end<0
+            or height_guard_start<0 or height_guard_end<0
+            or "return (long)surfaceY>(long)minBuildHeight+1L && surfaceY<maxBuildHeight;" not in height_guard
+            or height_preflight<0 or surface_scan<0 or height_preflight>surface_scan
+            or "int min=level.getMinBuildHeight();\n        int max=level.getMaxBuildHeight();\n        int y=level.getHeight(FISSURE_SURFACE_HEIGHTMAP,x,z);" not in ground_sampler
+            or "verifyFissureSurfaceSearchStart();" not in canopy_guard
+            or "SURFACE_FISSURE_HEIGHT_RANGE_PREFLIGHT_VERIFIED" not in source
             or "Math.abs(dx)>radius || Math.abs(dz)>radius" not in radius_helper
             or "return dx*dx+dz*dz<=radius*radius;" not in radius_helper
             or "verifyFissureSampleRadiusGuard();" not in canopy_guard
@@ -1600,6 +1611,7 @@ def verify_restoration_particle_source():
         raise RuntimeError("BLACK FREQUENCY canopy traversal must skip only vertical trunks/leaves within the bounded surface scan and reject out-of-border columns before chunk reads")
     print("WORLD_CAPTURE: leaf-inclusive heightmap feeds bounded canopy traversal while preserving roof occlusion",flush=True)
     print("WORLD_CAPTURE: fissure surface sampling rejects out-of-border columns before loaded-chunk reads",flush=True)
+    print("WORLD_CAPTURE: invalid heightmap starts are rejected before bounded block-state scans",flush=True)
     pad_start=source.find('if(playerInteractionTest && Boolean.getBoolean("blackfrequency.ciNaturalBeaconTest"))')
     pad_end=source.find("} else if(playerInteractionTest)",pad_start+1)
     pad_body=source[pad_start:pad_end] if pad_start>=0 and pad_end>pad_start else ""
