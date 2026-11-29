@@ -2284,6 +2284,28 @@ public final class RiftController {
     // Prefer a canopy-clear edge mote when an arm exits foliage. Within the same
     // exposure class keep the furthest valid sample; a fully covered arm falls back
     // to its furthest valid terrain sample without piercing the canopy.
+    private static boolean isFissureSampleWithinRadius(int sampleX,int sampleZ,int originX,int originZ) {
+        long dx=(long)sampleX-originX;
+        long dz=(long)sampleZ-originZ;
+        long radius=RADIUS;
+        if(Math.abs(dx)>radius || Math.abs(dz)>radius) return false;
+        return dx*dx+dz*dz<=radius*radius;
+    }
+
+    private static void verifyFissureSampleRadiusGuard() {
+        boolean center=isFissureSampleWithinRadius(0,0,0,0);
+        boolean boundary=isFissureSampleWithinRadius(RADIUS,0,0,0);
+        boolean outside=!isFissureSampleWithinRadius(RADIUS+1,0,0,0);
+        boolean diagonalRejected=!isFissureSampleWithinRadius(RADIUS,RADIUS,0,0);
+        boolean negativeBoundary=isFissureSampleWithinRadius(-RADIUS,0,0,0);
+        boolean extremeRejected=!isFissureSampleWithinRadius(Integer.MAX_VALUE,Integer.MIN_VALUE,
+            Integer.MIN_VALUE,Integer.MAX_VALUE);
+        if(!(center && boundary && outside && diagonalRejected && negativeBoundary && extremeRejected))
+            throw new IllegalStateException("BLACK FREQUENCY fissure radius preflight regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_RADIUS_PREFLIGHT_VERIFIED radius={} center=true boundary=true outsideRejected=true diagonalRejected=true negativeBoundary=true extremeRejected=true",
+            RADIUS);
+    }
+
     private static boolean shouldReplaceFissureEdgeCandidate(int segment,int currentSegment,
             boolean sampleCanopyCovered,boolean currentCanopyCovered) {
         if(segment<=0 || segment>FISSURE_SEGMENTS_PER_ARM) return false;
@@ -2436,6 +2458,7 @@ public final class RiftController {
         rejectedSample.particleY=65.10D;
         boolean nullLevelRejected=!findFissureGroundSample(null,0,0,null,rejectedSample)
             && rejectedSample.isEmpty();
+        verifyFissureSampleRadiusGuard();
         if(!(borderInside && borderOutsideRejected && nullCursorRejected && nullLevelRejected
             && surfaceFirstColumnStart && legacyColumnStart))
             throw new IllegalStateException("CI fissure world-border sampling guard regression");
@@ -2783,12 +2806,8 @@ public final class RiftController {
                 double pz=s.z+.5+sample.forwardZ()+sample.bendZ();
                 int blockX=(int)Math.floor(px);
                 int blockZ=(int)Math.floor(pz);
-                long dx=blockX-(long)s.x;
-                long dz=blockZ-(long)s.z;
-                cursor.set(blockX,level.getMinBuildHeight(),blockZ);
-                if(dx*dx+dz*dz>(long)RADIUS*RADIUS
-                    || !level.getWorldBorder().isWithinBounds(cursor)
-                    || !level.hasChunk(blockX>>4,blockZ>>4)) continue;
+                if(!isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)) continue;
+                // The sampler owns world-border and loaded-chunk preflight; do not probe both twice.
                 if(!findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)
                     || groundSample.surfaceY>=level.getMaxBuildHeight()) continue;
                 double particleY=groundSample.particleY;
