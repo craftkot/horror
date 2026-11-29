@@ -49,21 +49,13 @@ final class RitualStructures {
   return level.noCollision(box);
  }
  private static boolean place(ServerPlayer p,ServerLevel level,BlockPos origin,int direction){
-  var placed=new ArrayList<Placement>();
+  var plan=new ArrayList<Placement>();
   for(var c:HelpCorridor.cells()){
    var pos=at(origin,c.x(),c.y(),c.z(),direction);
    var state=(c.material()==HelpCorridor.Material.STONE?Blocks.COBBLED_DEEPSLATE:Blocks.REDSTONE_TORCH).defaultBlockState();
-   if(!mayEdit(p,level,pos)||!level.getBlockState(pos).isAir()||!state.canSurvive(level,pos)||!level.setBlock(pos,state,3)){
-    // Only revert our exact blocks, never overwrite a change made by another handler.
-    for(int i=placed.size()-1;i>=0;i--){
-     var old=placed.get(i);
-     if(level.getBlockState(old.pos()).equals(old.state()))level.setBlock(old.pos(),Blocks.AIR.defaultBlockState(),3);
-    }
-    return false;
-   }
-   placed.add(new Placement(pos,state));
+   plan.add(new Placement(pos,state));
   }
-  return true;
+  return placePlan(p,level,plan);
  }
  static Optional<BlockPos> trySacrifice(ServerPlayer p){
   var level=p.level();
@@ -109,17 +101,19 @@ final class RitualStructures {
   return level.players().stream().noneMatch(other->box.inflate(8).contains(other.position()))&&level.noCollision(box);
  }
  private static boolean placePlan(ServerPlayer p,ServerLevel level,List<Placement> plan){
+  var journal=StructurePlacementJournal.begin(level).orElse(null);
+  if(journal==null)return false;
   var done=new ArrayList<Placement>();
   for(var cell:plan){
-   if(!mayEdit(p,level,cell.pos())||!level.getBlockState(cell.pos()).isAir()||!cell.state().canSurvive(level,cell.pos())||!level.setBlock(cell.pos(),cell.state(),3)){
-    for(int i=done.size()-1;i>=0;i--){
-     var old=done.get(i);
-     // Wall, bar and dust connections update their properties as adjacent pieces are added.
-     if(level.getBlockState(old.pos()).is(old.state().getBlock()))level.setBlock(old.pos(),Blocks.AIR.defaultBlockState(),3);
-    }
+   if(!mayEdit(p,level,cell.pos())||!level.getBlockState(cell.pos()).isAir()||!cell.state().canSurvive(level,cell.pos())||!journal.record(cell.pos(),cell.state())||!level.setBlock(cell.pos(),cell.state(),3)){
+    journal.rollback(level);
     return false;
    }
    done.add(cell);
+  }
+  if(!journal.commit(level)){
+   journal.rollback(level);
+   return false;
   }
   return true;
  }

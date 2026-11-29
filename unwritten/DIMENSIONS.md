@@ -24,4 +24,4 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 - `/unwritten enter help` and `/unwritten enter sacrifice` are operator-only test commands. `/unwritten return` remains available to a player holding a saved anchor.
 
 ## Structure implementation boundary
-The jigsaw pools currently contain feature-pool elements that call the mod's custom procedural features. They do not yet use hand-authored NBT structure templates or multi-piece jigsaw connections. The features place only into bounded, flat, air-clear sites and roll back partial placements if a block cannot be placed.
+The jigsaw pools currently contain feature-pool elements that call the mod's custom procedural features. They do not yet use hand-authored NBT structure templates or multi-piece jigsaw connections. The features place only into bounded, flat, air-clear sites and roll back partial placements if a block cannot be placed. Player-triggered Help corridors and Sacrifice altars use a disk-backed write-ahead journal; startup recovery removes only matching blocks from an interrupted placement and preserves unrelated edits.

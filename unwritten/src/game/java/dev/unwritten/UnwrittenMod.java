@@ -60,6 +60,7 @@ public final class UnwrittenMod {
         modBus.addListener(SkinPayload::register);
         NeoForge.EVENT_BUS.addListener(returns::registerCommands);
         NeoForge.EVENT_BUS.addListener(dimensions::registerCommands);
+        NeoForge.EVENT_BUS.addListener(StructurePlacementJournal::recover);
         NeoForge.EVENT_BUS.addListener(dimensions::onServerStarted);
         NeoForge.EVENT_BUS.addListener(dimensions::onLogout);
         NeoForge.EVENT_BUS.addListener(narrative::onLogout);
