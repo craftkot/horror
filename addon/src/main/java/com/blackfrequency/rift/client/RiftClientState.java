@@ -908,6 +908,8 @@ public final class RiftClientState {
         // The extra 0.14-block clearance remains bounded by loaded-air, world-border, and 48-block radius guards.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=.64D;
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_MIN_CLEARANCE=.12D;
+        // If both camera-facing air cells are blocked, lift the same mote into the next loaded air cell.
+        private static final double GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT=1.05D;
         // Only try the secondary camera-facing axis when it still has a meaningful forward component.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO=.25D;
         private static final int CANOPY_ACCENT_LEAF_EDGE_NO_FALLBACK=0;
@@ -1004,6 +1006,7 @@ public final class RiftClientState {
         private static boolean canopyAccentEmissionLogged;
         private static boolean canopyAccentLeafEdgeOffsetLogged;
         private static boolean canopyAccentLeafEdgeFallbackRuntimeLogged;
+        private static boolean canopyAccentVerticalFallbackRuntimeLogged;
         private static boolean sampleCacheReuseLogged;
         private static boolean surfaceSearchProfileLogged;
         private static net.minecraft.client.multiplayer.ClientLevel cachedLevel;
@@ -3214,6 +3217,15 @@ public final class RiftClientState {
                 (int)targetZValue,worldAnchorX,worldAnchorZ);
         }
 
+        // A blocked horizontal edge gets one vertical alternative in the same column.
+        // The extra lift remains inside the existing 24-block canopy envelope.
+        private static double canopyAccentVerticalClearanceFallbackY(double groundY,double accentY) {
+            if(!Double.isFinite(groundY) || !Double.isFinite(accentY)) return Double.NaN;
+            double fallbackY=accentY+GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT;
+            return Double.isFinite(fallbackY) && fallbackY>accentY
+                && isCanopyAccentHeightWithinBounds(groundY,fallbackY) ? fallbackY : Double.NaN;
+        }
+
         private static boolean canopyAccentCandidateInsideExpandedSegmentBounds(double x,double z,
                 GroundPoint a,GroundPoint b) {
             if(a==null || b==null || !Double.isFinite(x) || !Double.isFinite(z)
@@ -3364,6 +3376,7 @@ public final class RiftClientState {
             int leafEdgeFallbackAttempts=0;
             int leafEdgeAlternateAttempts=0;
             int leafEdgeAlternateApplied=0;
+            int leafEdgeVerticalFallbacksApplied=0;
             int leafEdgeFallbacksApplied=0;
             for(int offset=0;offset<orderedCount
                 && groundCanopyAccentParticlesEmitted<GROUND_CANOPY_ACCENT_PARTICLE_BUDGET;offset++) {
@@ -3463,6 +3476,17 @@ public final class RiftClientState {
                             particleZ+=leafEdgeOffsetZ;
                             leafEdgeOffsetsApplied++;
                             if(leafEdgeFallbackUsed) leafEdgeFallbacksApplied++;
+                        } else {
+                            double verticalFallbackY=canopyAccentVerticalClearanceFallbackY(groundY,accentY);
+                            if(Double.isFinite(verticalFallbackY)) {
+                                double targetYValue=Math.floor(verticalFallbackY);
+                                if(targetYValue>=Integer.MIN_VALUE && targetYValue<=Integer.MAX_VALUE
+                                    && isCanopyAccentLeafEdgeTargetSafe(level,x,(int)targetYValue,z,
+                                        worldAnchorX,worldAnchorZ)) {
+                                    accentY=verticalFallbackY;
+                                    leafEdgeVerticalFallbacksApplied++;
+                                }
+                            }
                         }
                     }
                 }
@@ -3511,6 +3535,13 @@ public final class RiftClientState {
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_RUNTIME attempts={} alternateAttempts={} alternateApplied={} applied={} cameraFacing=true loadedAirOnly=true radiusBounded=true",
                     leafEdgeFallbackAttempts,leafEdgeAlternateAttempts,leafEdgeAlternateApplied,leafEdgeFallbacksApplied);
                 canopyAccentLeafEdgeFallbackRuntimeLogged=true;
+            }
+            if(VERIFY_GROUND_MESH_PROFILES && !canopyAccentVerticalFallbackRuntimeLogged
+                && leafEdgeVerticalFallbacksApplied>0) {
+                com.mojang.logging.LogUtils.getLogger().info(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_RUNTIME applied={} lift={} sameColumn=true loadedAirOnly=true radius=48 heightBounded=true",
+                    leafEdgeVerticalFallbacksApplied,GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT);
+                canopyAccentVerticalFallbackRuntimeLogged=true;
             }
             return leafEdgeOffsetsApplied;
         }
@@ -3978,6 +4009,13 @@ public final class RiftClientState {
                     || diagonalFallbackCellZ!=diagonalAlternateCellZ)
                 && (diagonalPrimaryCellX!=diagonalAlternateCellX
                     || diagonalPrimaryCellZ!=diagonalAlternateCellZ);
+            double verticalFallbackProfileY=canopyAccentVerticalClearanceFallbackY(64.1D,71.74D);
+            boolean leafEdgeVerticalFallbackProfile=Double.isFinite(verticalFallbackProfileY)
+                && Math.abs(verticalFallbackProfileY-72.79D)<1.0E-9D
+                && isCanopyAccentHeightWithinBounds(64.1D,verticalFallbackProfileY)
+                && Double.isNaN(canopyAccentVerticalClearanceFallbackY(64.1D,87.1D))
+                && Double.isNaN(canopyAccentVerticalClearanceFallbackY(Double.NaN,71.74D))
+                && Double.isNaN(canopyAccentVerticalClearanceFallbackY(64.1D,Double.POSITIVE_INFINITY));
             boolean plantCollisionShapePrefilterProfile=
                 isCanopyAccentPlantCandidate(net.minecraft.world.level.block.Blocks.DANDELION.defaultBlockState())
                 && isCanopyAccentPlantCandidate(net.minecraft.world.level.block.Blocks.TALL_GRASS.defaultBlockState())
@@ -4168,6 +4206,7 @@ public final class RiftClientState {
                 && plantClearanceProfile && leafAccentClearanceProfile && foliageVisibilityProfile && leafEdgeOffsetProfile
                 && leafEdgeClearanceProfile
                 && leafEdgeLiftedSourceProfile && leafEdgeFallbackProfile && leafEdgeAlternateCellProfile
+                && leafEdgeVerticalFallbackProfile
                 && plantCollisionShapePrefilterProfile && vanillaDoublePlantProfile
                 && leafSurfaceScanProfile && heightmapTopNormalizationProfile
                 && Math.abs(plantTop-71.20D)<1.0E-9D
@@ -4273,6 +4312,9 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_CELL_PROFILE_VERIFIED cameraDelta=-8,-8 primaryDistinct=true firstFallbackDistinct=true alternateDistinct=true cameraFacing=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_PROFILE_VERIFIED lift={} sameColumn=true loadedAirOnly=true radiusBounded=true heightBounded=true invalidRejected=true",
+                GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_HEADROOM_POLICY_VERIFIED airOnlyOrLiftedBush=true leavesRejected=true plantsBounded=true fluidsRejected=true solidRejected=true ribbonStillAllowed=true");
             com.mojang.logging.LogUtils.getLogger().info(
@@ -5414,6 +5456,7 @@ public final class RiftClientState {
             canopyAccentBuildProfileLogged=false;
             canopyAccentEmissionLogged=false;
             canopyAccentLeafEdgeFallbackRuntimeLogged=false;
+            canopyAccentVerticalFallbackRuntimeLogged=false;
             groundCanopyAccentLiftedLoggedCount=0;
             canopyAccentFixtureSampleLogged=false;
             groundCanopyAccentCandidateCount=0;
