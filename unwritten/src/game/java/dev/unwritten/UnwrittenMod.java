@@ -16,6 +16,7 @@ import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.commands.Commands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -28,6 +29,9 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.testframework.conf.FrameworkConfiguration;
+import net.neoforged.testframework.impl.MutableTestFramework;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -40,6 +44,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 public final class UnwrittenMod {
     private Path stateDirectory;
     private final Map<UUID, PlayerStateStore.State> sessions = new HashMap<>();
+    private final MutableTestFramework testFramework;
     private int ticks;
     private final Apparitions apparitions = new Apparitions();
     private final LocalAnomalies anomalies = new LocalAnomalies();
@@ -52,7 +57,14 @@ public final class UnwrittenMod {
     private final SocialAnomalies social = new SocialAnomalies();
     private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save);
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
-    public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus) {
+    public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus, ModContainer modContainer) {
+        testFramework = FrameworkConfiguration.builder(Identifier.fromNamespaceAndPath("unwritten", "tests")).build().create();
+        testFramework.init(modBus, modContainer);
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> {
+            var node = Commands.literal("unwritten_tests");
+            testFramework.registerCommands(node);
+            event.getDispatcher().register(node);
+        });
         WorldgenFeatureRegistry.register(modBus);
         StalkerEntityRegistry.register(modBus);
         modBus.addListener(SocialPayload::register);
