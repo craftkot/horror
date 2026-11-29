@@ -3848,7 +3848,7 @@ public final class RiftClientState {
                 && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.00F
                 && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.10F
                 && GROUND_CANOPY_ACCENT_PARTICLE_BUDGET==8
-                && GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET==12
+                && GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET==32
                 && Math.abs(GROUND_CANOPY_ACCENT_VERTICAL_OFFSET
                     +GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET-.74D)<1.0E-9D;
             double eastLeafEdgeX=canopyAccentLeafEdgeOffset(8.0D,0.0D,true);
