@@ -103,13 +103,11 @@ final class RitualStructures {
  private static boolean placePlan(ServerPlayer p,ServerLevel level,List<Placement> plan){
   var journal=StructurePlacementJournal.begin(level).orElse(null);
   if(journal==null)return false;
-  var done=new ArrayList<Placement>();
   for(var cell:plan){
    if(!mayEdit(p,level,cell.pos())||!level.getBlockState(cell.pos()).isAir()||!cell.state().canSurvive(level,cell.pos())||!journal.record(cell.pos(),cell.state())||!level.setBlock(cell.pos(),cell.state(),3)){
     journal.rollback(level);
     return false;
    }
-   done.add(cell);
   }
   if(!journal.commit(level)){
    journal.rollback(level);

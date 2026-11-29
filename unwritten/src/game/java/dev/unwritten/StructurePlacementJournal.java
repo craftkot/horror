@@ -136,7 +136,8 @@ final class StructurePlacementJournal {
    if(expected==null||expected==Blocks.AIR)continue;
    BlockPos pos=new BlockPos(x,y,z);
    level.getChunkSource().getChunk(x>>4,z>>4,ChunkStatus.FULL,true);
-   if(level.getBlockState(pos).is(expected))level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+   String actual=BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
+   if(StructurePlacementJournalPolicy.shouldRollback(actual,id.toString()))level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
   }
  }
 
