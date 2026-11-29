@@ -1542,9 +1542,25 @@ def verify_restoration_particle_source():
     target_start=source.find("private static FissureTarget findVisibleFissureTarget(")
     target_end=source.find("\n    // Run after ordinary explosion modifiers",target_start+1)
     target_body=source[target_start:target_end] if target_start>=0 and target_end>target_start else ""
+    radius_helper_start=source.find("private static boolean isFissureSampleWithinRadius(")
+    radius_helper_end=source.find("\n    private static void verifyFissureSampleRadiusGuard",radius_helper_start+1)
+    radius_helper=source[radius_helper_start:radius_helper_end] if radius_helper_start>=0 and radius_helper_end>radius_helper_start else ""
+    canopy_guard_start=source.find("private static void verifyFissureCanopyTraversal(")
+    canopy_guard_end=source.find("\n    private static",canopy_guard_start+1)
+    canopy_guard=source[canopy_guard_start:canopy_guard_end] if canopy_guard_start>=0 and canopy_guard_end>canopy_guard_start else ""
+    fissure_preflight_end=fissure_emitter.find("findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)")
+    fissure_preflight=fissure_emitter[:fissure_preflight_end] if fissure_preflight_end>=0 else ""
     border_guard=ground_sampler.find("isFissureColumnInsideWorldBorder(level.getWorldBorder(),x,z,level.getMinBuildHeight(),cursor)")
     chunk_guard=ground_sampler.find("!level.hasChunk(x>>4,z>>4)")
-    if ("if(result==null) return false;\n        result.clear();\n        if(level==null || cursor==null) return false;" not in ground_sampler
+    if (radius_helper_start<0 or radius_helper_end<0
+            or "Math.abs(dx)>radius || Math.abs(dz)>radius" not in radius_helper
+            or "return dx*dx+dz*dz<=radius*radius;" not in radius_helper
+            or "verifyFissureSampleRadiusGuard();" not in canopy_guard
+            or "SURFACE_FISSURE_RADIUS_PREFLIGHT_VERIFIED" not in source
+            or "isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)" not in fissure_preflight
+            or "level.hasChunk(" in fissure_preflight
+            or "getWorldBorder()" in fissure_preflight
+            or "if(result==null) return false;\n        result.clear();\n        if(level==null || cursor==null) return false;" not in ground_sampler
             or "BlockState support=level.getBlockState(cursor);" not in ground_sampler
             or "if(isFissureGroundSupport(support,level,cursor)) {" not in ground_sampler
             or "private static boolean hasFullFissureSupportTop(" not in source
