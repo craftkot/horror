@@ -107,6 +107,7 @@ jobs:
             return 1
           }
           run_server /tmp/unwritten-server-seed.log \
+            'forceload add 0 0' \
             'setblock 0 200 0 minecraft:stone' \
             'setblock 1 200 0 minecraft:stone' \
             'setblock 2 200 0 minecraft:stone' \
