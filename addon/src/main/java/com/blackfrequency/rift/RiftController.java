@@ -4888,6 +4888,10 @@ public final class RiftController {
             || accountedTerminal.skippedOccupied!=1 || accountedTerminal.isDirty()
             || !recoverySnapshotsFullyAccounted(2,1,1,0)
             || recoverySnapshotsFullyAccounted(2,1,0,0)
+            // All individual outcomes can be in range while their combined total is still impossible.
+            || recoverySnapshotsFullyAccounted(2,1,1,1)
+            // A non-zero outcome cannot be attached to an empty retained queue.
+            || recoverySnapshotsFullyAccounted(0,0,1,0)
             || recoverySnapshotsFullyAccounted(-1,1,2,0)
             || recoverySnapshotsFullyAccounted(1,-1,2,0)
             || recoverySnapshotsFullyAccounted(1,2,-1,0)
@@ -4910,6 +4914,7 @@ public final class RiftController {
         LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_CURSOR_REPAIR_PERSISTENCE_VERIFIED indexClamped=true scanClamped=true dirty=true roundTrip=true validUnchanged=true malformedIndexType=true malformedScanType=true malformedCenterOutType=true missingCenterOutIndex=true");
         LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_TERMINAL_CURSOR_PENDING_SNAPSHOT_RECOVERY_VERIFIED pendingReplayed=true accountedTerminalPreserved=true countersReset=true dirty=true roundTrip=true");
         LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_SNAPSHOT_ACCOUNTING_BOUNDS_VERIFIED valid=true incompleteRejected=true negativeCountersRejected=true excessiveCounterRejected=true queueCapEnforced=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST RESTORE_SNAPSHOT_ACCOUNTING_OVERCOUNT_GUARD_VERIFIED withinBoundsOvercountRejected=true emptyQueueOutcomeRejected=true");
     }
 
     private static void verifyDuplicateRecoverySnapshotQuarantine() {
