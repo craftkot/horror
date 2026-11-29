@@ -40,7 +40,7 @@ final class DimensionTravelManager {
  }
  void registerCommands(RegisterCommandsEvent event){
   event.getDispatcher().register(Commands.literal("unwritten")
-   .then(Commands.literal("enter").requires(source->source.hasPermission(2))
+   .then(Commands.literal("enter").requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
     .then(Commands.literal("help").executes(ctx->ctx.getSource().getEntity() instanceof ServerPlayer player?commandEnter(player,"help"):0))
     .then(Commands.literal("sacrifice").executes(ctx->ctx.getSource().getEntity() instanceof ServerPlayer player?commandEnter(player,"sacrifice"):0))));
  }
