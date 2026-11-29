@@ -3629,12 +3629,17 @@ public final class RiftClientState {
                 && !isCanopyAccentHeightWithinBounds(64.1D,88.100001D)
                 && !isCanopyAccentHeightWithinBounds(64.1D,canopyAccentParticleY(87,1.0D))
                 && !isCanopyAccentHeightWithinBounds(Double.NaN,leafTop);
-            boolean heightmapPrefilterProfile=
-                !canopyAccentHeightmapMayContainValidLeafAccent(64.1D,64)
+            // Derive the exact inclusive/exclusive boundary from the current leaf lift.
+            // A fixed 64.65 fixture became stale when the leaf-top offset moved from 0.25 to 0.34.
+            double heightmapBoundaryGroundY=89.0D-1.0D
+                +GROUND_CANOPY_ACCENT_VERTICAL_OFFSET+GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET
+                -GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND;
+            boolean heightmapPrefilterProfile=Double.isFinite(heightmapBoundaryGroundY)
+                && !canopyAccentHeightmapMayContainValidLeafAccent(64.1D,64)
                 && canopyAccentHeightmapMayContainValidLeafAccent(64.1D,68)
                 && canopyAccentHeightmapMayContainValidLeafAccent(64.26D,81)
-                && canopyAccentHeightmapMayContainValidLeafAccent(64.650001D,89)
-                && !canopyAccentHeightmapMayContainValidLeafAccent(64.649999D,89)
+                && canopyAccentHeightmapMayContainValidLeafAccent(heightmapBoundaryGroundY+1.0E-6D,89)
+                && !canopyAccentHeightmapMayContainValidLeafAccent(heightmapBoundaryGroundY-1.0E-6D,89)
                 && !canopyAccentHeightmapMayContainValidLeafAccent(64.1D,89)
                 && !canopyAccentHeightmapMayContainValidLeafAccent(Double.NaN,68)
                 && !canopyAccentHeightmapMayContainValidLeafAccent(64.1D,Integer.MIN_VALUE)
@@ -4153,6 +4158,10 @@ public final class RiftClientState {
                 GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_HEIGHTMAP_PREFILTER_PROFILE_VERIFIED openSurfaceRejected=true canopyAccepted=true heightBounded=true finiteGuard=true conservative=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_HEIGHTMAP_PREFILTER_BOUNDARY_VERIFIED groundY={} epsilon=0.000001 maxHeight={} leafOffset={} inclusive=true exclusive=true",
+                heightmapBoundaryGroundY,GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND,
+                GROUND_CANOPY_ACCENT_VERTICAL_OFFSET+GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_HEIGHTMAP_SOURCE_VERIFIED heightmap=world_surface includesLeaves=true includesPlants=true downwardPlantScan=2 roofRejected=true headroomAir=true loadedOnly=true");
             com.mojang.logging.LogUtils.getLogger().info(
