@@ -14,7 +14,7 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 
 ## Arrival and recovery
 - Both dimensions are data-pack registered; no static Java registry mutation is needed.
-- The server verifies both dimension keys at startup and fails loudly if either is missing.
+- The server pre-generates the four chunks covering the arrival search in each dimension, verifies the fixed biome, and checks for a safe landing surface. Startup fails loudly if any check fails.
 - Entry loads the spawn area using a temporary chunk ticket and searches a bounded radius for a safe surface position.
 - Landing rejects fluids, collision, non-sturdy floors, out-of-bounds positions, unloaded chunks and occupied player hitboxes.
 - Failed entry leaves the player in the source dimension and does not create a return anchor.

@@ -27,7 +27,7 @@ final class DimensionTravelManager {
  private static final int CHUNK_WAIT_TICKS=100, SEARCH_RADIUS=8;
  private static final int[] HEIGHT_OFFSETS={0,1,-1,2,-2};
  private static final ChunkPos SPAWN_CHUNK=new ChunkPos(0,0);
- private record Pending(ServerPlayer player,ServerLevel source,ServerLevel target,ChunkPos chunk,String dimension,int age,boolean sendMessage){}
+ private record Pending(ServerPlayer player,ServerLevel source,ServerLevel target,ChunkPos chunk,String dimension,int age,boolean sendMessage,Runnable onSuccess){}
  private record Search(Vec3 position,boolean anyLoaded){}
  private enum Attempt { SUCCESS, WAITING, UNSAFE, FAILED }
  private final Map<UUID,Pending> pending=new HashMap<>();
@@ -73,7 +73,9 @@ final class DimensionTravelManager {
  }
  private int commandEnter(ServerPlayer player,String destination){return request(player,destination,true)?Command.SINGLE_SUCCESS:0;}
  boolean enterFromStory(ServerPlayer player,String destination){return request(player,destination,true);}
- private boolean request(ServerPlayer player,String destination,boolean sendMessage){
+ boolean enterFromStory(ServerPlayer player,String destination,Runnable onSuccess){return request(player,destination,true,onSuccess);}
+ private boolean request(ServerPlayer player,String destination,boolean sendMessage){return request(player,destination,sendMessage,null);}
+ private boolean request(ServerPlayer player,String destination,boolean sendMessage,Runnable onSuccess){
   String id=DimensionTravelPolicy.dimensionId(destination).orElse(null);
   if(id==null)return false;
   String current=player.level().dimension().identifier().toString();
@@ -88,7 +90,7 @@ final class DimensionTravelManager {
   }
   cancel(player.getUUID());
   target.getChunkSource().addTicketWithRadius(TicketType.PORTAL,SPAWN_CHUNK,1);
-  Pending request=new Pending(player,player.level(),target,SPAWN_CHUNK,id,0,sendMessage);
+  Pending request=new Pending(player,player.level(),target,SPAWN_CHUNK,id,0,sendMessage,onSuccess);
   pending.put(player.getUUID(),request);
   Attempt attempt=attempt(request);
   if(attempt==Attempt.WAITING){
@@ -108,7 +110,7 @@ final class DimensionTravelManager {
    if(request.target().getChunkSource().hasChunk(request.chunk().x(),request.chunk().z())){
     Attempt attempt=attempt(request);
     if(attempt!=Attempt.WAITING){finish(request,attempt);iterator.remove();}
-    else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage()));
+    else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage(),request.onSuccess()));
    }else if(request.age()+1>=CHUNK_WAIT_TICKS){finish(request,Attempt.WAITING);iterator.remove();}
    else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage()));
   }
@@ -153,7 +155,12 @@ final class DimensionTravelManager {
   }catch(IllegalArgumentException ex){return null;}
  }
  private void finish(Pending request,Attempt result){
-  removeTicket(request);if(!request.sendMessage())return;var player=request.player();
+  removeTicket(request);
+  if(result==Attempt.SUCCESS&&request.onSuccess()!=null){
+   try{request.onSuccess().run();}
+   catch(RuntimeException error){LogUtils.getLogger().error("Story transition success callback failed for {}",request.dimension(),error);}
+  }
+  if(!request.sendMessage())return;var player=request.player();
   switch(result){
    case SUCCESS -> player.sendSystemMessage(Component.translatable(request.dimension().equals(DimensionTravelPolicy.HELP_ID)?"event.unwritten.dimension.arrived.help":"event.unwritten.dimension.arrived.sacrifice"));
    case UNSAFE -> player.sendSystemMessage(Component.translatable("event.unwritten.dimension.unsafe"));

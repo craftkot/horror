@@ -19,6 +19,7 @@ Active development branch: `the-unwritten-26.3`
 - Custom 26.3 Sacrifice biome and floating-islands terrain with soul-soil/blackstone/basalt material rules, ash ambience and a void-start platform.
 - Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Dedicated-server CI generates arrival chunks, verifies each dimension's fixed biome and confirms a safe landing surface at startup.
+- Sacrifice's ritual completion flag is committed only after a successful dimension transfer.
 
 ## In progress / not yet integrated
 
@@ -31,4 +32,4 @@ Active development branch: `the-unwritten-26.3`
 
 ## Verification boundaries
 
-Green CI confirms compilation, standalone Java policy tests, JSON validation and a dedicated-server boot that verifies both dimensions are registered. It does not exercise a real player's teleport/return flow, death recovery, client rendering or multiplayer behavior.
+Green CI confirms compilation, standalone Java policy tests, JSON validation, actual chunk generation in both dimensions, expected biome IDs and safe arrival surfaces. It does not exercise a real player's teleport/return flow, death recovery, client rendering or multiplayer behavior.

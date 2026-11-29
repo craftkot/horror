@@ -50,7 +50,7 @@ final class NarrativeEvents {
     var anchor=s.corridor();
     if(!p.level().hasChunkAt(anchor.getX(),anchor.getZ())||!SacrificeLayout.within(p.distanceToSqr(anchor.getX()+.5,anchor.getY()+.5,anchor.getZ()+.5))||!p.level().getBlockState(anchor).is(RitualStructures.altarBlock())){it.remove();continue;}
     if(age>=duration){
-     if(dimensions.enterFromStory(p,"sacrifice"))s.director().markRitualHeard();
+     dimensions.enterFromStory(p,"sacrifice",s.director()::markRitualHeard);
      it.remove();continue;
     }
     int line=SacrificeLayout.dialogLine(age);
