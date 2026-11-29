@@ -14,7 +14,17 @@ public final class ReturnAnchorPolicy {
  }
  /** Never consume the saved origin on a failed or rejected transfer. */
  public static boolean shouldClear(Result result,boolean transferSucceeded){
-  return result==Result.READY&&transferSucceeded;
+  return (result==Result.READY||result==Result.SAME_DIMENSION)&&transferSucceeded;
+ }
+ public static boolean isOwnedDimension(String id){return id!=null&&id.startsWith("unwritten:");}
+ public static boolean shouldCapture(String from,String to){
+  return from!=null&&to!=null&&!isOwnedDimension(from)&&isOwnedDimension(to);
+ }
+ public static boolean shouldClearOnArrival(PlayerHistory.ReturnAnchor anchor,String from,String to){
+  return anchor!=null&&isOwnedDimension(from)&&anchor.dimension().equals(to);
+ }
+ public static boolean shouldRecover(PlayerHistory.ReturnAnchor anchor,String current){
+  return anchor!=null&&isOwnedDimension(current)&&!anchor.dimension().equals(current);
  }
  private ReturnAnchorPolicy(){}
 }

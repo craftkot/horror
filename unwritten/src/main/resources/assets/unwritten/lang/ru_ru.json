@@ -22,5 +22,14 @@
   "event.unwritten.ritual.line.6": "Я не ожидал, что всё закончится так.",
   "event.unwritten.ritual.line.7": "Ты можешь помочь мне. Я не останусь в долгу.",
   "event.unwritten.ritual.line.8": "Кто я?",
-  "event.unwritten.ritual.line.9": "Моё имя…"
+  "event.unwritten.ritual.line.9": "Моё имя…",
+  "event.unwritten.return.none": "У тебя нет сохранённой точки возврата.",
+  "event.unwritten.return.marked": "Точка возврата сохранена. Используй /unwritten return, чтобы вернуться.",
+  "event.unwritten.return.already": "Точка возврата уже сохранена и не будет перезаписана.",
+  "event.unwritten.return.dimension_missing": "Измерение исходной точки сейчас недоступно. Точка сохранена.",
+  "event.unwritten.return.loading": "Загружаю исходную область для безопасного возвращения…",
+  "event.unwritten.return.success": "Ты вернулся к сохранённой точке.",
+  "event.unwritten.return.unsafe": "Рядом с исходной точкой не найдено безопасного места. Точка сохранена.",
+  "event.unwritten.return.failed": "Переход не удался. Точка возврата сохранена.",
+  "event.unwritten.return.chunk_timeout": "Исходная область не загрузилась вовремя. Точка возврата сохранена; попробуй позже."
 }

@@ -65,6 +65,12 @@ public final class UnwrittenMod {
     }
     private void stop(ServerStoppedEvent event) { sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
     private void stopping(ServerStoppingEvent event) { sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
+    private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if(event.getEntity() instanceof ServerPlayer player){
+            var state=sessions.remove(player.getUUID());
+            if(state!=null)save(player.getUUID(),state);
+        }
+    }
     private void save(UUID id, PlayerStateStore.State state) {
         if(stateDirectory==null)return;
         try { PlayerStateStore.save(stateDirectory,id,state); }

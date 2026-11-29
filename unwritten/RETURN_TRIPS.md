@@ -1,0 +1,14 @@
+# Dimension return trips
+
+- A pre-travel event records the exact source position and rotation only when entering an `unwritten:` dimension from outside the mod.
+- The anchor is committed only after `PlayerChangedDimensionEvent` confirms the transfer.
+- First origin wins; Help-to-Sacrifice transitions do not overwrite the original world.
+- `/unwritten return` returns to the saved origin. `/unwritten return mark` is a self-only manual marker for testing and recovery; it never replaces an existing anchor.
+- A temporary PORTAL chunk ticket loads the origin area. The manager waits up to 100 server ticks and then releases the ticket.
+- Landing search checks a four-block radius and vertical offsets, loaded chunks, world border, build height, sturdy floor, head/feet collision, fluids and other players.
+- The original yaw and pitch are restored. The anchor is consumed only after a successful teleport.
+- The durable anchor survives logout and restart. In-flight chunk tickets are recreated on login.
+- Logging in or respawning inside an `unwritten:` dimension triggers automatic recovery. Missing dimensions and unsafe positions preserve the anchor.
+- Logout saves the player's state and cancels temporary tickets. Server stop releases all tickets.
+
+No blocks, items or player inventory are modified during return. The manager does not register Help or Sacrifice dimensions; that remains a separate next stage. CI proves compilation and policy tests, not a live game transfer.

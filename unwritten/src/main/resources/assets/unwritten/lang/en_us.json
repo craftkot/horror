@@ -22,5 +22,14 @@
   "event.unwritten.ritual.line.6": "I never expected it to end like this.",
   "event.unwritten.ritual.line.7": "You can help me. I will not forget it.",
   "event.unwritten.ritual.line.8": "Who am I?",
-  "event.unwritten.ritual.line.9": "My name is…"
+  "event.unwritten.ritual.line.9": "My name is…",
+  "event.unwritten.return.none": "You have no saved return point.",
+  "event.unwritten.return.marked": "Return point saved. Use /unwritten return to go back.",
+  "event.unwritten.return.already": "A return point is already saved and will not be overwritten.",
+  "event.unwritten.return.dimension_missing": "The origin dimension is currently unavailable. Your return point is preserved.",
+  "event.unwritten.return.loading": "Loading the origin area for a safe return…",
+  "event.unwritten.return.success": "You returned to your saved point.",
+  "event.unwritten.return.unsafe": "No safe landing position was found near the origin. Your return point is preserved.",
+  "event.unwritten.return.failed": "The transfer failed. Your return point is preserved.",
+  "event.unwritten.return.chunk_timeout": "The origin area did not load in time. Your return point is preserved; try again later."
 }

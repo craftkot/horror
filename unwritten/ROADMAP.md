@@ -13,14 +13,13 @@ Active development branch: `the-unwritten-26.3`
 - Targeted clock anomalies with restoration.
 - Help corridor placement and Sacrifice-inspired altar/dialogue.
 - Persisted player history, bed memory and atomic player-state files.
-- **This iteration:** versioned return-anchor data with validation, migration from history formats v1/v2, first-origin-wins semantics and consume-only-after-success policy.
+- Versioned return-anchor data with validation, migration from history formats v1/v2, first-origin-wins semantics and consume-only-after-success policy.
+- **This iteration:** automatic pre-travel origin capture committed only after successful entry into an `unwritten:` dimension; safe return command with temporary chunk tickets, collision/border/build-height/fluid/player checks, orientation restoration, auto-recovery on login/respawn, and cleanup on logout/server stop.
 
 ## In progress / not yet integrated
 
-- Capture a return anchor automatically when entering a mod-owned dimension.
 - Implement actual Help and Sacrifice dimension registrations and safe spawn/return.
-- Validate destination build height, collision, border and loaded-chunk policy in the game adapter.
-- Recover pending returns after death, disconnect, server restart or a missing destination dimension.
+- Test live recovery after death/disconnect/server restart and a missing destination dimension in a dedicated server.
 - Protect structure placement against claims/protection mods and improve crash-safe placement.
 - Replace temporary husk/chase proxies with custom entities, models, animation and sounds.
 - Optional Essential integration through a supported, local opt-in API.

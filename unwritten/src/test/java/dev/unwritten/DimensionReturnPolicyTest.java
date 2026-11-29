@@ -1,0 +1,16 @@
+package dev.unwritten;
+public final class DimensionReturnPolicyTest {
+ public static void main(String[] args){
+  var origin=new PlayerHistory.ReturnAnchor("minecraft:overworld",12.5,70,-8.5,90,0);
+  check(ReturnAnchorPolicy.shouldCapture("minecraft:overworld","unwritten:help"),"first trip captures");
+  check(!ReturnAnchorPolicy.shouldCapture("unwritten:help","unwritten:sacrifice"),"nested trip preserves first origin");
+  check(!ReturnAnchorPolicy.shouldCapture("minecraft:the_nether","minecraft:overworld"),"vanilla travel ignored");
+  check(ReturnAnchorPolicy.shouldClearOnArrival(origin,"unwritten:help","minecraft:overworld"),"return arrival clears");
+  check(!ReturnAnchorPolicy.shouldClearOnArrival(origin,"unwritten:sacrifice","minecraft:the_nether"),"wrong destination keeps anchor");
+  check(!ReturnAnchorPolicy.shouldClearOnArrival(origin,"minecraft:the_nether","minecraft:overworld"),"vanilla portal cannot clear anchor");
+  check(ReturnAnchorPolicy.shouldRecover(origin,"unwritten:help"),"recover from mod dimension");
+  check(!ReturnAnchorPolicy.shouldRecover(origin,"minecraft:overworld"),"no recovery in vanilla world");
+  check(!ReturnAnchorPolicy.shouldRecover(origin,"unwritten:help")||origin.dimension().equals("unwritten:help"),"do not loop in saved dimension");
+ }
+ private static void check(boolean value,String label){if(!value)throw new AssertionError(label);}
+}
