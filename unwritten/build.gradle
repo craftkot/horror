@@ -11,7 +11,7 @@ neoForge {
     version = '26.3.0.118'
     runs {
         client { client() }
-        server { server(); programArgument '--nogui' }
+        server { server(); gameDirectory = project.file('run/server'); programArgument '--nogui' }
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.file('run/gameTestServer')

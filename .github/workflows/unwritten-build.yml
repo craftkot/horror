@@ -21,9 +21,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p unwritten/run
-          printf 'eula=true\n' > unwritten/run/eula.txt
-          touch unwritten/run/server.properties
+          mkdir -p unwritten/run/server
+          printf 'eula=true\n' > unwritten/run/server/eula.txt
+          printf 'level-name=world\n' > unwritten/run/server/server.properties
           run_server() {
             local log_file="$1"
             shift
@@ -78,8 +78,8 @@ jobs:
             'setblock 0 200 0 minecraft:stone' \
             'execute if block 0 200 0 minecraft:stone run say UNWRITTEN_JOURNAL_SEED_OK'
           grep -Fq 'UNWRITTEN_JOURNAL_SEED_OK' /tmp/unwritten-server-seed.log
-          mkdir -p unwritten/run/world/unwritten/placement-journal
-          printf 'unwritten-placement-v1\nminecraft:overworld\n0,200,0,minecraft:stone\n' > unwritten/run/world/unwritten/placement-journal/ci-recovery.journal
+          mkdir -p unwritten/run/server/world/unwritten/placement-journal
+          printf 'unwritten-placement-v1\nminecraft:overworld\n0,200,0,minecraft:stone\n' > unwritten/run/server/world/unwritten/placement-journal/ci-recovery.journal
           run_server /tmp/unwritten-server-recovery.log \
             'execute if block 0 200 0 minecraft:air run say UNWRITTEN_JOURNAL_RECOVERY_OK'
           grep -Fq 'rolled back interrupted structure placement in minecraft:overworld' /tmp/unwritten-server-recovery.log
