@@ -53,12 +53,15 @@ final class StructurePlacementJournal {
   if(closed)return false;
   String id=BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
   String line=pos.getX()+","+pos.getY()+","+pos.getZ()+","+id+"\n";
+  long start=-1;
   try{
+   start=channel.size();
    ByteBuffer buffer=StandardCharsets.UTF_8.encode(line);
    while(buffer.hasRemaining())channel.write(buffer);
    channel.force(true);
    return true;
   }catch(IOException ex){
+   try{if(start>=0){channel.truncate(start);channel.force(true);}}catch(IOException truncateError){ex.addSuppressed(truncateError);}
    LogUtils.getLogger().warn("Unwritten: could not persist structure placement intent",ex);
    return false;
   }
@@ -123,23 +126,26 @@ final class StructurePlacementJournal {
   }catch(IOException|RuntimeException ex){LogUtils.getLogger().error("Unwritten: structure rollback deferred to next startup",ex);}
  }
 
- private static void rollbackLines(ServerLevel level,List<String> lines)throws IOException{
+ private static void rollbackLines(ServerLevel level,List<String> lines){
   for(int i=lines.size()-1;i>=0;i--){
-   String[] fields=lines.get(i).split(",",4);
-   if(fields.length!=4)throw new IOException("Malformed placement entry");
-   int x=Integer.parseInt(fields[0]),y=Integer.parseInt(fields[1]),z=Integer.parseInt(fields[2]);
-   if(Math.abs((long)x)>29_999_984L||Math.abs((long)z)>29_999_984L||level.isOutsideBuildHeight(y))continue;
-   String[] idParts=fields[3].split(":",2);
-   if(idParts.length!=2)throw new IOException("Malformed block id");
-   Identifier id=Identifier.fromNamespaceAndPath(idParts[0],idParts[1]);
-   var expected=BuiltInRegistries.BLOCK.getValue(id);
-   if(expected==null||expected==Blocks.AIR)continue;
-   BlockPos pos=new BlockPos(x,y,z);
-   level.getChunkSource().getChunk(x>>4,z>>4,ChunkStatus.FULL,true);
-   String actual=BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
-   if(StructurePlacementJournalPolicy.shouldRollback(actual,id.toString()))level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+   try{
+    String[] fields=lines.get(i).split(",",4);
+    if(fields.length!=4)continue;
+    int x=Integer.parseInt(fields[0]),y=Integer.parseInt(fields[1]),z=Integer.parseInt(fields[2]);
+    if(Math.abs((long)x)>29_999_984L||Math.abs((long)z)>29_999_984L||level.isOutsideBuildHeight(y))continue;
+    String[] idParts=fields[3].split(":",2);
+    if(idParts.length!=2)continue;
+    Identifier id=Identifier.fromNamespaceAndPath(idParts[0],idParts[1]);
+    var expected=BuiltInRegistries.BLOCK.getValue(id);
+    if(expected==null||expected==Blocks.AIR)continue;
+    BlockPos pos=new BlockPos(x,y,z);
+    level.getChunkSource().getChunk(x>>4,z>>4,ChunkStatus.FULL,true);
+    String actual=BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
+    if(StructurePlacementJournalPolicy.shouldRollback(actual,id.toString()))level.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+   }catch(RuntimeException ex){
+    LogUtils.getLogger().warn("Unwritten: skipping malformed placement journal entry",ex);
+   }
   }
- }
 
  private StructurePlacementJournal(){throw new AssertionError();}
 }
