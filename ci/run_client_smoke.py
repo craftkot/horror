@@ -512,8 +512,11 @@ def verify_leaf_edge_fixture_command_profile():
     expected_horizontal=math.hypot(LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET,LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET)
     expected_vertical=LEAF_EDGE_CAMERA_VERTICAL_LIFT+LEAF_EDGE_CAMERA_EYE_HEIGHT-LEAF_EDGE_CAMERA_TARGET_HEIGHT
     sample_x,sample_z=513,512
-    sample_camera_delta_x=camera[0]-(sample_x+.5)
-    sample_camera_delta_z=camera[2]-(sample_z+.5)
+    # This marker fixture models a camera on the negative-Z side of the sample;
+    # keep its deltas derived from the same pose used by the matcher below.
+    sample_camera=(518.5,78.0,507.5,45.0)
+    sample_camera_delta_x=sample_camera[0]-(sample_x+.5)
+    sample_camera_delta_z=sample_camera[2]-(sample_z+.5)
     sample_relative_marker=(
         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED "
         f"x={sample_x} z={sample_z} cameraDeltaX={sample_camera_delta_x:.1f} "
@@ -540,10 +543,10 @@ def verify_leaf_edge_fixture_command_profile():
                                     rel_tol=0.0,abs_tol=1.0E-6) for i in range(5))
             or sample_relative_match is None
             or not leaf_edge_alternate_marker_matches(
-                sample_relative_match,514,511,(518.5,78.0,507.5,45.0),512,512)
+                sample_relative_match,514,511,sample_camera,512,512)
             or wrong_delta_match is None
             or leaf_edge_alternate_marker_matches(
-                wrong_delta_match,514,511,(518.5,78.0,507.5,45.0),512,512)):
+                wrong_delta_match,514,511,sample_camera,512,512)):
         raise RuntimeError("BLACK FREQUENCY spectator return/sample-relative leaf-edge marker regression")
     if (primary!=(515,75,519) or first_fallback!=(515,75,518)
             or alternate!=(514,75,519) or camera!=(518.5,78.0,522.5,135.0)
