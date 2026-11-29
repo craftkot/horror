@@ -29,7 +29,8 @@ Active development branch: `the-unwritten-26.3`
 - Story-structure placement checks `mayInteract` for every block and uses a write-ahead journal forced to disk before each block; interrupted placements are rolled back on server startup. Verify claim-mod compatibility and test forced-crash recovery.
 - A dedicated `unwritten:stalker` entity type now owns chase lifecycle and registration; its first renderer still reuses the vanilla husk model/texture. Custom model, animation, texture and sound assets remain in progress.
 - Optional Essential integration through a supported, local opt-in API.
-- Multiplayer runtime smoke tests.
+- GameTests authored for transient Stalker registration, real Help-entry/return, and two-player return-anchor isolation; latest CI execution is pending.
+- Client-rendering smoke test, death/respawn recovery, and third-party claim-mod compatibility.
 
 ## Verification boundaries
 
