@@ -14,5 +14,8 @@ public class DirectorTest {
   if(count==0||d.karma()!=-100)throw new AssertionError("progression");
   for(int i=0;i<500;i++)if(d.tick(new HorrorDirector.Observation(false,false,false,true,1)).isPresent())throw new AssertionError("safe area");
   if(d.pressure()!=0||d.karma()!=100)throw new AssertionError("recovery");
+  var otherWorld=new HorrorDirector(99);
+  var otherObservation=new HorrorDirector.Observation(true,true,true,false,-1,false);
+  for(int i=0;i<20000;i++)if(otherWorld.tick(otherObservation).map(e->e.event()==HorrorDirector.Event.SACRIFICE).orElse(false))throw new AssertionError("Sacrifice event outside the Overworld");
  }
 }

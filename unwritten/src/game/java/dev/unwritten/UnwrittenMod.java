@@ -159,7 +159,8 @@ public final class UnwrittenMod {
             boolean alone = players.stream().noneMatch(other -> other != p && other.level() == level && other.distanceToSqr(p) < 1024);
             boolean safe = !dark && session.history().dwell() > 20;
             if(!chases.hasChase(p)&&!mimics.active(p)&&!social.busy(p)&&!apparitions.hasWatcher(p))narrative.discoverRitual(p,session.director());
-            var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0);
+            boolean overworld=level.dimension().identifier().toString().equals("minecraft:overworld");
+            var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,overworld);
             session.director().tick(obs,!chases.hasChase(p)&&!mimics.active(p)&&!narrative.busy(p)&&!social.busy(p)).ifPresent(decision -> play(p, decision));
         }
         var it=sessions.entrySet().iterator();

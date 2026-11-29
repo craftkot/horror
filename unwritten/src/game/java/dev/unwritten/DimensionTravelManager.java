@@ -112,7 +112,7 @@ final class DimensionTravelManager {
     if(attempt!=Attempt.WAITING){finish(request,attempt);iterator.remove();}
     else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage(),request.onSuccess()));
    }else if(request.age()+1>=CHUNK_WAIT_TICKS){finish(request,Attempt.WAITING);iterator.remove();}
-   else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage()));
+   else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage(),request.onSuccess()));
   }
  }
  private Attempt attempt(Pending request){
