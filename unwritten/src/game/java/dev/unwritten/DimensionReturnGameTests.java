@@ -85,16 +85,17 @@ public final class DimensionReturnGameTests {
   BlockPos origin=helper.absolutePos(new BlockPos(8,80,8));
   int chunkX=origin.getX()>>4,chunkZ=origin.getZ()>>4;
   level.getChunkSource().getChunk(chunkX,chunkZ,ChunkStatus.FULL,true);
+  int floorY=origin.getY()-1;
   for(int x=(chunkX<<4)+1;x<=(chunkX<<4)+14;x++)for(int z=(chunkZ<<4)+1;z<=(chunkZ<<4)+14;z++){
-   level.setBlock(new BlockPos(x,79,z),Blocks.STONE.defaultBlockState(),3);
-   for(int y=80;y<=85;y++)level.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState(),3);
+   level.setBlock(new BlockPos(x,floorY,z),Blocks.STONE.defaultBlockState(),3);
+   for(int y=origin.getY();y<=origin.getY()+5;y++)level.setBlock(new BlockPos(x,y,z),Blocks.AIR.defaultBlockState(),3);
   }
   return origin;
  }
 
  private static int countFeatureBlocks(ServerLevel level,BlockPos origin){
   int chunkX=origin.getX()>>4,chunkZ=origin.getZ()>>4,count=0;
-  for(int x=(chunkX<<4)+2;x<=(chunkX<<4)+10;x++)for(int z=(chunkZ<<4)+2;z<=(chunkZ<<4)+10;z++)for(int y=80;y<=84;y++)
+  for(int x=(chunkX<<4)+2;x<=(chunkX<<4)+10;x++)for(int z=(chunkZ<<4)+2;z<=(chunkZ<<4)+10;z++)for(int y=origin.getY();y<=origin.getY()+4;y++)
    if(!level.getBlockState(new BlockPos(x,y,z)).isAir())count++;
   return count;
  }
