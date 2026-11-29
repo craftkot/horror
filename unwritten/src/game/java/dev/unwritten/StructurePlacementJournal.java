@@ -14,11 +14,11 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
 /**
  * Write-ahead journal for player-triggered story structures.
@@ -56,7 +56,7 @@ final class StructurePlacementJournal {
   try{
    ByteBuffer buffer=StandardCharsets.UTF_8.encode(line);
    while(buffer.hasRemaining())channel.write(buffer);
-   channel.force(false);
+   channel.force(true);
    return true;
   }catch(IOException ex){
    LogUtils.getLogger().warn("Unwritten: could not persist structure placement intent",ex);
@@ -87,8 +87,8 @@ final class StructurePlacementJournal {
   try{channel.close();}catch(IOException ex){LogUtils.getLogger().warn("Unwritten: could not close placement journal",ex);}
  }
 
- static void recover(ServerStartedEventBridge event){
-  recover(event.server());
+ static void recover(ServerStartedEvent event){
+  recover(event.getServer());
  }
 
  static void recover(MinecraftServer server){
@@ -98,7 +98,7 @@ final class StructurePlacementJournal {
    files.filter(path->path.getFileName().toString().endsWith(".journal")).forEach(path->{
     try{
      List<String> lines=Files.readAllLines(path,StandardCharsets.UTF_8);
-     if(lines.size()<2||!HEADER.equals(lines.get(0)))throw new IOException("Unknown journal format");
+     if(lines.size()<2||lines.size()>1026||!HEADER.equals(lines.get(0)))throw new IOException("Unknown journal format or excessive entry count");
      String[] parts=lines.get(1).split(":",2);
      if(parts.length!=2)throw new IOException("Invalid dimension id");
      Identifier dimension=Identifier.fromNamespaceAndPath(parts[0],parts[1]);
