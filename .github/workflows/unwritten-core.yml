@@ -35,7 +35,7 @@ jobs:
               assert material["type"] == "minecraft:sequence" and material["sequence"]
               assert len(biome["features"]) == 11
               spawns = biome["attributes"]["minecraft:gameplay/natural_mob_spawns"]
-              assert "spawns_by_category" in spawns and "spawn_costs" in spawns and "argument" not in spawns
+              assert spawns["modifier"] == "overlay" and "spawns_by_category" in spawns["argument"] and "spawn_costs" in spawns["argument"]
               assert biome["attributes"]["minecraft:visual/fog_color"].startswith("#")
           sacrifice = json.loads((root / "worldgen" / "biome" / "sacrifice.json").read_text())
           low_islands = json.loads((root / "worldgen" / "density_function" / "sacrifice" / "low_islands.json").read_text())
@@ -67,7 +67,7 @@ jobs:
               biome_name = "help" if name.startswith("help") else "sacrifice"
               biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())
               assert f"unwritten:{name}" not in biome["features"][10]
-          print("Both custom biome/noise/material-rule stacks and the Sacrifice spawn platform are structurally valid.")
+          print("Both custom biome/noise/material-rule stacks, spawn overlays and the Sacrifice spawn platform are structurally valid.")
           PY
       - run: |
           mkdir -p /tmp/unwritten-classes

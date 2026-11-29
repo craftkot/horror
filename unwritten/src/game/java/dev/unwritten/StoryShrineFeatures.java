@@ -2,6 +2,8 @@ package dev.unwritten;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.RandomSource;
@@ -14,6 +16,7 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 
 /** Chunk-local multi-room landmarks. They never carve terrain or overwrite existing blocks. */
 final class StoryShrineFeatures {
+ private static final Logger LOGGER=LogUtils.getLogger();
  private record Placement(BlockPos pos,BlockState state){}
  private static BlockPos findFlatSite(WorldGenLevel level,BlockPos origin,int radius){
   int chunkX=origin.getX()>>4,chunkZ=origin.getZ()>>4;
@@ -40,7 +43,13 @@ final class StoryShrineFeatures {
  private static boolean placePlan(WorldGenLevel level,List<Placement> plan){
   var placed=new ArrayList<Placement>();
   for(Placement p:plan){
-   if(!level.getBlockState(p.pos()).isAir()||!p.state().canSurvive(level,p.pos())||!level.setBlock(p.pos(),p.state(),2)){
+   var existing=level.getBlockState(p.pos());
+   String rejection=null;
+   if(!existing.isAir())rejection="occupied by "+existing;
+   else if(!p.state().canSurvive(level,p.pos()))rejection="state cannot survive";
+   else if(!level.setBlock(p.pos(),p.state(),2))rejection="setBlock rejected the placement";
+   if(rejection!=null){
+    LOGGER.warn("Unwritten shrine placement rejected {} at {}: {}",p.state(),p.pos(),rejection);
     for(int i=placed.size()-1;i>=0;i--){
      Placement old=placed.get(i);
      if(level.getBlockState(old.pos()).equals(old.state()))level.setBlock(old.pos(),Blocks.AIR.defaultBlockState(),2);
