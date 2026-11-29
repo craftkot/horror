@@ -3189,11 +3189,11 @@ public final class RiftClientState {
         private static boolean isCanopyAccentLeafEdgeTargetSafe(Level level,int targetX,int targetY,int targetZ,
                 int worldAnchorX,int worldAnchorZ,boolean sourceChunkPrevalidated) {
             if(level==null || targetY<level.getMinBuildHeight() || targetY>=level.getMaxBuildHeight()
-                || !isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)
-                || (!sourceChunkPrevalidated && !level.hasChunk(targetX>>4,targetZ>>4))) return false;
+                || !isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)) return false;
             SURFACE_CURSOR.set(targetX,targetY,targetZ);
-            return level.getWorldBorder().isWithinBounds(SURFACE_CURSOR)
-                && level.getBlockState(SURFACE_CURSOR).isAir();
+            if(!level.getWorldBorder().isWithinBounds(SURFACE_CURSOR)) return false;
+            if((!sourceChunkPrevalidated && !level.hasChunk(targetX>>4,targetZ>>4))) return false;
+            return level.getBlockState(SURFACE_CURSOR).isAir();
         }
 
         // Reject offsets that only cross the block boundary by floating-point noise;
