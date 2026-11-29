@@ -1096,17 +1096,27 @@ def verify_fissure_target_view_score_profile():
     target_method_end=controller_source.index("\n    // Run after ordinary explosion modifiers",target_method_start)
     target_method=controller_source[target_method_start:target_method_end]
     distance_guard=target_method.find("if(!isFissureTargetHorizontalDistance(horizontalSquared)) continue;")
-    chunk_probe=target_method.find("!level.hasChunk(blockX>>4,blockZ>>4)")
+    direct_border_probe=target_method.find("isFissureColumnInsideWorldBorder(")
+    direct_chunk_probe=target_method.find("!level.hasChunk(blockX>>4,blockZ>>4)")
+    direct_heightmap_probe=target_method.find("level.getHeight(FISSURE_SURFACE_HEIGHTMAP")
     surface_probe=target_method.find("findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)")
+    sampler_start=controller_source.index("private static boolean findFissureGroundSample(")
+    sampler_end=controller_source.index("\n    /**\n     * Keep fissure motes above partial surface blocks",sampler_start)
+    sampler_method=controller_source[sampler_start:sampler_end]
+    border_preflight=sampler_method.find("isFissureColumnInsideWorldBorder(")
+    sample_chunk_preflight=sampler_method.find("!level.hasChunk(x>>4,z>>4)")
+    heightmap_read=sampler_method.find("level.getHeight(FISSURE_SURFACE_HEIGHTMAP,x,z)")
     loaded_ray_guard=target_method.find("fissureRayChunksLoaded(eye,target")
     visual_ray=target_method.find("ClipContext.Block.VISUAL")
     collider_ray=target_method.find("ClipContext.Block.COLLIDER")
-    if (distance_guard<0 or chunk_probe<0 or surface_probe<0
-            or distance_guard>chunk_probe or distance_guard>surface_probe
+    if (distance_guard<0 or surface_probe<0 or distance_guard>surface_probe
+            or direct_border_probe>=0 or direct_chunk_probe>=0 or direct_heightmap_probe>=0
+            or border_preflight<0 or sample_chunk_preflight<0 or heightmap_read<0
+            or border_preflight>heightmap_read or sample_chunk_preflight>heightmap_read
             or loaded_ray_guard<0 or visual_ray<0 or collider_ray>=0
             or loaded_ray_guard>visual_ray):
-        raise RuntimeError("BLACK FREQUENCY fissure target must cull range, verify loaded chunks, and use visual-shape occlusion")
-    print("WORLD_CAPTURE: balanced fissure target, 12-block range, loaded-only visual foliage occlusion verified",flush=True)
+        raise RuntimeError("BLACK FREQUENCY fissure target must delegate border/chunk preflight to the shared sampler before visual-shape occlusion")
+    print("WORLD_CAPTURE: balanced fissure target delegates border/chunk preflight to shared sampler; loaded-only visual foliage occlusion verified",flush=True)
 
 def parse_fissure_particle_emission(log_text):
     match=FISSURE_PARTICLE_EMISSION_RE.search(log_text)
