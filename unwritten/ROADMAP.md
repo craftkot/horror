@@ -28,7 +28,7 @@ Active development branch: `the-unwritten-26.3`
 - Story-structure placement checks `mayInteract` for every block and uses a two-phase versioned write-ahead journal: durable block-ID intent before placement, then final block-state confirmation after all neighbor updates. Recovery processes only the latest entry per position, preserves same-block player edits, and remains compatible with v1 journals. Verify claim-mod compatibility and test forced-crash recovery.
 - A dedicated `unwritten:stalker` entity type now owns chase lifecycle and registration; its first renderer now uses a deterministic generated pixel-art texture but still reuses the vanilla husk model. Custom geometry, animation and sound assets remain in progress.
 - Optional Essential integration through a supported, local opt-in API.
-- The isolated GameTestServer discovers all three registered tests. Stalker registration passes; both shrine layout tests currently fail at the flat-site/placement check. Added heightmap/clearance assertions and per-block rejection diagnostics; resolve these before marking shrine generation tests green.
+- The isolated GameTestServer discovers four registered tests. The last verified run passed Stalker registration and both shrine feature placements. The expanded shrine suite now asserts key room dividers, open doorways, altar/pylon geometry and preservation of pre-existing water in obstructed footprints; the expanded CI run is pending.
 - Player dimension round-trip, multiplayer anchor isolation, and login/respawn recovery remain unverified integration scenarios.
 - Client-rendering smoke test, a real in-game death/reconnect cycle, and third-party claim-mod compatibility.
 
