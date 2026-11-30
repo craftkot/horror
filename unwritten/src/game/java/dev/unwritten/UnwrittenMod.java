@@ -47,11 +47,11 @@ public final class UnwrittenMod {
     private final OreEncounter ores = new OreEncounter();
     private final ChaseEncounter chases = new ChaseEncounter();
     private final MimicEncounter mimics = new MimicEncounter();
-    private final DimensionTravelManager dimensions = new DimensionTravelManager();
+    private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save);
+    private final DimensionTravelManager dimensions = new DimensionTravelManager(returns);
     private final NarrativeEvents narrative = new NarrativeEvents(dimensions);
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
     private final SocialAnomalies social = new SocialAnomalies();
-    private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save);
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
     public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus, ModContainer modContainer) {
         if (ModList.get().isLoaded("testframework")) {
@@ -70,7 +70,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(dimensions::onServerStarted);
         NeoForge.EVENT_BUS.addListener(dimensions::onLogout);
         NeoForge.EVENT_BUS.addListener(narrative::onLogout);
-        NeoForge.EVENT_BUS.addListener(returns::onTravel);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,returns::onTravel);
         NeoForge.EVENT_BUS.addListener(returns::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(returns::onLogin);
         NeoForge.EVENT_BUS.addListener(returns::onRespawn);

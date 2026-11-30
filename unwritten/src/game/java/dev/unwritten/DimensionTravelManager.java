@@ -34,6 +34,8 @@ final class DimensionTravelManager {
  private record Search(Vec3 position,boolean anyLoaded){}
  private enum Attempt { SUCCESS, WAITING, UNSAFE, FAILED }
  private final Map<UUID,Pending> pending=new HashMap<>();
+ private final DimensionReturnManager returns;
+ DimensionTravelManager(DimensionReturnManager returns){this.returns=Objects.requireNonNull(returns);}
  void onServerStarted(ServerStartedEvent event){
   var server=event.getServer();
   // Mojang's isolated GameTestServer deliberately creates only its test Overworld;
@@ -146,8 +148,13 @@ final class DimensionTravelManager {
   if(!search.anyLoaded())return Attempt.WAITING;
   if(search.position()==null)return Attempt.UNSAFE;
   Vec3 pos=search.position();ServerPlayer player=request.player();
-  boolean moved=player.teleportTo(request.target(),pos.x,pos.y,pos.z,Set.of(),player.getYRot(),player.getXRot(),true);
-  return moved?Attempt.SUCCESS:Attempt.FAILED;
+  String from=returns.beginStoryEntry(player,request.dimension());
+  boolean moved=false;
+  try{
+   moved=player.teleportTo(request.target(),pos.x,pos.y,pos.z,Set.of(),player.getYRot(),player.getXRot(),true);
+   moved=moved&&player.level()==request.target();
+   return moved?Attempt.SUCCESS:Attempt.FAILED;
+  }finally{returns.finishStoryEntry(player,from,request.dimension(),moved);}
  }
  private Search findSafe(ServerPlayer player,ServerLevel target){
   boolean anyLoaded=false;

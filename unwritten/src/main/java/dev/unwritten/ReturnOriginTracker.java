@@ -6,11 +6,13 @@ import java.util.UUID;
 
 /**
  * Holds dimension-entry origins until the matching successful dimension-change event.
- * This is intentionally independent of the server tick loop: a travel request may span
- * ticks, and only the corresponding event, logout, or shutdown may consume the pending entry.
+ * A capture survives normal server ticks but expires after a bounded interval if a
+ * cancelled third-party transfer never produces a matching dimension-change event.
  */
 final class ReturnOriginTracker {
-    private record Pending(String from, String to, PlayerHistory.ReturnAnchor anchor) {}
+    static final int CAPTURE_TTL_TICKS = 200;
+    private record Pending(String from, String to, PlayerHistory.ReturnAnchor anchor, long expiresAt) {}
+    private long clock;
     private final Map<UUID, Pending> pending = new HashMap<>();
 
     void stage(UUID playerId, String from, String to, PlayerHistory.ReturnAnchor anchor,
@@ -23,7 +25,8 @@ final class ReturnOriginTracker {
         if (!ReturnAnchorPolicy.shouldCapture(from, to)) return;
         // The first external origin wins even if a duplicate travel event arrives
         // before the matching dimension-change callback is delivered.
-        pending.putIfAbsent(playerId, new Pending(from, to, anchor));
+        pending.compute(playerId, (id, old) -> old != null && old.from().equals(from) && old.to().equals(to)
+                ? old : new Pending(from, to, anchor, clock + CAPTURE_TTL_TICKS));
     }
 
     boolean commit(UUID playerId, String from, String to, PlayerHistory history) {
@@ -34,12 +37,18 @@ final class ReturnOriginTracker {
                 && history.rememberReturnAnchor(entry.anchor());
     }
 
+    void tick() {
+        clock++;
+        pending.values().removeIf(entry -> entry.expiresAt() <= clock);
+    }
+
     void discard(UUID playerId) {
         pending.remove(playerId);
     }
 
     void clear() {
         pending.clear();
+        clock = 0;
     }
 
     int pendingCount() {

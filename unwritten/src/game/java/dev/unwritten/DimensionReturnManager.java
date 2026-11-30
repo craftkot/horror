@@ -41,14 +41,36 @@ final class DimensionReturnManager {
  }
 
  void onTravel(EntityTravelToDimensionEvent event){
-  if(!(event.getEntity() instanceof ServerPlayer player))return;
+  if(event.isCanceled()||!(event.getEntity() instanceof ServerPlayer player))return;
   String from=player.level().dimension().identifier().toString();
   String to=event.getDimension().identifier().toString();
+  capture(player,from,to);
+ }
+
+ private void capture(ServerPlayer player,String from,String to){
   if(!ReturnAnchorPolicy.shouldCapture(from,to))return;
   var history=state.apply(player).history();
   origins.stage(player.getUUID(),from,to,new PlayerHistory.ReturnAnchor(
     from,player.getX(),player.getY(),player.getZ(),player.getYRot(),player.getXRot()),
     history.returnAnchor().isPresent());
+ }
+
+ // Our own teleport call is an explicit transaction, not dependent on another
+ // mod or vanilla emitting the expected pre-travel/change events.
+ String beginStoryEntry(ServerPlayer player,String destination){
+  String from=player.level().dimension().identifier().toString();
+  origins.discard(player.getUUID());
+  capture(player,from,destination);
+  return from;
+ }
+ void finishStoryEntry(ServerPlayer player,String from,String destination,boolean moved){
+  if(!moved||!destination.equals(player.level().dimension().identifier().toString())){
+   origins.discard(player.getUUID());
+   return;
+  }
+  var playerState=state.apply(player);
+  if(origins.commit(player.getUUID(),from,destination,playerState.history()))
+   save.accept(player.getUUID(),playerState);
  }
 
  void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event){
@@ -141,6 +163,7 @@ final class DimensionReturnManager {
  }
 
  void tick(MinecraftServer server){
+  origins.tick();
   var iterator=returns.entrySet().iterator();
   while(iterator.hasNext()){
    var entry=iterator.next();
