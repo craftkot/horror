@@ -1722,11 +1722,16 @@ def verify_restoration_particle_source():
             or "chooseCiBeaconPadSign(level,demoPlayer,s,demoPos,padAlongX)" not in pad_body
             or "BEACON_APPROACH_SIDE_SELECTED" not in pad_body
             or "padSign*offset" not in pad_body
-            or "ciBeaconPadApproachClear(ServerLevel level,net.minecraft.server.level.ServerPlayer player,State s,BlockPos beacon" not in source
+            or "private static FissureTarget ciBeaconPadApproachTarget(ServerLevel level,net.minecraft.server.level.ServerPlayer player,State s,BlockPos beacon," not in source
             or "ClipContext.Fluid.NONE,player" not in source
             or "FissureTarget targetSample=findVisibleFissureTarget(level,s,player,eye);" not in source
-            or "targetSample!=null && hasContiguousVisibleFissureSpan(targetSample.visibleNeighbours())" not in source
-            or "fissureVisibilityRequired=true" not in source
+            or "return isValidFissureTarget(targetSample)?targetSample:null;" not in source
+            or "private static boolean isValidFissureTarget(FissureTarget target)" not in source
+            or "Double.isFinite(target.x())" not in source
+            or "Double.isFinite(target.distanceSquared())" not in source
+            or "isFissureTargetHorizontalDistance(target.horizontalDistanceSquared())" not in source
+            or "target.distanceSquared()>=target.horizontalDistanceSquared()" not in source
+            or "BEACON_APPROACH_TARGET_GEOMETRY_VALIDATION_VERIFIED" not in source
             or "verifyCiBeaconPadSignSelection();" not in source
             or "for(int offset=CI_BEACON_PAD_FIRST_SOLID_ROW;offset<=CI_BEACON_PAD_LAST_SOLID_ROW;offset++)" not in pad_body
             or "for(int lateral=-CI_BEACON_PAD_LATERAL_RADIUS;lateral<=CI_BEACON_PAD_LATERAL_RADIUS;lateral++)" not in pad_body
