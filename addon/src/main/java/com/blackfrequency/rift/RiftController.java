@@ -2304,7 +2304,7 @@ public final class RiftController {
 
     private record FissureEmission(int samples,int accentDustMotes,int violetDustMotes,
             int edgeDustMotes,int edgeArmsWithSamples,int edgeFallbackArms,
-            int edgeExposedArms,int edgeCanopyFallbackArms,
+            int edgeExposedArms,int edgeCanopyFallbackArms,int canopyAccentArms,
             int edgeDustSmallMotes,int edgeDustBaseMotes,int edgeDustLargeMotes,double averageSurfaceY) {
         private int totalParticles() {
             return accentDustMotes+violetDustMotes+edgeDustMotes;
@@ -2399,6 +2399,26 @@ public final class RiftController {
         return sampleCanopyCovered==currentCanopyCovered && segment>currentSegment;
     }
 
+    private static boolean isFissureCanopyAccentSegment(int segment) {
+        return segment>FISSURE_SEGMENTS_PER_ARM/3 && segment<=FISSURE_SEGMENTS_PER_ARM;
+    }
+
+    private static boolean isBoundedCanopyAccentSample(boolean canopyCovered,int surfaceY,int canopyTopY,
+            int minBuildHeight,int maxBuildHeight) {
+        if(!canopyCovered || minBuildHeight>=maxBuildHeight
+            || surfaceY<minBuildHeight || surfaceY>=maxBuildHeight
+            || canopyTopY<minBuildHeight || canopyTopY>=maxBuildHeight) return false;
+        long lift=(long)canopyTopY-(long)surfaceY;
+        return lift>0L && lift<=FISSURE_CANOPY_ACCENT_MAX_LIFT;
+    }
+
+    private static boolean shouldReplaceFissureCanopyAccentCandidate(int segment,int currentSegment) {
+        if(!isFissureCanopyAccentSegment(segment)) return false;
+        if(currentSegment==0) return true;
+        if(!isFissureCanopyAccentSegment(currentSegment)) return false;
+        return segment>currentSegment;
+    }
+
     private static void verifyCanopyAwareFissureEdgeSelection() {
         boolean firstCovered=shouldReplaceFissureEdgeCandidate(9,0,true,false);
         boolean exposedReplacesCloser=shouldReplaceFissureEdgeCandidate(4,9,false,true);
@@ -2408,11 +2428,26 @@ public final class RiftController {
         boolean olderSameClassRejected=!shouldReplaceFissureEdgeCandidate(3,4,false,false);
         boolean invalidSegmentRejected=!shouldReplaceFissureEdgeCandidate(13,12,false,false);
         boolean invalidCurrentRejected=!shouldReplaceFissureEdgeCandidate(5,13,false,false);
+        boolean canopySegmentBounded=!isFissureCanopyAccentSegment(4)
+            && isFissureCanopyAccentSegment(5) && isFissureCanopyAccentSegment(12)
+            && !isFissureCanopyAccentSegment(13);
+        boolean canopyCandidateStable=shouldReplaceFissureCanopyAccentCandidate(8,0)
+            && shouldReplaceFissureCanopyAccentCandidate(12,8)
+            && !shouldReplaceFissureCanopyAccentCandidate(7,8)
+            && !shouldReplaceFissureCanopyAccentCandidate(13,8);
+        boolean canopyHeightBounded=isBoundedCanopyAccentSample(true,65,70,-64,320)
+            && !isBoundedCanopyAccentSample(false,65,70,-64,320)
+            && !isBoundedCanopyAccentSample(true,65,74,-64,320)
+            && !isBoundedCanopyAccentSample(true,65,64,-64,320)
+            && !isBoundedCanopyAccentSample(true,65,320,-64,320)
+            && !isBoundedCanopyAccentSample(true,65,70,320,-64);
         if(!(firstCovered && exposedReplacesCloser && coveredCannotReplaceExposed
             && furthestExposedWins && furthestCoveredFallbackWins
-            && olderSameClassRejected && invalidSegmentRejected && invalidCurrentRejected))
-            throw new IllegalStateException("BLACK FREQUENCY canopy-aware fissure edge selection regression");
+            && olderSameClassRejected && invalidSegmentRejected && invalidCurrentRejected
+            && canopySegmentBounded && canopyCandidateStable && canopyHeightBounded))
+            throw new IllegalStateException("BLACK FREQUENCY canopy-aware fissure edge/accent selection regression");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_SELECTION_VERIFIED exposedPreferred=true furthestWithinClass=true invalidRejected=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_ACCENT_POLICY_VERIFIED policy=one-bright-accent-per-arm maxPerArm=1 maxLift=8 budgetNeutral=true loadedOnly=true radius=48");
     }
 
     // A motion-blocking heightmap includes leaves and can stop on a tree trunk or village roof.
@@ -2506,6 +2541,8 @@ public final class RiftController {
     }
 
     private static final int FISSURE_SURFACE_SEARCH_DEPTH=32;
+    // Canopy accents may rise above leaves, but must remain visually tied to nearby terrain.
+    private static final int FISSURE_CANOPY_ACCENT_MAX_LIFT=8;
     // Include leaves in the initial heightmap so the bounded scan can actually traverse canopy.
     private static final net.minecraft.world.level.levelgen.Heightmap.Types FISSURE_SURFACE_HEIGHTMAP=
         net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING;
@@ -2908,6 +2945,7 @@ public final class RiftController {
         int edgeFallbackArms=0;
         int edgeExposedArms=0;
         int edgeCanopyFallbackArms=0;
+        int canopyAccentArms=0;
         int edgeDustSmallMotes=0;
         int edgeDustBaseMotes=0;
         int edgeDustLargeMotes=0;
@@ -2917,6 +2955,11 @@ public final class RiftController {
             boolean hasEdgeCandidate=false;
             boolean edgeCandidateCanopyCovered=false;
             double edgeX=0.0D,edgeY=0.0D,edgeZ=0.0D,edgePulse=0.0D,edgeWave=0.0D;
+            int canopyAccentSegment=0;
+            double canopyAccentX=0.0D,canopyAccentY=0.0D,canopyAccentZ=0.0D,canopyAccentPulse=0.0D;
+            int armAccentSamples=0;
+            double firstAccentX=0.0D,firstAccentY=0.0D,firstAccentZ=0.0D,firstAccentPulse=0.0D;
+            double secondAccentX=0.0D,secondAccentY=0.0D,secondAccentZ=0.0D,secondAccentPulse=0.0D;
             for(int segment=1;segment<=FISSURE_SEGMENTS_PER_ARM;segment++) {
                 FissureSample sample=FISSURE_SAMPLES[arm*FISSURE_SEGMENTS_PER_ARM+segment-1];
                 double px=s.x+.5+sample.forwardX()-sample.bendX();
@@ -2944,10 +2987,26 @@ public final class RiftController {
                     edgeWave=wave;
                     hasEdgeCandidate=true;
                 }
+                if(isFissureCanopyAccentSegment(segment)
+                    && isBoundedCanopyAccentSample(groundSample.canopyCovered,groundSample.surfaceY,
+                        groundSample.canopyTopY,level.getMinBuildHeight(),level.getMaxBuildHeight())
+                    && shouldReplaceFissureCanopyAccentCandidate(segment,canopyAccentSegment)) {
+                    canopyAccentSegment=segment;
+                    canopyAccentX=px;
+                    canopyAccentY=fissureEdgeParticleY(particleY,true,groundSample.canopyTopY,
+                        level.getMinBuildHeight(),level.getMaxBuildHeight());
+                    canopyAccentZ=pz;
+                    canopyAccentPulse=pulse;
+                }
                 if(isAccentFissureDustSegment(segment)) {
-                    level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
-                        px,particleY+pulse,pz,FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
-                    accentDustMotes+=FISSURE_MOTES_PER_SAMPLE;
+                    if(armAccentSamples==0) {
+                        firstAccentX=px;firstAccentY=particleY;firstAccentZ=pz;firstAccentPulse=pulse;
+                    } else if(armAccentSamples==FISSURE_MOTES_PER_SAMPLE) {
+                        secondAccentX=px;secondAccentY=particleY;secondAccentZ=pz;secondAccentPulse=pulse;
+                    } else {
+                        throw new IllegalStateException("BLACK FREQUENCY fissure accent sample count exceeded per-arm budget");
+                    }
+                    armAccentSamples+=FISSURE_MOTES_PER_SAMPLE;
                 } else {
                     level.sendParticles(dust,
                         px,particleY+pulse,pz,FISSURE_MOTES_PER_SAMPLE,.035,.012,.035,.008);
@@ -2955,6 +3014,27 @@ public final class RiftController {
                 }
                 surfaceYTotal+=particleY;
                 samples++;
+            }
+            // Preserve two bright accents per arm. In a bounded canopy column, move the
+            // second accent above leaves instead of spending another particle or packet.
+            if(armAccentSamples>=FISSURE_MOTES_PER_SAMPLE) {
+                level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
+                    firstAccentX,firstAccentY+firstAccentPulse,firstAccentZ,
+                    FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
+                accentDustMotes+=FISSURE_MOTES_PER_SAMPLE;
+            }
+            if(armAccentSamples>=2*FISSURE_MOTES_PER_SAMPLE) {
+                if(canopyAccentSegment>0) {
+                    level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
+                        canopyAccentX,canopyAccentY+.025D+canopyAccentPulse,canopyAccentZ,
+                        FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
+                    canopyAccentArms++;
+                } else {
+                    level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
+                        secondAccentX,secondAccentY+secondAccentPulse,secondAccentZ,
+                        FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
+                }
+                accentDustMotes+=FISSURE_MOTES_PER_SAMPLE;
             }
             // Emit exactly one edge accent per arm that had a valid, already-loaded sample.
             if(hasEdgeCandidate) {
@@ -2976,7 +3056,7 @@ public final class RiftController {
         if(edgeExposedArms+edgeCanopyFallbackArms!=edgeArmsWithSamples)
             throw new IllegalStateException("BLACK FREQUENCY edge Dust canopy accounting mismatch");
         return new FissureEmission(samples,accentDustMotes,violetDustMotes,edgeDustMotes,
-            edgeArmsWithSamples,edgeFallbackArms,edgeExposedArms,edgeCanopyFallbackArms,
+            edgeArmsWithSamples,edgeFallbackArms,edgeExposedArms,edgeCanopyFallbackArms,canopyAccentArms,
             edgeDustSmallMotes,edgeDustBaseMotes,edgeDustLargeMotes,
             samples==0?Double.NaN:surfaceYTotal/samples);
     }
@@ -7529,6 +7609,8 @@ public final class RiftController {
                                 emission.edgeDustSmallMotes(),emission.edgeDustBaseMotes(),
                                 emission.edgeDustLargeMotes(),emission.edgeFallbackArms(),
                                 emission.edgeExposedArms(),emission.edgeCanopyFallbackArms());
+                            LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_ACCENT_EMITTED arms={} maxPerArm=1 maxLift=8 budgetNeutral=true loadedOnly=true radius=48",
+                                emission.canopyAccentArms());
                             s.ciSurfaceFissureLogged=true;
                         }
                     }

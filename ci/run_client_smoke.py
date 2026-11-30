@@ -1943,7 +1943,13 @@ def verify_restoration_particle_source():
             or "exposedArms={} canopyFallbackArms={}" not in source
             or "if(hasEdgeCandidate)" not in fissure_emitter
             or "edgeFallbackArms++" not in fissure_emitter
-            or "segment<FISSURE_SEGMENTS_PER_ARM" not in source):
+            or "segment<FISSURE_SEGMENTS_PER_ARM" not in source
+            or "private static boolean isBoundedCanopyAccentSample(" not in source
+            or "private static boolean shouldReplaceFissureCanopyAccentCandidate(" not in source
+            or "isBoundedCanopyAccentSample(groundSample.canopyCovered,groundSample.surfaceY," not in fissure_emitter
+            or "shouldReplaceFissureCanopyAccentCandidate(segment,canopyAccentSegment)" not in fissure_emitter
+            or "if(armAccentSamples>=2*FISSURE_MOTES_PER_SAMPLE)" not in fissure_emitter
+            or "canopyAccentArms" not in source):
         raise RuntimeError("BLACK FREQUENCY canopy-aware edge accents must prefer exposed samples and retain one bounded mote per valid arm")
     start=source.find("    private static void restore(")
     end=source.find("\n    @SubscribeEvent",start)
@@ -7604,6 +7610,12 @@ def capture_test_world():
                 return False
             if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: canopy-covered edge accent did not verify its bounded lift",flush=True)
+                return False
+            canopy_accent=re.search(
+                r"BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_ACCENT_EMITTED arms=([0-9]+) maxPerArm=1 maxLift=8 budgetNeutral=true loadedOnly=true radius=48",
+                log_after)
+            if not canopy_accent or not 0<=int(canopy_accent.group(1))<=4:
+                print("WORLD_CAPTURE_FAIL: canopy-lifted accent emission exceeded its bounded per-arm policy",flush=True)
                 return False
             if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8 updateFlags=clientsOnly atomicPair=true rollback=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: test-only atomic stacked-plant fixture command was not registered",flush=True)
