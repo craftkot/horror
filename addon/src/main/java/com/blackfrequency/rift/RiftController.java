@@ -3053,7 +3053,12 @@ public final class RiftController {
     }
 
     private static boolean isValidFissureTarget(FissureTarget target) {
-        return target!=null && hasContiguousVisibleFissureSpan(target.visibleNeighbours())
+        return target!=null
+            && Double.isFinite(target.x()) && Double.isFinite(target.y()) && Double.isFinite(target.z())
+            && Double.isFinite(target.distanceSquared()) && target.distanceSquared()>=0.0D
+            && isFissureTargetHorizontalDistance(target.horizontalDistanceSquared())
+            && target.distanceSquared()>=target.horizontalDistanceSquared()
+            && hasContiguousVisibleFissureSpan(target.visibleNeighbours())
             && isFissureTargetViewScoreAllowed(target.viewScore());
     }
 
@@ -3144,10 +3149,14 @@ public final class RiftController {
     }
 
     private static void verifyCiBeaconPadSignSelection() {
-        FissureTarget oneVisibleNeighbour=new FissureTarget(0,0,0,0,0,4.0D,1);
-        FissureTarget twoVisibleNeighbours=new FissureTarget(0,0,0,0,0,21.887D,2);
-        FissureTarget twoVisibleNeighboursBetterView=new FissureTarget(0,0,0,0,0,3.0D,2);
-        FissureTarget invalidView=new FissureTarget(0,0,0,0,0,Double.NaN,2);
+        FissureTarget oneVisibleNeighbour=new FissureTarget(0,64,0,25.0D,25.0D,4.0D,1);
+        FissureTarget twoVisibleNeighbours=new FissureTarget(0,64,0,25.0D,25.0D,21.887D,2);
+        FissureTarget twoVisibleNeighboursBetterView=new FissureTarget(0,64,0,25.0D,25.0D,3.0D,2);
+        FissureTarget invalidView=new FissureTarget(0,64,0,25.0D,25.0D,Double.NaN,2);
+        FissureTarget invalidCoordinate=new FissureTarget(Double.NaN,64,0,25.0D,25.0D,4.0D,2);
+        FissureTarget invalidDistance=new FissureTarget(0,64,0,Double.NaN,25.0D,4.0D,2);
+        FissureTarget inconsistentDistance=new FissureTarget(0,64,0,24.0D,25.0D,4.0D,2);
+        FissureTarget invalidHorizontalRange=new FissureTarget(0,64,0,15.0D,15.0D,4.0D,2);
         if(selectCiBeaconPadSign(oneVisibleNeighbour,twoVisibleNeighbours)!=-1
             || selectCiBeaconPadSign(twoVisibleNeighbours,twoVisibleNeighboursBetterView)!=-1
             || selectCiBeaconPadSign(twoVisibleNeighboursBetterView,twoVisibleNeighbours)!=1
@@ -3156,6 +3165,14 @@ public final class RiftController {
             || selectCiBeaconPadSign(oneVisibleNeighbour,null)!=1
             || selectCiBeaconPadSign(null,null)!=0
             || selectCiBeaconPadSign(invalidView,oneVisibleNeighbour)!=-1
+            || isValidFissureTarget(invalidCoordinate)
+            || isValidFissureTarget(invalidDistance)
+            || isValidFissureTarget(inconsistentDistance)
+            || isValidFissureTarget(invalidHorizontalRange)
+            || selectCiBeaconPadSign(invalidCoordinate,oneVisibleNeighbour)!=-1
+            || selectCiBeaconPadSign(invalidDistance,oneVisibleNeighbour)!=-1
+            || selectCiBeaconPadSign(inconsistentDistance,oneVisibleNeighbour)!=-1
+            || selectCiBeaconPadSign(invalidHorizontalRange,oneVisibleNeighbour)!=-1
             || !shouldTryAlternateCiBeaconPadAxis(0)
             || shouldTryAlternateCiBeaconPadAxis(1)
             || shouldTryAlternateCiBeaconPadAxis(-1)
@@ -3167,6 +3184,7 @@ public final class RiftController {
             throw new IllegalStateException("CI beacon pad visible-span side selection regression");
         LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_CONTIGUOUS_FISSURE_SPAN_VERIFIED minVisibleNeighbours=1 maxVisibleNeighbours=2 invalidRejected=true loadedOnly=true");
         LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_SIDE_SELECTION_VERIFIED policy=visible-span-first scoreTie=best-view stableTie=positive invalidRejected=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_TARGET_GEOMETRY_VALIDATION_VERIFIED finiteCoordinates=true finiteDistance=true distanceConsistent=true horizontalRange=true contiguousSpan=true viewScore=true");
         LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_AXIS_FALLBACK_POLICY_VERIFIED primaryPerpendicular=true alternateAfterBothSidesBlocked=true loadedOnly=true");
     }
 
