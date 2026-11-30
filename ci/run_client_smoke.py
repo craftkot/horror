@@ -285,6 +285,16 @@ def stacked_plant_pair_verification_commands(x,lower_y,upper_y,z):
     return ((lower_verification,lower_marker),(upper_verification,upper_marker)),summary
 
 
+def stacked_plant_pair_creation_command(x,y,z):
+    values=(x,y,z)
+    if any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1 for value in values):
+        return None
+    if y < -63 or y > 317:
+        return None
+    command=f"/bf_ci_canopy_pair {x} {y} {z}"
+    return command if len(command)<=MAX_ISOLATED_CHAT_COMMAND_LENGTH else None
+
+
 def verify_stacked_plant_fixture_command_profile():
     if (stacked_plant_fixture_positions(75)!=(74,76,77)
             or stacked_plant_fixture_positions(-63)!=(-64,-62,-61)
@@ -301,6 +311,12 @@ def verify_stacked_plant_fixture_command_profile():
                 or f"execute if block 513 {y} 518 {state} run say {marker}" not in verification
                 or marker_text not in verification):
             raise RuntimeError("BLACK FREQUENCY idempotent stacked-plant fixture command regression")
+    pair_creation=stacked_plant_pair_creation_command(513,75,518)
+    if (pair_creation!="/bf_ci_canopy_pair 513 75 518"
+            or stacked_plant_pair_creation_command(513,-64,518) is not None
+            or stacked_plant_pair_creation_command(513,318,518) is not None
+            or stacked_plant_pair_creation_command(1<<40,75,518) is not None):
+        raise RuntimeError("BLACK FREQUENCY atomic stacked-plant pair command bounds regression")
     pair_verifications,summary=stacked_plant_pair_verification_commands(513,75,76,518)
     lower_command,lower_marker=pair_verifications[0]
     upper_command,upper_marker=pair_verifications[1]
@@ -324,10 +340,10 @@ def verify_stacked_plant_fixture_command_profile():
             or not math.isclose(75+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET,77.40,
                                 rel_tol=0.0,abs_tol=1.0E-9)):
         raise RuntimeError("BLACK FREQUENCY two-block plant mote clearance regression")
-    print("CI_PROFILE: stacked-plant fixture offsets and idempotent block commands verified",
+    print("CI_PROFILE: stacked-plant fixture offsets, bounded atomic pair creation, and half-state checks verified",
           "supportY=74","lowerY=75","upperY=76","headroomY=77",
           "skippedPlants=1","particleOffset=2.40",
-          "pairChecks=2","maxPairCommand=160","alreadyCorrectNoOp=true","buildBounds=true",flush=True)
+          "pairChecks=2","maxPairCommand=160","atomicPairCommand=true","buildBounds=true",flush=True)
 
 
 def canopy_fixture_mesh_refresh_commands(safe_pad):
@@ -1795,6 +1811,12 @@ def verify_restoration_particle_source():
             or "result.canopyCovered=canopyCovered;" not in ground_sampler
             or "private int canopyTopY=Integer.MIN_VALUE;" not in source
             or "result.canopyTopY=canopyCovered?canopyTopY:Integer.MIN_VALUE;" not in ground_sampler
+            or "private static int placeCiCanopyPair(" not in source
+            or "if(!CI_TEST) return;" not in source
+            or "level.hasChunk(x>>4,z>>4)" not in source
+            or "player.position().distanceToSqr(lower.getCenter())>64.0D" not in source
+            or "level.setBlock(lower,lowerState,2)" not in source
+            or "level.setBlock(upper,upperState,2)" not in source
             or "private static double fissureEdgeParticleY(" not in source
             or "fissureEdgeParticleY(particleY,groundSample.canopyCovered," not in source
             or "SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true" not in source
@@ -4122,8 +4144,6 @@ def capture_test_world():
                             support_y,plant_upper_y,headroom_y=plant_positions
                             fixture_mutations=(
                                 ("support",support_y,"prepare sampled adjacent-plant support"),
-                                ("lower",fixture_y,"place sampled lower tall-grass half"),
-                                ("upper",plant_upper_y,"place sampled upper tall-grass half"),
                                 ("headroom",headroom_y,"clear sampled stacked-plant headroom"),
                             )
                             for slot,block_y,description in fixture_mutations:
@@ -4133,15 +4153,21 @@ def capture_test_world():
                                         mutation_command,None,description):
                                     terrain_capture_failed=True
                                     return
-                                # A lower double-plant half is transient until its upper half
-                                # is placed. Verify both halves together after the second write.
-                                if slot in ("lower","upper"):
-                                    continue
                                 if not send_isolated_chat_command(
                                         verification_command,re.escape(marker_text),
                                         "verify "+description,timeout=6.0):
                                     terrain_capture_failed=True
                                     return
+                            pair_creation=stacked_plant_pair_creation_command(
+                                fixture_x,fixture_y,fixture_z)
+                            pair_ack=re.escape(
+                                f"BF_CANOPY_PAIR_PLACED x={fixture_x} y={fixture_y} z={fixture_z}")
+                            if (pair_creation is None or not send_isolated_chat_command(
+                                    pair_creation,pair_ack,"place sampled tall-grass pair atomically",timeout=6.0)):
+                                terrain_capture_failed=True
+                                print("WORLD_CAPTURE_FAIL: bounded atomic tall-grass pair creation was not acknowledged",
+                                      flush=True)
+                                return
                             pair_verifications,fixture_summary=stacked_plant_pair_verification_commands(
                                 fixture_x,fixture_y,plant_upper_y,fixture_z)
                             for slot,(verification_command,marker_text) in zip(
@@ -7578,6 +7604,9 @@ def capture_test_world():
                 return False
             if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: canopy-covered edge accent did not verify its bounded lift",flush=True)
+                return False
+            if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8 updateFlags=clientsOnly atomicPair=true rollback=true" not in log_after:
+                print("WORLD_CAPTURE_FAIL: test-only atomic stacked-plant fixture command was not registered",flush=True)
                 return False
             if not valid_fissure_particle_emission(fissure):
                 print("WORLD_CAPTURE_FAIL: deep-violet dust/accent composition or loaded sample count is invalid",
