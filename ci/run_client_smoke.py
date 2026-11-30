@@ -953,28 +953,34 @@ if find_ground_mesh_for_anchor(
 _fixture_sample_probe_log=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=510 sampleZ=512 groundY=74.01 plantX=510 plantZ=511 arm=0 segment=5 "
-    "anchorX=500 anchorZ=512 nextScan=true loadedOnly=true radius=48\n"
+    "anchorX=500 anchorZ=512 nextScan=true loadedOnly=true radius=48 plantY=74 plantClearable=true\n"
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=514 sampleZ=512 groundY=74.01 plantX=514 plantZ=511 arm=0 segment=5 "
-    "anchorX=512 anchorZ=512 nextScan=true loadedOnly=true radius=48")
+    "anchorX=512 anchorZ=512 nextScan=true loadedOnly=true radius=48 plantY=74 plantClearable=true")
 _selected_fixture_sample=find_canopy_fixture_sample_for_anchor(_fixture_sample_probe_log,512,512)
 if _selected_fixture_sample is None or int(_selected_fixture_sample.group(4))!=514:
     raise RuntimeError("BLACK FREQUENCY canopy fixture anchor selection regression")
 _stale_only_probe=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=510 sampleZ=512 groundY=74.01 plantX=510 plantZ=511 arm=0 segment=5 "
-    "anchorX=500 anchorZ=512 nextScan=true loadedOnly=true radius=48")
+    "anchorX=500 anchorZ=512 nextScan=true loadedOnly=true radius=48 plantY=74 plantClearable=true")
 if find_canopy_fixture_sample_for_anchor(_stale_only_probe,512,512) is not None:
     raise RuntimeError("BLACK FREQUENCY stale canopy fixture anchor regression")
+_mismatched_height_probe=(
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=510 sampleZ=512 groundY=74.01 plantX=510 plantZ=511 arm=0 segment=5 "
+    "anchorX=512 anchorZ=512 nextScan=true loadedOnly=true radius=48 plantY=73 plantClearable=true")
+if find_canopy_fixture_sample_for_anchor(_mismatched_height_probe,512,512) is not None:
+    raise RuntimeError("BLACK FREQUENCY mismatched canopy fixture height was accepted")
 _anchor_change_probe_log=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=2 sampleZ=0 groundY=66.01 plantX=2 plantZ=-1 arm=0 segment=5 "
-    "anchorX=0 anchorZ=0 nextScan=true loadedOnly=true radius=48\n"
+    "anchorX=0 anchorZ=0 nextScan=true loadedOnly=true radius=48 plantY=66 plantClearable=true\n"
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_ANCHOR_RESET_VERIFIED "
     "previousX=0 previousZ=0 anchorX=4 anchorZ=-12 sampleReset=true liftedCounterReset=true\\n"
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=4 sampleZ=-12 groundY=64.01 plantX=5 plantZ=-12 arm=0 segment=5 "
-    "anchorX=4 anchorZ=-12 nextScan=true loadedOnly=true radius=48")
+    "anchorX=4 anchorZ=-12 nextScan=true loadedOnly=true radius=48 plantY=64 plantClearable=true")
 _anchor_change_sample=find_canopy_fixture_sample_for_anchor(_anchor_change_probe_log,4,-12)
 _anchor_change_reset=next((m for m in CANOPY_FIXTURE_ANCHOR_RESET_RE.finditer(_anchor_change_probe_log)
     if tuple(map(int,m.groups()))==(0,0,4,-12)),None)
