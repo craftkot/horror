@@ -13,6 +13,7 @@ Active development branch: `the-unwritten-26.3`
 - Reversible fake join/leave and client-only TAB presentation, with linked whispers and mimics; dedicated integration passed on 0693a9d.
 - New contextual sound sequences: fixed-source knocks, false mining underground, approaching footsteps that react to a viewer turning around. Eight original ambient text variants. Private and bounded; no world writes. Core tests and dedicated-server integration passed on 6fe3200.
 - Targeted clock anomalies with restoration.
+- Private visual anomalies now include a phantom arch and a false underground barricade, with bounded geometry, no server block changes, proximity/real-edit cleanup and contextual director selection. Tests pending.
 - Help corridor placement and Sacrifice-inspired altar/dialogue.
 - Persisted player history, bed memory and atomic player-state files.
 - Versioned return-anchor data with validation, migration from history formats v1/v2, first-origin-wins semantics and consume-only-after-success policy.
@@ -20,7 +21,7 @@ Active development branch: `the-unwritten-26.3`
 - Custom 26.3 Help biome and amplified terrain with a podzol/dirt material rule, dark forest vegetation, cave ambience and a dedicated Help shrine structure set.
 - Custom 26.3 Sacrifice biome and floating-islands terrain with soul-soil/blackstone/basalt material rules, ash ambience, a void-start platform and procedural altar landmarks.
 - Procedural, seeded-variant three-room deepslate shrines in Help and multi-chamber basalt/blackstone ritual courts in Sacrifice, generated through biome-specific jigsaw structure sets; generation is chunk-local, flat-surface-only and never carves or replaces terrain.
-- New Help memorial and Sacrifice ruined gate landmarks with independent seeded placements and two orientations. Both share safe chunk-local placement and preserve existing shrines. Optional lore discoveries connect both locations and persist independently by player UUID (history v5). Tests pending.
+- New Help memorial and Sacrifice ruined gate landmarks with independent seeded placements and two orientations. Both share safe chunk-local placement and preserve existing shrines. Optional lore discoveries connect both locations and persist independently by player UUID (history v5). Generation passed on e5d89a8; lore verification pending.
 - Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Dedicated-server CI generates arrival chunks, verifies each dimension's fixed biome and confirms a safe landing surface at startup.
 - Sacrifice's ritual completion flag is committed only after a successful dimension transfer.

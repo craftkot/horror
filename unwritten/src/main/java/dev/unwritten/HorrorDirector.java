@@ -4,7 +4,7 @@ import java.io.*;
 /** Server-side policy; game adapter supplies observations once per second. */
 public final class HorrorDirector {
  public enum Environment { OVERWORLD, HELP, SACRIFICE, OTHER }
- public enum Event { FOOTSTEPS, DISTANT_SILHOUETTE, ECHO, FALSE_PRESENCE, LOCAL_ANOMALY, BREATH, DOOR, TEXT, NULL_NEAR, NULL_WHISPER, MIMIC, NULL_TITLE, COORDS, FREEZE_SKY, FALSE_TIME, FALSE_JOIN, FALSE_KICK, FALSE_LEAVE, SACRIFICE, KNOCK, FALSE_MINING, BEHIND }
+ public enum Event { FOOTSTEPS, DISTANT_SILHOUETTE, ECHO, FALSE_PRESENCE, LOCAL_ANOMALY, BREATH, DOOR, TEXT, NULL_NEAR, NULL_WHISPER, MIMIC, NULL_TITLE, COORDS, FREEZE_SKY, FALSE_TIME, FALSE_JOIN, FALSE_KICK, FALSE_LEAVE, SACRIFICE, KNOCK, FALSE_MINING, BEHIND, PHANTOM_GATE, FALSE_BARRICADE }
  public record Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta,Environment environment) {
   public Observation{Objects.requireNonNull(environment,"environment");}
   public Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta){this(dark,alone,underground,safe,moralDelta,Environment.OVERWORLD);}
@@ -43,6 +43,8 @@ public final class HorrorDirector {
   if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.FALSE_MINING,o.underground(),o.alone(),nullPresent,stage))choices.add(Event.FALSE_MINING);
   if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.BEHIND,o.underground(),o.alone(),nullPresent,stage))choices.add(Event.BEHIND);
   if(stage>=3){choices.add(Event.FALSE_PRESENCE);choices.add(Event.TEXT);choices.add(Event.FALSE_TIME);}
+  if(VisualAnomalyPolicy.allowed(VisualAnomalyPolicy.Kind.GATE,o.underground(),o.alone(),stage))choices.add(Event.PHANTOM_GATE);
+  if(VisualAnomalyPolicy.allowed(VisualAnomalyPolicy.Kind.BARRICADE,o.underground(),o.alone(),stage))choices.add(Event.FALSE_BARRICADE);
   if(stage>=4)choices.add(Event.FREEZE_SKY);
   if(stage>=4){choices.add(Event.LOCAL_ANOMALY);choices.add(Event.NULL_NEAR);}
   if(nullPresent){choices.add(Event.NULL_WHISPER);choices.add(Event.NULL_TITLE);choices.add(Event.COORDS);}

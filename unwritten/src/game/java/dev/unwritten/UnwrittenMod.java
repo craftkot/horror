@@ -168,7 +168,7 @@ public final class UnwrittenMod {
         timeAnomalies.tick(event.getServer().getPlayerList().getPlayers());
         social.tick(event.getServer().getPlayerList().getPlayers(),mimics,chases,apparitions);
         apparitions.tick(event.getServer().getPlayerList().getPlayers(),chases);
-        anomalies.tick(event.getServer().getPlayerList().getPlayers());
+        anomalies.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat);
         ores.tick(event.getServer().getPlayerList().getPlayers(),apparitions);
         presenceSequences.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat,apparitions);
         memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||presenceSequences.busy(p));
@@ -196,9 +196,9 @@ public final class UnwrittenMod {
             };
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
             memoryHaunts.observe(p,session.history());
-            var decision=session.director().tick(obs,!directThreat(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            var decision=session.director().tick(obs,!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
             if(decision.isPresent())play(p,decision.orElseThrow());
-            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,directThreat(p)||presenceSequences.busy(p));
+            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p));
         }
         var it=sessions.entrySet().iterator();
         while(it.hasNext()){
@@ -226,6 +226,8 @@ public final class UnwrittenMod {
             case BREATH -> Apparitions.soundBehind(p,SoundEvents.PLAYER_BREATH,1.0f,0.5f);
             case DOOR -> ReferenceEvents.toggleDoor(p);
             case TEXT -> p.sendSystemMessage(Component.translatable("event.unwritten.presence."+p.getRandom().nextInt(8)).withStyle(ChatFormatting.GRAY));
+            case PHANTOM_GATE -> anomalies.show(p,VisualAnomalyPolicy.Kind.GATE);
+            case FALSE_BARRICADE -> anomalies.show(p,VisualAnomalyPolicy.Kind.BARRICADE);
             case KNOCK -> presenceSequences.start(p,PresenceSequencePolicy.Kind.KNOCK);
             case FALSE_MINING -> presenceSequences.start(p,PresenceSequencePolicy.Kind.FALSE_MINING);
             case BEHIND -> presenceSequences.start(p,PresenceSequencePolicy.Kind.BEHIND);
