@@ -4108,7 +4108,7 @@ def capture_test_world():
                         lifted_pattern=(
                             r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
                             r"x=(-?\d+) y=([-+0-9.eE]+) z=(-?\d+) skippedPlants=(\d+) "
-                            r"source=adjacent loadedOnly=true radius=48 clientOnly=true"
+                            r"source=(adjacent|surface) loadedOnly=true radius=48 clientOnly=true"
                         )
                         lifted_match=next((match for match in re.finditer(lifted_pattern,logs)
                             if canopy_fixture_position
@@ -4126,17 +4126,17 @@ def capture_test_world():
                                     or not math.isclose(lifted_y,expected_particle_y,
                                                         rel_tol=0.0,abs_tol=1.0E-6)):
                                 terrain_capture_failed=True
-                                print("WORLD_CAPTURE_FAIL: adjacent stacked-plant mote did not match the verified fixture",
+                                print("WORLD_CAPTURE_FAIL: stacked-plant mote did not match the verified fixture",
                                       {"fixture":canopy_fixture_position,"lifted":lifted_match.groups(),
                                        "expectedParticleY":expected_particle_y},flush=True)
                                 return
                             canopy_fixture_verified=True
-                            print("WORLD_CAPTURE: adjacent stacked-plant particle emitted above the upper half",
+                            print("WORLD_CAPTURE: stacked-plant particle emitted above the upper half",
                                   {"fixture":canopy_fixture_position,"particleY":lifted_y,
-                                   "skippedPlants":skipped,"source":"adjacent"},flush=True)
+                                   "skippedPlants":skipped,"source":lifted_match.group(5)},flush=True)
                         elif canopy_fixture_seeded_at is not None and time.monotonic()-canopy_fixture_seeded_at>20.0:
                             terrain_capture_failed=True
-                            print("WORLD_CAPTURE_FAIL: no adjacent stacked-plant particle was emitted within 20 seconds after vertical-cull probe",
+                            print("WORLD_CAPTURE_FAIL: no lifted stacked-plant particle was emitted within 20 seconds after vertical-cull probe",
                                   {"fixture":canopy_fixture_position},flush=True)
                             return
                         else:
@@ -4267,13 +4267,13 @@ def capture_test_world():
                     leaf_top_particle_emitted=(
                         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED" in logs
                     )
-                    adjacent_lifted_particle_emitted=re.search(
+                    stacked_lifted_particle_emitted=re.search(
                         r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
                         r"x=(-?[0-9]+) y=([-+0-9.eE]+) z=(-?[0-9]+) skippedPlants=([1-2]) "
-                        r"source=adjacent loadedOnly=true radius=48 clientOnly=true",
+                        r"source=(adjacent|surface) loadedOnly=true radius=48 clientOnly=true",
                         logs)
                     lifted_canopy_particle_emitted=(
-                        leaf_top_particle_emitted or adjacent_lifted_particle_emitted is not None
+                        leaf_top_particle_emitted or stacked_lifted_particle_emitted is not None
                     )
                     horizontal_edge_match=re.search(
                         r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
@@ -6822,7 +6822,7 @@ def capture_test_world():
                 return False
             canopy_lifted_particle_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
-                "regularScale=1.75 liftedScale=2.05 leafTopOrAdjacentStacked=true samePalette=true cachedOptions=true budgetUnchanged=true"
+                "regularScale=1.75 liftedScale=2.05 leafTopOrStackedPlant=true samePalette=true cachedOptions=true budgetUnchanged=true"
             )
             if (canopy_lifted_particle_marker not in log_after
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
@@ -6833,8 +6833,11 @@ def capture_test_world():
                     or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.10F" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_DUST=" not in camera_source
                     or "boolean leafTopAccent=GROUND_CANOPY_ACCENT_LEAF_TOP[i];" not in camera_source
-                    or "isLiftedCanopyAccent(leafTopAccent," not in camera_source
-                    or "GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i],GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);" not in camera_source
+                    or "isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);" not in camera_source
+                    or "private static boolean isLiftedCanopyAccent(boolean leafTopAccent,int skippedPlants)" not in camera_source
+                    or "return leafTopAccent || skippedPlants>0;" not in camera_source
+                    or "String source=GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i]?\"adjacent\":\"surface\";" not in camera_source
+                    or "source={} loadedOnly=true radius=48 clientOnly=true" not in camera_source
                     or "liftedAccent ? GROUND_CANOPY_ACCENT_LIFTED_DUST" not in camera_source
                     or "private static boolean shouldApplyCanopyAccentLeafEdgeOffset(boolean liftedAccent,Vec3 camera)" not in camera_source
                     or "if(shouldApplyCanopyAccentLeafEdgeOffset(liftedAccent,camera))" not in camera_source
@@ -6846,11 +6849,11 @@ def capture_test_world():
                 return False
             canopy_lifted_motion_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_MOTION_PROFILE_VERIFIED "
-                "regularVerticalSpeed=0.003 liftedVerticalSpeed=0.006 leafTopOrAdjacentStacked=true bounded=true particleBudgetUnchanged=true"
+                "regularVerticalSpeed=0.003 liftedVerticalSpeed=0.006 leafTopOrStackedPlant=true bounded=true particleBudgetUnchanged=true"
             )
             leaf_top_motion_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED "
-                "leafTopUsesLiftedDust=true leafTopUsesLiftedSpeed=true adjacentStackedUnchanged=true "
+                "leafTopUsesLiftedDust=true leafTopUsesLiftedSpeed=true stackedPlantUsesLiftedDust=true "
                 "regularGroundUnchanged=true invalidSkippedRejected=true bounded=true"
             )
             if ("GROUND_CANOPY_ACCENT_LEAF_TOP_UPGRADE_PROFILE_VERIFIED sameColumn=true plantWins=true budgetIndependent=true existingPlantPreserved=true" not in log_after
@@ -6931,12 +6934,12 @@ def capture_test_world():
             leaf_top_particle_emitted=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED" in log_after
             )
-            adjacent_lifted_particle_emitted=re.search(
+            stacked_lifted_particle_emitted=re.search(
                 r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
                 r"x=(-?[0-9]+) y=([-+0-9.eE]+) z=(-?[0-9]+) skippedPlants=([1-2]) "
-                r"source=adjacent loadedOnly=true radius=48 clientOnly=true",
+                r"source=(adjacent|surface) loadedOnly=true radius=48 clientOnly=true",
                 log_after)
-            lifted_canopy_particle_emitted=leaf_top_particle_emitted or adjacent_lifted_particle_emitted is not None
+            lifted_canopy_particle_emitted=leaf_top_particle_emitted or stacked_lifted_particle_emitted is not None
             leaf_edge_offset_applied=re.search(
                 r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
                 r"applied=(\d+) maxOffset=0\.8 cameraFacing=true loadedAirOnly=true radiusBounded=true",
@@ -7120,7 +7123,7 @@ def capture_test_world():
                 lifted_pattern=(
                     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
                     r"x=(-?\d+) y=([-+0-9.eE]+) z=(-?\d+) skippedPlants=(\d+) "
-                    r"source=adjacent loadedOnly=true radius=48 clientOnly=true"
+                    r"source=(adjacent|surface) loadedOnly=true radius=48 clientOnly=true"
                 )
                 anchor_match=FINALE_ANCHOR_RE.search(log_after)
                 if not fixture_match or not anchor_match:
