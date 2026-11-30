@@ -4009,6 +4009,10 @@ def capture_test_world():
                                         mutation_command,None,description):
                                     terrain_capture_failed=True
                                     return
+                                # A lower double-plant half is transient until its upper half
+                                # is placed. Verify both halves together after the second write.
+                                if slot in ("lower","upper"):
+                                    continue
                                 if not send_isolated_chat_command(
                                         verification_command,re.escape(marker_text),
                                         "verify "+description,timeout=6.0):
@@ -4026,6 +4030,8 @@ def capture_test_world():
                                     "verify adjacent stacked-plant fixture",timeout=6.0):
                                 terrain_capture_failed=True
                                 return
+                            print("WORLD_CAPTURE: lower and upper tall-grass halves verified together after both writes",
+                                  flush=True)
                             canopy_fixture_seeded=True
                             canopy_fixture_position=(fixture_x,fixture_y,fixture_z)
                             canopy_fixture_seeded_at=time.monotonic()
@@ -5099,6 +5105,7 @@ def capture_test_world():
                 print(f"WORLD_CAPTURE_FAIL: could not read GroundRenderer source for structural verification: {exc}",
                       flush=True)
                 return False
+            camera_source_compact=re.sub(r"\s+","",camera_source)
             opening_ramp_marker = (
                 "BLACK_FREQUENCY_RIFT_OPENING_RAMP_PROFILE_VERIFIED "
                 "ticks=60 curve=quintic quarter=0.103515625 midpoint=0.5 threeQuarter=0.8964844 endpoints=true monotonic=true"
@@ -6675,21 +6682,23 @@ def capture_test_world():
                 return False
             canopy_branch_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED "
-                "candidateBudget=32 particleBudget=8 arms=4 selection=round-robin-arm-camera-facing-then-farthest "
+                "candidateBudget=32 particleBudget=8 arms=4 selection=round-robin-arm-3d-camera-facing-then-farthest "
                 "uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visitedPlusOne"
             )
             canopy_camera_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_FACING_ORDER_PROFILE_VERIFIED "
-                "firstPerArm=highestPositiveViewDot fallback=stableInsertion secondPerArm=farthest "
+                "firstPerArm=highestPositive3DViewDot fallback=stableInsertion secondPerArm=farthest pitchAware=true "
                 "roundRobin=true deterministic=true allocationFree=true"
             )
             if (canopy_branch_marker not in log_after
                     or canopy_camera_marker not in log_after
                     or "private static double canopyAccentCameraFacingScore(" not in camera_source
-                    or "canopyAccentCameraFacingScore(candidateX[candidate],candidateZ[candidate],cameraX,cameraZ,lookX,lookZ)" not in camera_source
+                    or "canopyAccentCameraFacingScore(candidateX[candidate],candidateY[candidate],candidateZ[candidate],cameraX,cameraY,cameraZ,lookX,lookY,lookZ)" not in camera_source_compact
                     or "player.getViewVector(1.0F)" not in camera_source
+                    or "Double.isFinite(look.y)" not in camera_source
                     or "cameraFacingOrderProfile" not in camera_source
-                    or "buildCanopyAccentSpatialOrder(GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z,\n                GROUND_CANOPY_ACCENT_ARM," not in camera_source
+                    or "cameraPitchOrderProfile" not in camera_source
+                    or "buildCanopyAccentSpatialOrder(GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z,GROUND_CANOPY_ACCENT_Y,GROUND_CANOPY_ACCENT_ARM," not in camera_source_compact
                     or "GROUND_CANOPY_ACCENT_ARM[candidate]=arm;" not in camera_source
                     or "armCounts[arm]<=armSelected[arm]" not in camera_source
                     or "int i=GROUND_CANOPY_ACCENT_SPATIAL_ORDER[offset];" not in camera_source
