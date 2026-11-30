@@ -1,6 +1,7 @@
 package dev.unwritten;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.block.Blocks;
@@ -65,15 +66,33 @@ public final class DimensionReturnGameTests {
         int chunkZ = origin.getZ() >> 4;
         level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, true);
 
+        // The isolated GameTest world has a roof and may contain generated terrain.
+        // Build our fixture above existing blocks rather than erasing the roof or
+        // relying on a fixed world Y. Use the same height API as the production feature.
         int floorY = origin.getY() - 1;
-        // The GameTest world may already contain generated terrain above the template.
-        // Clear the entire build-height column so the heightmap sees our test platform,
-        // rather than an unrelated mountain at y=106 (the previous flaky failure).
         for (int x = (chunkX << 4) + 1; x <= (chunkX << 4) + 14; x++) {
             for (int z = (chunkZ << 4) + 1; z <= (chunkZ << 4) + 14; z++) {
-                level.setBlock(new BlockPos(x, floorY, z), Blocks.STONE.defaultBlockState(), 3);
-                for (int y = origin.getY(); y < level.getMaxBuildHeight(); y++) {
-                    level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                int surface = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        new BlockPos(x, level.getMinY(), z)).getY();
+                floorY = Math.max(floorY, surface);
+                // The heightmap ignores leaves and other non-motion-blocking blocks.
+                for (int y = surface; !level.isOutsideBuildHeight(y); y++) {
+                    if (!level.getBlockState(new BlockPos(x, y, z)).isAir()) {
+                        floorY = Math.max(floorY, y + 1);
+                    }
+                }
+            }
+        }
+        if (level.isOutsideBuildHeight(floorY + 5)) {
+            throw new IllegalStateException("No vertical space for isolated shrine fixture");
+        }
+        origin = new BlockPos(origin.getX(), floorY + 1, origin.getZ());
+        for (int x = (chunkX << 4) + 1; x <= (chunkX << 4) + 14; x++) {
+            for (int z = (chunkZ << 4) + 1; z <= (chunkZ << 4) + 14; z++) {
+                BlockPos floor = new BlockPos(x, floorY, z);
+                if (!level.getBlockState(floor).isAir() ||
+                        !level.setBlock(floor, Blocks.STONE.defaultBlockState(), 3)) {
+                    throw new IllegalStateException("Could not place isolated test floor at " + floor);
                 }
             }
         }
