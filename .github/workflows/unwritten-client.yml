@@ -1,0 +1,62 @@
+name: Unwritten client smoke
+on:
+  push:
+    branches: [the-unwritten-26.3]
+    paths: ['unwritten/**', '.github/workflows/unwritten-client.yml']
+  workflow_dispatch:
+concurrency:
+  group: unwritten-client-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Install software graphics and audio verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 ffmpeg
+      - name: Decode bundled sound
+        run: ffmpeg -v error -xerror -i unwritten/src/main/resources/assets/unwritten/sounds/stalker_reveal.ogg -f null -
+      - name: Start actual Minecraft client and validate renderer bootstrap
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          set -euo pipefail
+          mkdir -p unwritten/run/client
+          printf 'lang:en_us\nfullscreen:false\nrenderDistance:4\n' > unwritten/run/client/options.txt
+          setsid xvfb-run -a -s '-screen 0 1280x720x24' gradle -p unwritten -PunwrittenClientSmoke -PunwrittenWithoutTestFramework runClient --no-daemon > /tmp/unwritten-client.log 2>&1 &
+          client_pid=$!
+          trap 'kill -- -"$client_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 600); do
+            if grep -Fq 'UNWRITTEN_CLIENT_SMOKE_OK: title screen' /tmp/unwritten-client.log; then
+              echo 'Client reached the title screen with original Stalker geometry and texture.'
+              exit 0
+            fi
+            if ! kill -0 "$client_pid" 2>/dev/null; then
+              cat /tmp/unwritten-client.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/unwritten-client.log
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unwritten-client-logs
+          path: |
+            /tmp/unwritten-client.log
+            unwritten/run/client/logs
+            unwritten/run/client/crash-reports
+          if-no-files-found: warn

@@ -10,7 +10,13 @@ sourceSets.main.java.srcDir 'src/game/java'
 neoForge {
     version = '26.3.0.118'
     runs {
-        client { client() }
+        client {
+            client()
+            gameDirectory = project.file('run/client')
+            if (providers.gradleProperty('unwrittenClientSmoke').isPresent()) {
+                systemProperty 'unwritten.clientSmoke', 'true'
+            }
+        }
         server {
             server(); gameDirectory = project.file('run/server'); programArgument '--nogui'
             if (providers.gradleProperty('unwrittenStoryIntegration').isPresent()) {

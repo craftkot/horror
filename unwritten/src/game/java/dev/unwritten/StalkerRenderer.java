@@ -13,10 +13,16 @@ final class StalkerRenderer extends MobRenderer<UnwrittenStalker,StalkerRenderSt
  private static boolean textureRegistered;
 
  StalkerRenderer(EntityRendererProvider.Context context){
-  super(context,new StalkerModel(context.bakeLayer(StalkerModel.LAYER)),.35f);
+  super(context,bakeModel(context),.35f);
   registerTexture();
+  if(Boolean.getBoolean("unwritten.clientSmoke"))ClientSmoke.rendererReady=true;
  }
 
+ private static StalkerModel bakeModel(EntityRendererProvider.Context context){
+  var model=new StalkerModel(context.bakeLayer(StalkerModel.LAYER));
+  if(Boolean.getBoolean("unwritten.clientSmoke"))model.verifyAnimation();
+  return model;
+ }
  @Override public Identifier getTextureLocation(StalkerRenderState state){return TEXTURE;}
  @Override public StalkerRenderState createRenderState(){return new StalkerRenderState();}
  @Override public void extractRenderState(UnwrittenStalker mob,StalkerRenderState state,float partialTick){

@@ -44,6 +44,21 @@ final class StalkerModel extends EntityModel<StalkerRenderState> {
     .addBox(-3.5f,0,0,7,8,1),PartPose.offset(0,6,2));
   return LayerDefinition.create(mesh,64,64);
  }
+ /** Exercises the same baked parts and animation paths used by the actual renderer. */
+ void verifyAnimation(){
+  var state=new StalkerRenderState();
+  state.ageInTicks=20;
+  setupAnim(state);
+  float idle=rightArm.xRot;
+  state.walkAnimationSpeed=1;state.walkAnimationPos=0;
+  setupAnim(state);
+  if(!Float.isFinite(rightLeg.xRot)||Math.abs(rightLeg.xRot-leftLeg.xRot)<.5f)
+   throw new IllegalStateException("Stalker walking animation did not articulate both legs");
+  state.aggressive=true;
+  setupAnim(state);
+  if(!Float.isFinite(rightForearm.xRot)||rightArm.xRot>=idle-.5f)
+   throw new IllegalStateException("Stalker aggressive animation did not articulate arms");
+ }
  @Override public void setupAnim(StalkerRenderState state){
   super.setupAnim(state);
   float time=state.ageInTicks;
