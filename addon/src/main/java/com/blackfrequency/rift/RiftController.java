@@ -2698,17 +2698,20 @@ public final class RiftController {
     // to the support block. Particle placement never re-reads the same surface cell.
     private static final class FissureGroundSample {
         private int surfaceY=Integer.MIN_VALUE;
+        private int canopyTopY=Integer.MIN_VALUE;
         private double particleY=Double.NaN;
         private boolean canopyCovered;
 
         private void clear() {
             surfaceY=Integer.MIN_VALUE;
+            canopyTopY=Integer.MIN_VALUE;
             particleY=Double.NaN;
             canopyCovered=false;
         }
 
         private boolean isEmpty() {
-            return surfaceY==Integer.MIN_VALUE && Double.isNaN(particleY) && !canopyCovered;
+            return surfaceY==Integer.MIN_VALUE && canopyTopY==Integer.MIN_VALUE
+                && Double.isNaN(particleY) && !canopyCovered;
         }
     }
 
@@ -2731,6 +2734,7 @@ public final class RiftController {
         int max=level.getMaxBuildHeight();
         int y=level.getHeight(FISSURE_SURFACE_HEIGHTMAP,x,z);
         if(!isFissureSurfaceSearchStartValid(y,min,max)) return false;
+        int canopyTopY=y;
         boolean canopyCovered=false;
         for(int depth=0;depth<FISSURE_SURFACE_SEARCH_DEPTH && y>min+1;depth++,y--) {
             cursor.set(x,y,z);
@@ -2750,6 +2754,7 @@ public final class RiftController {
             BlockState support=level.getBlockState(cursor);
             if(isFissureGroundSupport(support,level,cursor)) {
                 result.surfaceY=y;
+                result.canopyTopY=canopyCovered?canopyTopY:Integer.MIN_VALUE;
                 result.particleY=fissureSurfaceParticleY(y,shapeHeight);
                 result.canopyCovered=canopyCovered;
                 return true;
@@ -2770,6 +2775,19 @@ public final class RiftController {
         return surfaceY+boundedHeight+0.10D;
     }
 
+    private static double fissureEdgeParticleY(double surfaceParticleY,boolean canopyCovered,
+            int canopyTopY,int minBuildHeight,int maxBuildHeight) {
+        if(!Double.isFinite(surfaceParticleY)) return Double.NaN;
+        if(!canopyCovered) return surfaceParticleY;
+        if(canopyTopY==Integer.MIN_VALUE || minBuildHeight>=maxBuildHeight
+            || canopyTopY<minBuildHeight || canopyTopY>=maxBuildHeight) return surfaceParticleY;
+        double liftedY=(double)canopyTopY+.12D;
+        double maximumY=(double)maxBuildHeight-.05D;
+        if(!Double.isFinite(liftedY) || !Double.isFinite(maximumY) || liftedY>maximumY)
+            return surfaceParticleY;
+        return liftedY>surfaceParticleY ? liftedY : surfaceParticleY;
+    }
+
     private static void verifyFissureSurfaceParticleHeight() {
         FissureGroundSample scratch=new FissureGroundSample();
         scratch.surfaceY=65;
@@ -2780,7 +2798,16 @@ public final class RiftController {
         scratch.particleY=fissureSurfaceParticleY(66,1.0D);
         boolean scratchReusable=scratch.surfaceY==66
             && Math.abs(scratch.particleY-67.10D)<1.0E-9D;
-        if(!partialShapeRetained || !scratchReusable
+        double exposedEdge=fissureEdgeParticleY(65.10D,false,80,-64,320);
+        double canopyEdge=fissureEdgeParticleY(65.10D,true,80,-64,320);
+        double missingTopFallback=fissureEdgeParticleY(65.10D,true,Integer.MIN_VALUE,-64,320);
+        double upperBoundaryFallback=fissureEdgeParticleY(65.10D,true,320,-64,320);
+        boolean canopyEdgeLift=Math.abs(exposedEdge-65.10D)<1.0E-9D
+            && Math.abs(canopyEdge-80.12D)<1.0E-9D
+            && Math.abs(missingTopFallback-65.10D)<1.0E-9D
+            && Math.abs(upperBoundaryFallback-65.10D)<1.0E-9D
+            && Double.isNaN(fissureEdgeParticleY(Double.NaN,true,80,-64,320));
+        if(!partialShapeRetained || !scratchReusable || !canopyEdgeLift
             || Math.abs(fissureSurfaceParticleY(65,0.0D)-65.10D)>1.0E-9D
             || Math.abs(fissureSurfaceParticleY(65,1.0D)-66.10D)>1.0E-9D
             || Math.abs(fissureSurfaceParticleY(65,Double.NaN)-65.10D)>1.0E-9D
@@ -2788,9 +2815,12 @@ public final class RiftController {
             || Math.abs(fissureSurfaceParticleY(65,2.0D)-66.10D)>1.0E-9D)
             throw new IllegalStateException("CI fissure surface particle height/sample reuse regression");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_PARTICLE_HEIGHT_VERIFIED");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true");
         scratch.canopyCovered=true;
+        scratch.canopyTopY=80;
         scratch.clear();
-        boolean canopyStateCleared=!scratch.canopyCovered && scratch.isEmpty();
+        boolean canopyStateCleared=!scratch.canopyCovered
+            && scratch.canopyTopY==Integer.MIN_VALUE && scratch.isEmpty();
         if(!canopyStateCleared)
             throw new IllegalStateException("BLACK FREQUENCY fissure canopy sample state was not cleared");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_SAMPLE_STATE_REUSE_VERIFIED surfaceReads=1 particleRereads=0 scratchReusable=true canopyStateCleared=true");
@@ -2843,7 +2873,8 @@ public final class RiftController {
                     edgeCandidateSegment=segment;
                     edgeCandidateCanopyCovered=groundSample.canopyCovered;
                     edgeX=px;
-                    edgeY=particleY;
+                    edgeY=fissureEdgeParticleY(particleY,groundSample.canopyCovered,
+                        groundSample.canopyTopY,level.getMinBuildHeight(),level.getMaxBuildHeight());
                     edgeZ=pz;
                     edgePulse=pulse;
                     edgeWave=wave;
