@@ -14,6 +14,27 @@ public final class DimensionReturnPolicyTest {
   check(!ReturnAnchorPolicy.shouldRecover(origin,"minecraft:overworld"),"no recovery in vanilla world");
   var local=new PlayerHistory.ReturnAnchor("unwritten:help",0,64,0,0,0);
   check(!ReturnAnchorPolicy.shouldRecover(local,"unwritten:help"),"do not loop in saved dimension");
+
+  // Player-scoped anchors must never bleed between simultaneous players.
+  var alice=new PlayerHistory();
+  var bob=new PlayerHistory();
+  var aliceOrigin=new PlayerHistory.ReturnAnchor("minecraft:overworld",12.5,70,-8.5,90,0);
+  var bobOrigin=new PlayerHistory.ReturnAnchor("minecraft:the_nether",-44.25,32,91.75,-45,15);
+  check(alice.rememberReturnAnchor(aliceOrigin),"alice captures her own origin");
+  check(bob.rememberReturnAnchor(bobOrigin),"bob captures his own origin");
+  check(alice.returnAnchor().orElseThrow().equals(aliceOrigin),"alice anchor remains isolated");
+  check(bob.returnAnchor().orElseThrow().equals(bobOrigin),"bob anchor remains isolated");
+  check(!alice.rememberReturnAnchor(bobOrigin),"alice nested trip cannot overwrite first origin");
+  check(!bob.rememberReturnAnchor(aliceOrigin),"bob nested trip cannot overwrite first origin");
+  check(alice.returnAnchor().orElseThrow().equals(aliceOrigin),"alice anchor unchanged after bob update");
+  check(bob.returnAnchor().orElseThrow().equals(bobOrigin),"bob anchor unchanged after alice update");
+
+  // Failed transfers must retain the origin; successful return consumes only that player's anchor.
+  check(!ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.READY,false),"failed transfer retains anchor");
+  check(alice.returnAnchor().isPresent()&&bob.returnAnchor().isPresent(),"failed transfer leaves both histories intact");
+  alice.clearReturnAnchor();
+  check(alice.returnAnchor().isEmpty(),"successful alice return consumes alice anchor");
+  check(bob.returnAnchor().orElseThrow().equals(bobOrigin),"alice return does not consume bob anchor");
   check(ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,true),"same-dimension return consumes only after success");
   check(!ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,false),"failed same-dimension return preserves anchor");
  }
