@@ -992,6 +992,7 @@ public final class RiftClientState {
         private static long groundCanopyAccentLastAttemptTick=Long.MIN_VALUE;
         private static int groundCanopyAccentParticlesEmitted;
         private static int groundCanopyAccentLiftedLoggedCount;
+        private static long groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
         private static int groundCanopyAccentVerticalFallbackLoggedCount;
         private static boolean canopyAccentFixtureSampleLogged;
         // Preserve the last fixture anchor across mesh-cache invalidation so an anchor
@@ -3494,6 +3495,11 @@ public final class RiftClientState {
             long gameTime=level.getGameTime();
             if(!shouldAttemptCanopyAccentScan(gameTime,groundCanopyAccentLastAttemptTick)) return 0;
             long emissionEpoch=Math.floorDiv(gameTime,(long)GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS);
+            if(VERIFY_GROUND_MESH_PROFILES
+                && shouldResetCanopyAccentParticleLogEpoch(emissionEpoch,groundCanopyAccentLiftedLogEpoch)) {
+                groundCanopyAccentLiftedLogEpoch=emissionEpoch;
+                groundCanopyAccentLiftedLoggedCount=0;
+            }
             long dimensionSalt=canopyAccentDimensionSalt(level.dimension().location().toString());
             int start=canopyAccentCandidateIndex(groundCanopyAccentCandidateCursor,0,candidateCount);
             Vec3 cameraLook=canopyAccentCameraLookVector();
@@ -3776,6 +3782,10 @@ public final class RiftClientState {
             return leafTopAccent || skippedPlants>0;
         }
 
+        private static boolean shouldResetCanopyAccentParticleLogEpoch(long emissionEpoch,long previousEpoch) {
+            return emissionEpoch!=previousEpoch;
+        }
+
         private static boolean isSameCanopyAccentParticleLog(
                 int loggedX,int loggedZ,boolean loggedLeafTop,int x,int z,boolean leafTopAccent) {
             return loggedX==x && loggedZ==z && loggedLeafTop==leafTopAccent;
@@ -3989,6 +3999,12 @@ public final class RiftClientState {
                 && !isSameCanopyAccentParticleLog(-10,-13,false,-10,-13,true)
                 && !isSameCanopyAccentParticleLog(-10,-13,true,-10,-13,false)
                 && !isSameCanopyAccentParticleLog(-10,-13,false,-9,-13,false);
+            boolean particleLogEpochProfile=
+                shouldResetCanopyAccentParticleLogEpoch(10L,Long.MIN_VALUE)
+                && !shouldResetCanopyAccentParticleLogEpoch(10L,10L)
+                && shouldResetCanopyAccentParticleLogEpoch(11L,10L)
+                && shouldResetCanopyAccentParticleLogEpoch(9L,10L)
+                && shouldResetCanopyAccentParticleLogEpoch(Long.MIN_VALUE,Long.MAX_VALUE);
             long emissionEpoch=10L;
             long firstDimensionSalt=canopyAccentDimensionSalt("minecraft:overworld");
             long secondDimensionSalt=canopyAccentDimensionSalt("minecraft:the_nether");
@@ -4521,7 +4537,7 @@ public final class RiftClientState {
                 && candidateDedupProfile && leafTopUpgradeProfile && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
-                && leafTopMotionProfile && sourceAwareParticleLogProfile
+                && leafTopMotionProfile && sourceAwareParticleLogProfile && particleLogEpochProfile
                 && particleDriftProfile && particleColorTransitionProfile
                 && foliageClearanceProfile && canopyAccentHeadroomProfile
                 && plantClearanceProfile && leafAccentClearanceProfile && foliageVisibilityProfile && leafEdgeOffsetProfile
@@ -4544,6 +4560,9 @@ public final class RiftClientState {
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_UPGRADE_PROFILE_VERIFIED sameColumn=true plantWins=true budgetIndependent=true existingPlantPreserved=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_DEDUP_PROFILE_VERIFIED sourceAware=true sameColumnDifferentSourceRetained=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_EPOCH_PROFILE_VERIFIED intervalTicks={} sameEpochDedup=true nextEpochRelog=true clockRollbackRelog=true bounded=true",
+                GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_SELECTOR_PROFILE_VERIFIED budget={} candidateBudget={} selection=three-of-four-sparse plantOrLeafTop=true invalidRejected=true heightBounded=true segmentBounded=true",
                 GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
@@ -5778,6 +5797,7 @@ public final class RiftClientState {
             groundCanopyAccentParticlesEmitted=0;
             // A discarded mesh cannot keep a fixture probe from its previous anchor.
             groundCanopyAccentLiftedLoggedCount=0;
+            groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
             canopyAccentFixtureSampleLogged=false;
         }
 
@@ -5808,6 +5828,7 @@ public final class RiftClientState {
                 && (previousSampleAnchorX!=nextAnchorX || previousSampleAnchorZ!=nextAnchorZ);
             canopyAccentFixtureSampleLogged=false;
             groundCanopyAccentLiftedLoggedCount=0;
+            groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
             canopyAccentFixtureSampleAnchorX=nextAnchorX;
             canopyAccentFixtureSampleAnchorZ=nextAnchorZ;
             if(VERIFY_GROUND_MESH_PROFILES && sampleAnchorChanged) {
@@ -5861,6 +5882,7 @@ public final class RiftClientState {
             canopyAccentLeafEdgeFallbackRuntimeLogged=false;
             canopyAccentVerticalFallbackRuntimeLogged=false;
             groundCanopyAccentLiftedLoggedCount=0;
+            groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
             groundCanopyAccentVerticalFallbackLoggedCount=0;
             canopyAccentFixtureSampleLogged=false;
             groundCanopyAccentCandidateCount=0;
