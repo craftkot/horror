@@ -3,7 +3,7 @@
 - A pre-travel event records the exact source position and rotation only when entering an `unwritten:` dimension from outside the mod.
 - The anchor is committed only after `PlayerChangedDimensionEvent` confirms the transfer.
 - Pending origin captures are held by a tick-independent tracker until the matching dimension-change event, logout, or shutdown; they are not discarded by the periodic return tick.
-- The tracker has standalone tests for 200 simulated server ticks, exact event matching, mismatched destinations, nested story travel, logout cleanup, shutdown cleanup and two-player isolation.
+- The tracker has standalone tests for 200 simulated server ticks, exact event matching, mismatched destinations, duplicate event notifications, stale-capture cleanup, nested story travel, logout cleanup, shutdown cleanup and two-player isolation.
 - First origin wins; Help-to-Sacrifice transitions do not overwrite the original world.
 - `/unwritten return` returns to the saved origin. `/unwritten return mark` is a self-only manual marker for testing and recovery; it never replaces an existing anchor.
 - A temporary PORTAL chunk ticket loads the origin area. The manager waits up to 100 server ticks and then releases the ticket.
