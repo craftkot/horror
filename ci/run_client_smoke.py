@@ -392,6 +392,45 @@ def canopy_fixture_mesh_refresh_commands(safe_pad):
             f"/tp @s {x+.5:.1f} {y:.1f} {z+.5:.1f}")
 
 
+def canopy_fixture_pair_recenter_plan(safe_pad,fixture):
+    values=tuple(safe_pad) if isinstance(safe_pad,(tuple,list)) else ()
+    target=tuple(fixture) if isinstance(fixture,(tuple,list)) else ()
+    if (len(values)!=3 or len(target)!=3
+            or any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1
+                   for value in values+target)):
+        return None
+    safe_x,safe_y,safe_z=values
+    fixture_x,fixture_y,fixture_z=target
+    if (safe_y< -64 or safe_y>319 or fixture_y< -64 or fixture_y>319
+            or safe_x==-(1<<31) or safe_z==-(1<<31)):
+        return None
+    # Compare the player's centered safe-pad position with the lower plant-cell center.
+    dx=fixture_x-safe_x
+    dy=fixture_y+0.5-safe_y
+    dz=fixture_z-safe_z
+    distance_squared=dx*dx+dy*dy+dz*dz
+    if (not math.isfinite(distance_squared)
+            or distance_squared>CI_CANOPY_PAIR_MAX_DISTANCE_SQUARED):
+        return None
+    command=f"/tp @s {safe_x+.5:.1f} {safe_y:.1f} {safe_z+.5:.1f}"
+    if (len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH
+            or "forceload" in command.lower()):
+        return None
+    return command,distance_squared
+
+
+def verify_canopy_fixture_pair_recenter_profile():
+    plan=canopy_fixture_pair_recenter_plan((516,77,518),(520,76,511))
+    boundary=canopy_fixture_pair_recenter_plan((0,0,0),(6,-1,6))
+    if (plan!=("/tp @s 516.5 77.0 518.5",65.25)
+            or boundary!=("/tp @s 0.5 0.0 0.5",72.25)
+            or canopy_fixture_pair_recenter_plan((0,0,0),(6,-1,7)) is not None
+            or canopy_fixture_pair_recenter_plan((0,0,0),(1.5,1,1)) is not None
+            or canopy_fixture_pair_recenter_plan(None,(1,1,1)) is not None):
+        raise RuntimeError("BLACK FREQUENCY canopy-pair safe-pad recenter reach profile regression")
+    print("CANOPY_FIXTURE_PAIR_RECENTER_PROFILE_VERIFIED centeredSafePad=true fixtureCenter=true boundaryInclusive=true outsideRejected=true invalidRejected=true noChunkForce=true",flush=True)
+
+
 def verify_canopy_fixture_mesh_refresh_profile():
     commands=canopy_fixture_mesh_refresh_commands((516,77,518))
     expected=("/tp @s 516.5 79.0 518.5","/tp @s 516.5 77.0 518.5")
@@ -755,6 +794,7 @@ def verify_leaf_edge_fixture_command_profile():
 
 verify_stacked_plant_fixture_command_profile()
 verify_canopy_fixture_mesh_refresh_profile()
+verify_canopy_fixture_pair_recenter_profile()
 verify_leaf_edge_fixture_command_profile()
 verify_isolated_block_center_teleport_confirmation_profile()
 verify_isolated_chat_type_profile()
@@ -4197,6 +4237,30 @@ def capture_test_world():
                                         "verify "+description,timeout=6.0):
                                     terrain_capture_failed=True
                                     return
+                            safe_pad_position=tuple(map(int,safe_pad.groups())) if safe_pad else None
+                            recenter_plan=canopy_fixture_pair_recenter_plan(
+                                safe_pad_position,(fixture_x,fixture_y,fixture_z))
+                            if recenter_plan is None:
+                                terrain_capture_failed=True
+                                print("WORLD_CAPTURE_FAIL: sampled tall-grass pair is outside the bounded safe-pad reach",
+                                      {"safePad":safe_pad_position,
+                                       "fixture":(fixture_x,fixture_y,fixture_z),
+                                       "maxDistance":CI_CANOPY_PAIR_MAX_DISTANCE},flush=True)
+                                return
+                            recenter_command,recenter_distance_squared=recenter_plan
+                            teleport_confirmation=(
+                                r"Teleported EHTID_CI to [-+0-9.eE]+, [-+0-9.eE]+, [-+0-9.eE]+")
+                            if not send_isolated_chat_command(
+                                    recenter_command,teleport_confirmation,
+                                    "recenter player on verified safe pad before canopy-pair placement",
+                                    timeout=8.0):
+                                terrain_capture_failed=True
+                                print("WORLD_CAPTURE_FAIL: player could not be recentered on the loaded safe pad",
+                                      {"safePad":safe_pad_position},flush=True)
+                                return
+                            print("WORLD_CAPTURE: player recentered before bounded canopy-pair placement",
+                                  {"safePad":safe_pad_position,"fixture":(fixture_x,fixture_y,fixture_z),
+                                   "expectedDistanceSquared":recenter_distance_squared},flush=True)
                             pair_creation=stacked_plant_pair_creation_command(
                                 fixture_x,fixture_y,fixture_z)
                             pair_ack=stacked_plant_pair_placed_ack_pattern(
