@@ -38,12 +38,12 @@ import org.jspecify.annotations.Nullable;
  */
 final class DedicatedStoryIntegration {
     static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
-                         DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, ChaseEncounter chases,
+                         DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, StoryEpilogue epilogue, ChaseEncounter chases,
                          Function<ServerPlayer,PlayerStateStore.State> state) {
         event.getDispatcher().register(Commands.literal("unwritten_ci_roundtrip")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
-                run(ctx.getSource().getServer(), returns, travel, trials, lore, chases, state);
+                run(ctx.getSource().getServer(), returns, travel, trials, lore, epilogue, chases, state);
                 ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
                 return 1;
             }));
@@ -95,7 +95,7 @@ final class DedicatedStoryIntegration {
     }
 
     private static void run(MinecraftServer server, DimensionReturnManager returns,
-                            DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, ChaseEncounter chases,
+                            DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, StoryEpilogue epilogue, ChaseEncounter chases,
                             Function<ServerPlayer,PlayerStateStore.State> state) {
         ServerLevel overworld = server.overworld();
         ServerLevel nether = server.getLevel(Level.NETHER);
@@ -189,6 +189,7 @@ final class DedicatedStoryIntegration {
             trials.tick(players,apparitions,chases,mimics);
             check(!trials.busy(first)&&first.level()==help,"leaving shrine cancels trial without teleportation");
             check(state.apply(first).history().returnAnchor().filter(firstAnchor::equals).isPresent(),"cancelled trial retains anchor");
+            check(!state.apply(first).history().completedTrial(ShrineTrialPolicy.Kind.HELP),"cancelled trial grants no completion");
             position(first,helpMarker.offset(0,0,-1),0,0);
             check(trials.activate(first,helpMarker.above()),"Help lantern restarts trial");
             check(trials.activate(second,sacrificeMarker),"Sacrifice marker activates independently");
@@ -203,6 +204,31 @@ final class DedicatedStoryIntegration {
             verifyReturn(second,secondAnchor,state);
             chases.clear();mimics.restoreAll();apparitions.clear();
             LogUtils.getLogger().info("UNWRITTEN_SHRINE_TRIALS_OK: generated markers, cancellation, independent command-free returns");
+
+            check(state.apply(first).history().completedTrial(ShrineTrialPolicy.Kind.HELP)
+                &&!state.apply(first).history().completedTrial(ShrineTrialPolicy.Kind.SACRIFICE),"first has Help only");
+            check(!state.apply(second).history().completedTrial(ShrineTrialPolicy.Kind.HELP)
+                &&state.apply(second).history().completedTrial(ShrineTrialPolicy.Kind.SACRIFICE),"second has Sacrifice only");
+            check(!epilogue.start(first,true)&&!epilogue.start(second,true),"incomplete progress cannot start epilogue");
+            enter(travel,first,"sacrifice",sacrifice);
+            position(first,sacrificeMarker.offset(0,0,-1),0,0);
+            check(trials.activate(first,sacrificeMarker),"first completes other trial");
+            for(int tick=0;tick<ShrineTrialPolicy.duration(ShrineTrialPolicy.Kind.SACRIFICE);tick++)
+                trials.tick(players,apparitions,chases,mimics);
+            verifyReturn(first,firstAnchor,state);
+            apparitions.clear();
+            check(!epilogue.start(first,false)&&epilogue.start(first,true),"complete progress starts only in calm Overworld");
+            epilogue.tick(players,p->true);
+            check(!epilogue.busy(first)&&!state.apply(first).history().epilogueSeen(),"interrupted chapter is not consumed");
+            for(int tick=0;tick<StoryEpilogue.RETRY_TICKS;tick++)epilogue.tick(players,p->false);
+            check(epilogue.start(first,true)&&!epilogue.busy(second),"epilogue retries privately");
+            for(int tick=0;tick<StoryEpilogue.DURATION;tick++)epilogue.tick(players,p->false);
+            check(state.apply(first).history().epilogueSeen()&&!epilogue.start(first,true),"epilogue is one-time");
+            try{
+                var persisted=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),first.getUUID(),1L);
+                check(persisted.history().epilogueSeen(),"epilogue completion persisted");
+            }catch(java.io.IOException e){throw new IllegalStateException(e);}
+            LogUtils.getLogger().info("UNWRITTEN_EPILOGUE_OK: independent trial progress, interruption, one-time chapter");
 
             // A flat disposable stage allows the real private projection to approach
             // and reveal itself without depending on random terrain or a client renderer.

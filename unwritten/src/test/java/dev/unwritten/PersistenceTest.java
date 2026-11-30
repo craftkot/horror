@@ -23,6 +23,17 @@ public class PersistenceTest {
    if(!restored.history().discover(PlayerHistory.Landmark.GATE)||!restored.history().allLandmarks())throw new AssertionError("combined lore");
    PlayerStateStore.save(dir,id,restored);
    if(!PlayerStateStore.load(dir,id,44).history().allLandmarks())throw new AssertionError("complete lore persistence");
+   if(!restored.history().completeTrial(ShrineTrialPolicy.Kind.HELP)||restored.history().epilogueReady())throw new AssertionError("partial trial");
+   if(!restored.history().completeTrial(ShrineTrialPolicy.Kind.SACRIFICE)||restored.history().epilogueReady())throw new AssertionError("anchor blocks chapter");
+   restored.history().clearReturnAnchor();
+   if(!restored.history().epilogueReady()||!restored.history().completeEpilogue()||restored.history().completeEpilogue())throw new AssertionError("one-time epilogue");
+   PlayerStateStore.save(dir,id,restored);
+   var completed=PlayerStateStore.load(dir,id,44).history();
+   if(!completed.epilogueSeen()||completed.epilogueReady()||!completed.completedTrial(ShrineTrialPolicy.Kind.HELP)||!completed.completedTrial(ShrineTrialPolicy.Kind.SACRIFICE))throw new AssertionError("chapter persistence");
+   var legacy5=new ByteArrayOutputStream();
+   try(var out=new DataOutputStream(legacy5)){out.writeInt(5);out.writeInt(0);out.writeBoolean(false);out.writeBoolean(false);new MemoryTrail().write(out);out.writeByte(3);}
+   var migrated=PlayerHistory.read(new DataInputStream(new ByteArrayInputStream(legacy5.toByteArray())));
+   if(!migrated.allLandmarks()||migrated.epilogueReady()||migrated.epilogueSeen())throw new AssertionError("v5 migration preserves clues without granting trials");
    if(PlayerStateStore.load(dir,other,43).director().karma()!=0||PlayerStateStore.load(dir,other,43).history().discovered(PlayerHistory.Landmark.MEMORIAL))throw new AssertionError("isolation");
    var legacy=new ByteArrayOutputStream();
    try(var out=new DataOutputStream(legacy)){out.writeInt(4);out.writeInt(0);out.writeBoolean(false);out.writeBoolean(false);new MemoryTrail().write(out);}

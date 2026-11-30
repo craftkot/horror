@@ -67,5 +67,8 @@
   "subtitles.unwritten.stalker.reveal": "Something reveals itself",
   "event.unwritten.lore.memorial": "The stone remembers a name that the world no longer knows. The last light was carried through a gate.",
   "event.unwritten.lore.gate": "The gate was sealed from this side. The one who closed it was afraid of what followed him.",
-  "event.unwritten.lore.connection": "The memorial and the gate remember the same absence. Someone erased the path, not the traveller."
+  "event.unwritten.lore.connection": "The memorial and the gate remember the same absence. Someone erased the path, not the traveller.",
+  "event.unwritten.epilogue.1": "<God> You found the places he tried to forget.",
+  "event.unwritten.epilogue.2": "<Null> And still you brought their names back here.",
+  "event.unwritten.epilogue.3": "The way home was never the end."
 }

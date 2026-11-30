@@ -34,6 +34,13 @@ public final class PlayerHistory {
  public boolean discover(Landmark landmark){return landmarks.add(Objects.requireNonNull(landmark));}
  public boolean discovered(Landmark landmark){return landmarks.contains(landmark);}
  public boolean allLandmarks(){return landmarks.size()==Landmark.values().length;}
+ private final EnumSet<ShrineTrialPolicy.Kind> completedTrials=EnumSet.noneOf(ShrineTrialPolicy.Kind.class);
+ private boolean epilogueSeen;
+ boolean completeTrial(ShrineTrialPolicy.Kind kind){return completedTrials.add(Objects.requireNonNull(kind));}
+ boolean completedTrial(ShrineTrialPolicy.Kind kind){return completedTrials.contains(kind);}
+ boolean epilogueReady(){return allLandmarks()&&completedTrials.size()==2&&returnAnchor==null&&!epilogueSeen;}
+ boolean epilogueSeen(){return epilogueSeen;}
+ boolean completeEpilogue(){if(!epilogueReady())return false;epilogueSeen=true;return true;}
  MemoryTrail trail(){return trail;}
  public void rememberBed(Bed value){bed=Objects.requireNonNull(value);}
  public Optional<Bed> bed(){return Optional.ofNullable(bed);}
@@ -61,7 +68,7 @@ public final class PlayerHistory {
  public int familiarity(Area area){return visits.getOrDefault(area,0);}
  public int dwell(){return dwell;}
  public void write(DataOutput out)throws IOException{
-  out.writeInt(5);out.writeInt(visits.size());
+  out.writeInt(6);out.writeInt(visits.size());
   for(var e:visits.entrySet()){out.writeUTF(e.getKey().dimension());out.writeInt(e.getKey().x());out.writeInt(e.getKey().z());out.writeInt(e.getValue());}
   out.writeBoolean(bed!=null);
   if(bed!=null){out.writeUTF(bed.dimension());out.writeInt(bed.x());out.writeInt(bed.y());out.writeInt(bed.z());}
@@ -72,9 +79,10 @@ public final class PlayerHistory {
   }
   trail.write(out);
   out.writeByte((discovered(Landmark.MEMORIAL)?1:0)|(discovered(Landmark.GATE)?2:0));
+  out.writeByte((completedTrial(ShrineTrialPolicy.Kind.HELP)?1:0)|(completedTrial(ShrineTrialPolicy.Kind.SACRIFICE)?2:0)|(epilogueSeen?4:0));
  }
  public static PlayerHistory read(DataInput in)throws IOException{
-  int version=in.readInt();if(version<1||version>5)throw new IOException("Unknown history version");
+  int version=in.readInt();if(version<1||version>6)throw new IOException("Unknown history version");
   int count=in.readInt();if(count<0||count>256)throw new IOException("Invalid history size");
   var h=new PlayerHistory();
   for(int i=0;i<count;i++){var a=new Area(in.readUTF(),in.readInt(),in.readInt());int v=in.readInt();if(v<1||v>10000)throw new IOException("Invalid visits");h.visits.put(a,v);}
@@ -86,6 +94,13 @@ public final class PlayerHistory {
   }
   if(version>=4)h.trail=MemoryTrail.read(in);
   if(version>=5){int bits=in.readUnsignedByte();if(bits>3)throw new IOException("Invalid landmark flags");if((bits&1)!=0)h.discover(Landmark.MEMORIAL);if((bits&2)!=0)h.discover(Landmark.GATE);}
+  if(version>=6){
+   int bits=in.readUnsignedByte();
+   if(bits>7||((bits&4)!=0&&((bits&3)!=3||!h.allLandmarks())))throw new IOException("Invalid story progress");
+   if((bits&1)!=0)h.completeTrial(ShrineTrialPolicy.Kind.HELP);
+   if((bits&2)!=0)h.completeTrial(ShrineTrialPolicy.Kind.SACRIFICE);
+   h.epilogueSeen=(bits&4)!=0;
+  }
   return h;
  }
 }

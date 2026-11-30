@@ -2,6 +2,7 @@ package dev.unwritten;
 
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.BiConsumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -22,8 +23,10 @@ final class ShrineTrials {
     private final DimensionReturnManager returns;
     private final Function<ServerPlayer,PlayerStateStore.State> state;
 
-    ShrineTrials(DimensionReturnManager returns, Function<ServerPlayer,PlayerStateStore.State> state) {
-        this.returns = returns; this.state = state;
+    private final BiConsumer<UUID,PlayerStateStore.State> save;
+    ShrineTrials(DimensionReturnManager returns, Function<ServerPlayer,PlayerStateStore.State> state,
+                 BiConsumer<UUID,PlayerStateStore.State> save) {
+        this.returns = returns; this.state = state; this.save=save;
     }
     boolean busy(ServerPlayer player) { return active.containsKey(player.getUUID()); }
 
@@ -70,6 +73,8 @@ final class ShrineTrials {
             int age=trial.age()+1;
             if (ShrineTrialPolicy.complete(trial.kind(),age)) {
                 it.remove();
+                var playerState=state.apply(player);
+                if(playerState.history().completeTrial(trial.kind()))save.accept(player.getUUID(),playerState);
                 message(player,key(trial.kind())+".complete");
                 returns.requestReturn(player,true);
                 continue;

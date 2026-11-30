@@ -51,7 +51,8 @@ public final class UnwrittenMod {
     private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save,storyTickets);
     private final DimensionTravelManager dimensions = new DimensionTravelManager(returns,storyTickets);
     private final NarrativeEvents narrative = new NarrativeEvents(dimensions);
-    private final ShrineTrials shrineTrials = new ShrineTrials(returns,this::session);
+    private final ShrineTrials shrineTrials = new ShrineTrials(returns,this::session,this::save);
+    private final StoryEpilogue epilogue = new StoryEpilogue(this::session,this::save);
     private final LandmarkLore landmarkLore = new LandmarkLore(this::session,this::save);
     private final MemoryHaunts memoryHaunts = new MemoryHaunts();
     private final PresenceSequences presenceSequences = new PresenceSequences();
@@ -64,7 +65,7 @@ public final class UnwrittenMod {
             if (!net.neoforged.fml.loading.FMLEnvironment.isProduction()
                     && Boolean.getBoolean("unwritten.storyIntegrationTest")) {
                 NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
-                    DedicatedStoryIntegration.register(event, returns, dimensions, shrineTrials, landmarkLore, chases, this::session));
+                    DedicatedStoryIntegration.register(event, returns, dimensions, shrineTrials, landmarkLore, epilogue, chases, this::session));
                 LogUtils.getLogger().info("Unwritten: dedicated story integration command enabled.");
             }
         } else {
@@ -104,7 +105,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDrops);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); memoryHaunts.clear(); presenceSequences.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
+    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); epilogue.clear(); memoryHaunts.clear(); presenceSequences.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
     private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); memoryHaunts.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
@@ -172,6 +173,7 @@ public final class UnwrittenMod {
         ores.tick(event.getServer().getPlayerList().getPlayers(),apparitions);
         presenceSequences.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat,apparitions);
         memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||presenceSequences.busy(p));
+        epilogue.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p)||memoryHaunts.busy(p));
         if (ticks % 20 != 0) return;
         var players = event.getServer().getPlayerList().getPlayers();
         var online = new HashSet<UUID>();
@@ -186,7 +188,7 @@ public final class UnwrittenMod {
             boolean underground = pos.getY() < 50 && !level.canSeeSky(pos);
             boolean alone = players.stream().noneMatch(other -> other != p && other.level() == level && other.distanceToSqr(p) < 1024);
             boolean safe = !dark && session.history().dwell() > 20;
-            if(!chases.hasChase(p)&&!mimics.active(p)&&!social.busy(p)&&!apparitions.hasWatcher(p))narrative.discoverRitual(p,session.director());
+            if(!epilogue.busy(p)&&!chases.hasChase(p)&&!mimics.active(p)&&!social.busy(p)&&!apparitions.hasWatcher(p))narrative.discoverRitual(p,session.director());
             String dimensionId=level.dimension().identifier().toString();
             HorrorDirector.Environment environment=switch(dimensionId){
                 case "minecraft:overworld" -> HorrorDirector.Environment.OVERWORLD;
@@ -196,9 +198,10 @@ public final class UnwrittenMod {
             };
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
             memoryHaunts.observe(p,session.history());
-            var decision=session.director().tick(obs,!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            epilogue.start(p,safe&&alone&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            var decision=session.director().tick(obs,!epilogue.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
             if(decision.isPresent())play(p,decision.orElseThrow());
-            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p));
+            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,epilogue.busy(p)||directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p));
         }
         var it=sessions.entrySet().iterator();
         while(it.hasNext()){

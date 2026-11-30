@@ -38,3 +38,6 @@ Empty-hand interaction with the memorial center or the gate's chiseled side mark
 
 ## Modular NBT landmarks
 Help archives and Sacrifice crypts use original 7×5×7 sparse NBT pieces, linked through native jigsaw connectors into a main room and annex. The two sets are rare and independently biome-scoped. Existing procedural shrines and their strict safety checks stay unchanged. These new structures are normal world-generation structures, not runtime placements in established bases; vanilla jigsaw generation can intersect naturally generated terrain. Template generator: `node unwritten/tools/generate-structures.mjs`. Actual placement verification is pending.
+
+## Optional chapter: the way home
+The two memorial/gate clues and the two completed shrine trials form a persistent personal storyline. A trial is counted when its sequence completes, even if its independent safe return is obstructed. Once the player is back in the Overworld without an anchor, alone in a calm area, the three-line epilogue can play. It pauses ordinary random encounters, retries after interruption, and is recorded once only at completion. No forced travel, item loss or end to the ongoing horror. History v6 preserves v1–v5 migration.
