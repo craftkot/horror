@@ -1353,8 +1353,8 @@ public final class RiftClientState {
             double secondLeftStart=groundEdgeCenterOffset(halfWidth,second.coreSkewA(),true);
             double firstRightEnd=groundEdgeCenterOffset(halfWidth,first.coreSkewB(),false);
             double secondRightStart=groundEdgeCenterOffset(halfWidth,second.coreSkewA(),false);
-            boolean centered=Math.abs(centeredLeft-.1924D)<1.0E-9D
-                && Math.abs(centeredRight+.1924D)<1.0E-9D;
+            boolean centered=Math.abs(centeredLeft-.2072D)<1.0E-9D
+                && Math.abs(centeredRight+.2072D)<1.0E-9D;
             boolean skewed=Math.abs(positiveLeft-(centeredLeft+maximumOffsetDelta))<1.0E-9D
                 && Math.abs(negativeLeft-(centeredLeft-maximumOffsetDelta))<1.0E-9D
                 && Math.abs(positiveRight-(centeredRight+maximumOffsetDelta))<1.0E-9D
