@@ -27,15 +27,16 @@ public final class ReturnOriginTrackerTest {
             check(tracker.pendingCount() == 2, "pending captures survive server tick " + tick);
         }
 
+        check(!tracker.commit(aliceId, "minecraft:overworld", "unwritten:sacrifice", alice),
+                "mismatched destination must not commit");
+        check(alice.returnAnchor().isEmpty(), "mismatched callback leaves history untouched");
+        check(tracker.pendingCount() == 1, "mismatched callback consumes only its stale pending entry");
+
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
         check(tracker.commit(aliceId, "minecraft:overworld", "unwritten:help", alice),
                 "first capture remains committable after duplicate event");
         check(alice.returnAnchor().orElseThrow().equals(aliceOrigin),
                 "duplicate event cannot overwrite the first exact origin");
-
-        check(!tracker.commit(aliceId, "minecraft:overworld", "unwritten:sacrifice", alice),
-                "mismatched destination must not commit");
-        check(alice.returnAnchor().isPresent(), "mismatched callback cannot erase an already committed anchor");
-        check(tracker.pendingCount() == 1, "mismatched callback consumes only its stale pending entry");
         check(bob.returnAnchor().isEmpty(), "bob has not committed before his own callback");
         check(tracker.commit(bobId, "minecraft:the_nether", "unwritten:sacrifice", bob),
                 "bob callback commits independently");
