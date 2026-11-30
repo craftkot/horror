@@ -6731,13 +6731,15 @@ def capture_test_world():
             canopy_camera_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_FACING_ORDER_PROFILE_VERIFIED "
                 "firstPerArm=highestPositive3DViewDot fallback=stableInsertion secondPerArm=farthest pitchAware=true "
-                "roundRobin=true deterministic=true allocationFree=true"
+                "roundRobin=true deterministic=true allocationFree=true cameraSource=mainRenderCamera"
             )
             if (canopy_branch_marker not in log_after
                     or canopy_camera_marker not in log_after
                     or "private static double canopyAccentCameraFacingScore(" not in camera_source
                     or "canopyAccentCameraFacingScore(candidateX[candidate],candidateY[candidate],candidateZ[candidate],cameraX,cameraY,cameraZ,lookX,lookY,lookZ)" not in camera_source_compact
-                    or "player.getViewVector(1.0F)" not in camera_source
+                    or "minecraft.gameRenderer.getMainCamera()" not in camera_source_compact
+                    or "camera.getLookVector()" not in camera_source_compact
+                    or "player.getViewVector(1.0F)" in camera_source
                     or "Double.isFinite(look.y)" not in camera_source
                     or "cameraFacingOrderProfile" not in camera_source
                     or "cameraPitchOrderProfile" not in camera_source

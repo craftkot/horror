@@ -2194,11 +2194,13 @@ public final class RiftClientState {
         }
 
         private static Vec3 canopyAccentCameraLookVector() {
-            var player=Minecraft.getInstance().player;
-            if(player==null) return Vec3.ZERO;
-            Vec3 look=player.getViewVector(1.0F);
+            var minecraft=Minecraft.getInstance();
+            if(minecraft==null || minecraft.gameRenderer==null) return Vec3.ZERO;
+            var camera=minecraft.gameRenderer.getMainCamera();
+            if(camera==null) return Vec3.ZERO;
+            var look=camera.getLookVector();
             return look!=null && Double.isFinite(look.x) && Double.isFinite(look.y)
-                && Double.isFinite(look.z) ? look : Vec3.ZERO;
+                && Double.isFinite(look.z) ? new Vec3(look.x,look.y,look.z) : Vec3.ZERO;
         }
 
         private static boolean shouldApplyCanopyAccentLeafEdgeOffset(boolean liftedAccent,Vec3 camera) {
@@ -4520,7 +4522,7 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ROTATION_PROFILE_VERIFIED candidateCount=12 budget=8 firstWindow=0-7 secondWindow=8-11 wrap=true negativeStart=true invalidCountRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_FACING_ORDER_PROFILE_VERIFIED firstPerArm=highestPositive3DViewDot fallback=stableInsertion secondPerArm=farthest pitchAware=true roundRobin=true deterministic=true allocationFree=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_FACING_ORDER_PROFILE_VERIFIED firstPerArm=highestPositive3DViewDot fallback=stableInsertion secondPerArm=farthest pitchAware=true roundRobin=true deterministic=true allocationFree=true cameraSource=mainRenderCamera");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED candidateBudget={} particleBudget={} arms={} selection=round-robin-arm-3d-camera-facing-then-farthest uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visitedPlusOne",
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET,GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,ARM_COUNT);
