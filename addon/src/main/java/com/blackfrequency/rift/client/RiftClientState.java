@@ -1067,7 +1067,7 @@ public final class RiftClientState {
         private static final double GROUND_CORE_SKEW_FREQUENCY=.71D;
         private static final double GROUND_CORE_SKEW_ARM_PHASE=2.17D;
         // Place both violet lips outside the widened dark core while keeping them inside the soft halo.
-        private static final double GROUND_EDGE_OFFSET_SCALE=2.6D;
+        private static final double GROUND_EDGE_OFFSET_SCALE=2.8D;
         // Let each violet lip follow a small fraction of the dark core's cached skew.
         private static final double GROUND_EDGE_OFFSET_SKEW_SCALE=.12D;
         // The render pulse is clamped to this interval for every wave/flicker phase.
@@ -1078,7 +1078,7 @@ public final class RiftClientState {
         private static final double GROUND_MAX_HALF_WIDTH=
             GROUND_BASE_HALF_WIDTH+GROUND_WAVE_HALF_WIDTH_RANGE+GROUND_WIDTH_FLICKER;
         // Keep violet lip thickness proportional to the travelling core width so pulse minima cannot overlap the dark seam.
-        private static final double GROUND_EDGE_HALF_WIDTH=.025D;
+        private static final double GROUND_EDGE_HALF_WIDTH=.035D;
         private static final double GROUND_MIN_CORE_EDGE_GAP=.0075D;
         // Keep the dark core near the support top while retaining a measurable depth-buffer gap.
         private static final double GROUND_SURFACE_CLEARANCE=.010D;
@@ -1712,11 +1712,11 @@ public final class RiftClientState {
                 if(Math.abs(GROUND_GLOW_WIDTH_SCALE-6.25D)>1.0E-9D
                     || !Double.isFinite(maximumGlowHalfWidth) || !(maximumGlowHalfWidth<.5D)
                     || Math.abs(GROUND_CORE_WIDTH_SCALE-1.5D)>1.0E-9D
-                    || Math.abs(GROUND_EDGE_OFFSET_SCALE-2.6D)>1.0E-9D
+                    || Math.abs(GROUND_EDGE_OFFSET_SCALE-2.8D)>1.0E-9D
                     || Math.abs(GROUND_EDGE_OFFSET_SKEW_SCALE-.12D)>1.0E-9D
                     || !Double.isFinite(maximumEdgeOffsetDelta) || maximumEdgeOffsetDelta>.004D
                     || Math.abs(GROUND_CORE_SKEW_AMPLITUDE-.15D)>1.0E-9D
-                    || Math.abs(GROUND_EDGE_HALF_WIDTH-.025D)>1.0E-9D
+                    || Math.abs(GROUND_EDGE_HALF_WIDTH-.035D)>1.0E-9D
                     || Math.abs(maximumHalfWidth-.074D)>1.0E-9D
                     || !Float.isFinite(GROUND_EDGE_RED) || !Float.isFinite(GROUND_EDGE_GREEN)
                     || !Float.isFinite(GROUND_EDGE_BLUE)
@@ -1833,7 +1833,7 @@ public final class RiftClientState {
                     && minimumEdgeInnerHalfWidth<minimumGlowHalfWidth)
                 || !(maximumCoreHalfWidth<maximumEdgeInnerHalfWidth
                     && maximumEdgeInnerHalfWidth<maximumGlowHalfWidth)
-                || Math.abs(GROUND_EDGE_OFFSET_SCALE-2.6D)>1.0E-9D
+                || Math.abs(GROUND_EDGE_OFFSET_SCALE-2.8D)>1.0E-9D
                 || Math.abs(GROUND_EDGE_OFFSET_SKEW_SCALE-.12D)>1.0E-9D
                 || Math.abs(GROUND_CORE_SKEW_AMPLITUDE-.15D)>1.0E-9D
                 || Math.abs(GROUND_SURFACE_CLEARANCE-.010D)>1.0E-9D
@@ -1919,7 +1919,7 @@ public final class RiftClientState {
             boolean edgeWidthMonotonic=minimumEdgeHalfWidth<=midpointEdgeHalfWidth
                 && midpointEdgeHalfWidth<=maximumEdgeHalfWidth;
             if(Math.abs(GROUND_SLOPE_WIDTH_REDUCTION-.15D)>1.0E-12D
-                || Math.abs(GROUND_EDGE_HALF_WIDTH-.025D)>1.0E-12D
+                || Math.abs(GROUND_EDGE_HALF_WIDTH-.035D)>1.0E-12D
                 || Math.abs(flat-1.0D)>1.0E-12D
                 || Math.abs(halfGrade-.925D)>1.0E-12D
                 || Math.abs(maxGrade-.85D)>1.0E-12D
