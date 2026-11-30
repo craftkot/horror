@@ -7,7 +7,8 @@ import net.minecraft.network.protocol.game.*;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Avatar;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.level.ClipContext;
@@ -89,11 +90,13 @@ final class MemoryHaunts {
                 ||!level.getBlockState(pos.above()).isAir()||!level.getBlockState(pos.below()).isSolidRender())return null;
         var delta=v.add(0,1.5,0).subtract(p.getEyePosition());
         if(delta.lengthSqr()<25||p.getLookAngle().dot(delta.normalize())>.5)return null;
+        var type=BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("player"));
+        if(type==null)return null;
         UUID profile=UUID.randomUUID();
         int id=nextEntityId--;
         MimicEncounter.sendProfile(p,profile,p.getGameProfile().name(),p,false);
         float yaw=(float)Math.toDegrees(Math.atan2(-(p.getX()-v.x),p.getZ()-v.z));
-        p.connection.send(new ClientboundAddEntityPacket(id,profile,v.x,v.y,v.z,0f,yaw,EntityType.PLAYER,0,Vec3.ZERO,yaw));
+        p.connection.send(new ClientboundAddEntityPacket(id,profile,v.x,v.y,v.z,0f,yaw,type,0,Vec3.ZERO,yaw));
         p.connection.send(new ClientboundSetEntityDataPacket(id,List.of(
             SynchedEntityData.DataValue.create(Avatar.DATA_PLAYER_MODE_CUSTOMISATION,p.getEntityData().get(Avatar.DATA_PLAYER_MODE_CUSTOMISATION)),
             SynchedEntityData.DataValue.create(Avatar.DATA_PLAYER_MAIN_HAND,p.getEntityData().get(Avatar.DATA_PLAYER_MAIN_HAND)))));
