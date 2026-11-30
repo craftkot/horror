@@ -54,5 +54,14 @@
   "event.unwritten.trial.sacrifice.complete": "The court releases you. Your path is still there.",
   "event.unwritten.social.ghost.1": "Is this the same world?",
   "event.unwritten.social.ghost.2": "I think I can see you.",
-  "event.unwritten.social.departure": "Why can I still see you?"
+  "event.unwritten.social.departure": "Why can I still see you?",
+  "event.unwritten.presence.0": "Is someone there?",
+  "event.unwritten.presence.1": "That wasn't my footstep.",
+  "event.unwritten.presence.2": "I have been here before. Haven't I?",
+  "event.unwritten.presence.3": "Something stopped moving.",
+  "event.unwritten.presence.4": "Why is it so quiet?",
+  "event.unwritten.presence.5": "I thought I saw someone.",
+  "event.unwritten.presence.6": "The world feels smaller today.",
+  "event.unwritten.presence.7": "Something is listening.",
+  "event.unwritten.presence.too_late": "Too late."
 }

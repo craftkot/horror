@@ -197,6 +197,23 @@ final class DedicatedStoryIntegration {
             check(server.getPlayerList().getPlayer(second.getUUID())==second,"simulated disappearance never disconnects the target");
             social.restoreAll();mimics.restoreAll();chases.clear();
             LogUtils.getLogger().info("UNWRITTEN_SOCIAL_CHAIN_OK: viewer-scoped join, departure, linked mimic and cleanup");
+
+            var presence=new PresenceSequences();
+            position(first,firstOrigin,0,0);
+            check(presence.start(first,PresenceSequencePolicy.Kind.FALSE_MINING),"false mining starts");
+            check(!presence.start(first,PresenceSequencePolicy.Kind.KNOCK)&&!presence.busy(second),"one private sequence per viewer");
+            for(int tick=0;tick<=PresenceSequencePolicy.duration(PresenceSequencePolicy.Kind.FALSE_MINING);tick++)presence.tick(players,p->false,apparitions);
+            check(!presence.busy(first),"sound sequence expires");
+            check(presence.start(first,PresenceSequencePolicy.Kind.BEHIND),"behind sequence starts");
+            for(int tick=0;tick<15;tick++)presence.tick(players,p->false,apparitions);
+            first.setYRot(180);
+            for(int tick=0;tick<4;tick++)presence.tick(players,p->false,apparitions);
+            check(!presence.busy(first)&&!chases.hasChase(first),"gaze ends behind sequence");
+            position(first,firstOrigin,0,0);
+            check(presence.start(first,PresenceSequencePolicy.Kind.KNOCK),"knock starts");
+            presence.tick(players,p->true,apparitions);
+            check(!presence.busy(first),"direct threat interrupts presence sequence");
+            LogUtils.getLogger().info("UNWRITTEN_PRESENCE_OK: private sound patterns, gaze and interruption");
         } finally {
             chases.clear();
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));

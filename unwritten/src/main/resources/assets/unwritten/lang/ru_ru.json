@@ -54,5 +54,14 @@
   "event.unwritten.trial.sacrifice.complete": "Алтарь отпускает тебя. Твоя дорога ещё существует.",
   "event.unwritten.social.ghost.1": "Это тот же мир?",
   "event.unwritten.social.ghost.2": "Кажется, я тебя вижу.",
-  "event.unwritten.social.departure": "Почему я всё ещё тебя вижу?"
+  "event.unwritten.social.departure": "Почему я всё ещё тебя вижу?",
+  "event.unwritten.presence.0": "Здесь кто-то есть?",
+  "event.unwritten.presence.1": "Это был не мой шаг.",
+  "event.unwritten.presence.2": "Я уже был здесь. Разве нет?",
+  "event.unwritten.presence.3": "Что-то перестало двигаться.",
+  "event.unwritten.presence.4": "Почему так тихо?",
+  "event.unwritten.presence.5": "Мне показалось, что там кто-то был.",
+  "event.unwritten.presence.6": "Сегодня мир кажется меньше.",
+  "event.unwritten.presence.7": "Что-то прислушивается.",
+  "event.unwritten.presence.too_late": "Слишком поздно."
 }

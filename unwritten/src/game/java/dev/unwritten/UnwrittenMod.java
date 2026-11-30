@@ -53,6 +53,7 @@ public final class UnwrittenMod {
     private final NarrativeEvents narrative = new NarrativeEvents(dimensions);
     private final ShrineTrials shrineTrials = new ShrineTrials(returns,this::session);
     private final MemoryHaunts memoryHaunts = new MemoryHaunts();
+    private final PresenceSequences presenceSequences = new PresenceSequences();
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
     private final SocialAnomalies social = new SocialAnomalies();
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
@@ -100,7 +101,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDrops);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); memoryHaunts.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
+    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); memoryHaunts.clear(); presenceSequences.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
     private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); memoryHaunts.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
@@ -166,7 +167,8 @@ public final class UnwrittenMod {
         apparitions.tick(event.getServer().getPlayerList().getPlayers(),chases);
         anomalies.tick(event.getServer().getPlayerList().getPlayers());
         ores.tick(event.getServer().getPlayerList().getPlayers(),apparitions);
-        memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat);
+        presenceSequences.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat,apparitions);
+        memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||presenceSequences.busy(p));
         if (ticks % 20 != 0) return;
         var players = event.getServer().getPlayerList().getPlayers();
         var online = new HashSet<UUID>();
@@ -191,9 +193,9 @@ public final class UnwrittenMod {
             };
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
             memoryHaunts.observe(p,session.history());
-            var decision=session.director().tick(obs,!directThreat(p)&&!memoryHaunts.busy(p));
+            var decision=session.director().tick(obs,!directThreat(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
             if(decision.isPresent())play(p,decision.orElseThrow());
-            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,directThreat(p));
+            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,directThreat(p)||presenceSequences.busy(p));
         }
         var it=sessions.entrySet().iterator();
         while(it.hasNext()){
@@ -220,7 +222,10 @@ public final class UnwrittenMod {
             case LOCAL_ANOMALY -> { if(!ReferenceEvents.markBase(p,session(p).history()))anomalies.show(p); }
             case BREATH -> Apparitions.soundBehind(p,SoundEvents.PLAYER_BREATH,1.0f,0.5f);
             case DOOR -> ReferenceEvents.toggleDoor(p);
-            case TEXT -> p.sendSystemMessage(Component.translatable("event.unwritten.presence"));
+            case TEXT -> p.sendSystemMessage(Component.translatable("event.unwritten.presence."+p.getRandom().nextInt(8)).withStyle(ChatFormatting.GRAY));
+            case KNOCK -> presenceSequences.start(p,PresenceSequencePolicy.Kind.KNOCK);
+            case FALSE_MINING -> presenceSequences.start(p,PresenceSequencePolicy.Kind.FALSE_MINING);
+            case BEHIND -> presenceSequences.start(p,PresenceSequencePolicy.Kind.BEHIND);
             case SACRIFICE -> {
                 var director=session(p).director();
                 if(director.ritualSite().isEmpty())RitualStructures.trySacrifice(p).ifPresent(pos->{
