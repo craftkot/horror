@@ -47,6 +47,51 @@ final class DedicatedStoryIntegration {
                 ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
                 return 1;
             }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_jigsaws_prepare")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                prepareJigsaw(ctx.getSource().getServer(),"help",300);
+                prepareJigsaw(ctx.getSource().getServer(),"sacrifice",236);
+                return 1;
+            }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_jigsaws_verify")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                verifyJigsaw(ctx.getSource().getServer(),"help",300,Blocks.CHISELED_QUARTZ_BLOCK,Blocks.LODESTONE);
+                verifyJigsaw(ctx.getSource().getServer(),"sacrifice",236,Blocks.GILDED_BLACKSTONE,Blocks.CHISELED_NETHER_BRICKS);
+                LogUtils.getLogger().info("UNWRITTEN_JIGSAWS_OK: both native connected main and annex templates");
+                return 1;
+            }));
+    }
+    private static ServerLevel storyLevel(MinecraftServer server,String name){
+        var level=server.getLevel(ResourceKey.create(Registries.DIMENSION,Identifier.fromNamespaceAndPath("unwritten",name)));
+        if(level==null)throw new IllegalStateException("Missing story dimension "+name);
+        return level;
+    }
+    private static void prepareJigsaw(MinecraftServer server,String name,int y){
+        var level=storyLevel(server,name);
+        for(int x=5;x<=7;x++)for(int z=5;z<=7;z++)level.getChunk(x,z);
+        // Only disposable CI worlds: eliminate existing high-altitude marker blocks.
+        for(int x=84;x<=124;x++)for(int z=84;z<=124;z++)for(int dy=-2;dy<=5;dy++){
+            BlockPos p=new BlockPos(x,y+dy,z);
+            var state=level.getBlockState(p);
+            if(state.is(Blocks.CHISELED_QUARTZ_BLOCK)||state.is(Blocks.LODESTONE)||state.is(Blocks.GILDED_BLACKSTONE)||state.is(Blocks.CHISELED_NETHER_BRICKS))
+                level.setBlock(p,Blocks.AIR.defaultBlockState(),3);
+        }
+    }
+    private static void verifyJigsaw(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex){
+        var level=storyLevel(server,name);
+        var mainMarkers=new ArrayList<BlockPos>();var annexMarkers=new ArrayList<BlockPos>();
+        for(int x=84;x<=124;x++)for(int z=84;z<=124;z++)for(int dy=-2;dy<=5;dy++){
+            BlockPos p=new BlockPos(x,y+dy,z);
+            var state=level.getBlockState(p);
+            if(state.is(main))mainMarkers.add(p);
+            if(state.is(annex))annexMarkers.add(p);
+        }
+        check(mainMarkers.size()==1&&annexMarkers.size()==1,"Both native jigsaw pieces must place exactly once in "+name);
+        var a=mainMarkers.getFirst();var b=annexMarkers.getFirst();
+        check(a.getY()==b.getY()&&Math.abs(a.getX()-b.getX())+Math.abs(a.getZ()-b.getZ())==7,
+            "Native jigsaw pieces must connect across a shared doorway in "+name+": "+a+" / "+b);
     }
 
     private static void run(MinecraftServer server, DimensionReturnManager returns,

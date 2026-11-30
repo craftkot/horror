@@ -67,6 +67,21 @@ jobs:
               biome_name = "help" if name.startswith("help") else "sacrifice"
               biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())
               assert f"unwritten:{name}" not in biome["features"][10]
+          import gzip
+          for kind, dimension in (("archive", "help"), ("crypt", "sacrifice")):
+              structure = json.loads((root / "worldgen/structure" / f"{kind}.json").read_text())
+              assert structure["size"] == 1 and structure["start_pool"] == f"unwritten:{kind}"
+              tag = json.loads((root / "tags/worldgen/biome/has_structure" / f"{kind}.json").read_text())
+              assert tag["values"] == [f"unwritten:{dimension}"]
+              for piece, pool_name in (("main", kind), ("annex", f"{kind}_annex")):
+                  pool = json.loads((root / "worldgen/template_pool" / f"{pool_name}.json").read_text())
+                  element = pool["elements"][0]["element"]
+                  assert element["location"] == f"unwritten:{kind}_{piece}"
+                  assert element["element_type"] == "minecraft:legacy_single_pool_element"
+                  raw = gzip.decompress((root / "structure" / f"{kind}_{piece}.nbt").read_bytes())
+                  assert raw[:3] == b"\x0a\x00\x00" and b"DataVersion" in raw
+                  assert b"minecraft:jigsaw" in raw and f"unwritten:{kind}_link".encode() in raw
+                  assert b"minecraft:structure_void" in raw
           assets = Path("unwritten/src/main/resources/assets/unwritten")
           sounds = json.loads((assets / "sounds.json").read_text())
           assert sounds["stalker.reveal"]["sounds"] == ["unwritten:stalker_reveal"]
@@ -75,6 +90,10 @@ jobs:
           assert len(audio) == 3651
           print("Both custom biome/noise/material-rule stacks, spawn overlays and the Sacrifice spawn platform are structurally valid.")
           PY
+      - name: Verify reproducible modular NBT resources
+        run: |
+          node unwritten/tools/generate-structures.mjs
+          git diff --exit-code -- unwritten/src/main/resources/data/unwritten/structure
       - run: |
           mkdir -p /tmp/unwritten-classes
           javac -d /tmp/unwritten-classes unwritten/src/main/java/dev/unwritten/*.java unwritten/src/test/java/dev/unwritten/*.java

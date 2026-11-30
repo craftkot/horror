@@ -132,8 +132,15 @@ jobs:
           grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:|rolled back interrupted structure placement' /tmp/unwritten-server-recovery.log
           # A third disposable world runs real custom-dimension transitions with two memory-connected ServerPlayers.
           sed -i 's/^level-name=world$/level-name=story-ci-world/' unwritten/run/server/server.properties
-          UNWRITTEN_STORY_TEST=1 run_server /tmp/unwritten-story-ci.log 'unwritten_ci_roundtrip'
-          if ! grep -Fq 'UNWRITTEN_STORY_ROUNDTRIP_OK: two server players' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SHRINE_TRIALS_OK: generated markers' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MIMIC_PHASES_OK: observe' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MEMORY_DOUBLE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SOCIAL_CHAIN_OK: viewer-scoped' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_PRESENCE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_LANDMARK_LORE_OK: two dimensions' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_VISUAL_ANOMALIES_OK: private' /tmp/unwritten-story-ci.log; then
+          UNWRITTEN_STORY_TEST=1 run_server /tmp/unwritten-story-ci.log \
+            'unwritten_ci_roundtrip' \
+            'execute in unwritten:help run forceload add 80 80 127 127' \
+            'execute in unwritten:sacrifice run forceload add 80 80 127 127' \
+            'unwritten_ci_jigsaws_prepare' \
+            'execute in unwritten:help run place jigsaw unwritten:archive unwritten:archive_start 1 104 300 104' \
+            'execute in unwritten:sacrifice run place jigsaw unwritten:crypt unwritten:crypt_start 1 104 236 104' \
+            'unwritten_ci_jigsaws_verify'
+          if ! grep -Fq 'UNWRITTEN_STORY_ROUNDTRIP_OK: two server players' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SHRINE_TRIALS_OK: generated markers' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MIMIC_PHASES_OK: observe' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MEMORY_DOUBLE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SOCIAL_CHAIN_OK: viewer-scoped' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_PRESENCE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_LANDMARK_LORE_OK: two dimensions' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_VISUAL_ANOMALIES_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_JIGSAWS_OK: both native connected' /tmp/unwritten-story-ci.log; then
             cat /tmp/unwritten-story-ci.log
             exit 1
           fi
