@@ -235,6 +235,26 @@ final class DedicatedStoryIntegration {
             presence.tick(players,p->true,apparitions);
             check(!presence.busy(first),"direct threat interrupts presence sequence");
             LogUtils.getLogger().info("UNWRITTEN_PRESENCE_OK: private sound patterns, gaze and interruption");
+
+            var illusions=new LocalAnomalies();
+            position(first,firstOrigin,0,0);
+            BlockPos illusionCenter=firstOrigin.offset(0,0,-12);
+            for(int dx=-1;dx<=1;dx++)for(int dy=0;dy<=3;dy++)
+                overworld.setBlock(illusionCenter.offset(dx,dy,0),Blocks.AIR.defaultBlockState(),3);
+            check(illusions.startAt(first,illusionCenter,VisualAnomalyPolicy.Kind.GATE,false),"phantom gate starts");
+            check(illusions.projectedBlocks(first)==9&&!illusions.busy(second),"private gate packet scope");
+            for(var cell:VisualAnomalyPolicy.shape(VisualAnomalyPolicy.Kind.GATE))
+                check(overworld.getBlockState(illusionCenter.offset(cell.across(),cell.y(),0)).isAir(),"phantom never changes server blocks");
+            position(first,illusionCenter.offset(0,0,5),0,0);
+            illusions.tick(players,p->false);
+            check(!illusions.busy(first),"gate vanishes before close contact");
+            position(first,firstOrigin,0,0);
+            check(illusions.startAt(first,illusionCenter,VisualAnomalyPolicy.Kind.BARRICADE,false),"phantom wall starts");
+            overworld.setBlock(illusionCenter,Blocks.STONE.defaultBlockState(),3);
+            illusions.tick(players,p->false);
+            check(!illusions.busy(first)&&overworld.getBlockState(illusionCenter).is(Blocks.STONE),"real edits supersede illusion");
+            overworld.setBlock(illusionCenter,Blocks.AIR.defaultBlockState(),3);
+            LogUtils.getLogger().info("UNWRITTEN_VISUAL_ANOMALIES_OK: private geometry, proximity cleanup and preserved world edits");
         } finally {
             chases.clear();
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));
