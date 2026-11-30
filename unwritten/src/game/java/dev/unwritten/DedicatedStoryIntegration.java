@@ -38,19 +38,19 @@ import org.jspecify.annotations.Nullable;
  */
 final class DedicatedStoryIntegration {
     static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
-                         DimensionTravelManager travel,
+                         DimensionTravelManager travel, ShrineTrials trials,
                          Function<ServerPlayer,PlayerStateStore.State> state) {
         event.getDispatcher().register(Commands.literal("unwritten_ci_roundtrip")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
-                run(ctx.getSource().getServer(), returns, travel, state);
+                run(ctx.getSource().getServer(), returns, travel, trials, state);
                 ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
                 return 1;
             }));
     }
 
     private static void run(MinecraftServer server, DimensionReturnManager returns,
-                            DimensionTravelManager travel,
+                            DimensionTravelManager travel, ShrineTrials trials,
                             Function<ServerPlayer,PlayerStateStore.State> state) {
         ServerLevel overworld = server.overworld();
         ServerLevel nether = server.getLevel(Level.NETHER);
@@ -107,6 +107,37 @@ final class DedicatedStoryIntegration {
                 "First player returns to Overworld");
             verifyReturn(first,firstAnchor,state);
             LogUtils.getLogger().info("UNWRITTEN_STORY_ROUNDTRIP_OK: two server players, Help/Sacrifice, independent persisted origins, exact positions and rotations");
+
+            // The same server now exercises the new optional shrine-based route home.
+            enter(travel,first,"help",help);
+            enter(travel,second,"sacrifice",sacrifice);
+            BlockPos helpMarker=trialFixture(help,true);
+            BlockPos sacrificeMarker=trialFixture(sacrifice,false);
+            position(first,helpMarker.offset(0,0,-1),0,0);
+            position(second,sacrificeMarker.offset(0,0,-1),0,0);
+            check(!trials.activate(first,helpMarker.offset(0,0,-2)),"ordinary floor is not a shrine trigger");
+            check(trials.activate(first,helpMarker),"Help marker activates");
+            var apparitions=new Apparitions();
+            var chases=new ChaseEncounter();
+            var mimics=new MimicEncounter();
+            position(first,helpMarker.offset(0,0,-16),0,0);
+            trials.tick(players,apparitions,chases,mimics);
+            check(!trials.busy(first)&&first.level()==help,"leaving shrine cancels trial without teleportation");
+            check(state.apply(first).history().returnAnchor().filter(firstAnchor::equals).isPresent(),"cancelled trial retains anchor");
+            position(first,helpMarker.offset(0,0,-1),0,0);
+            check(trials.activate(first,helpMarker.above()),"Help lantern restarts trial");
+            check(trials.activate(second,sacrificeMarker),"Sacrifice marker activates independently");
+            for(int tick=0;tick<ShrineTrialPolicy.duration(ShrineTrialPolicy.Kind.HELP);tick++)
+                trials.tick(players,apparitions,chases,mimics);
+            check(first.level()==overworld&&!trials.busy(first),"Help trial returns first player");
+            verifyReturn(first,firstAnchor,state);
+            check(second.level()==sacrifice&&trials.busy(second),"Sacrifice trial continues independently");
+            for(int tick=ShrineTrialPolicy.duration(ShrineTrialPolicy.Kind.HELP);tick<ShrineTrialPolicy.duration(ShrineTrialPolicy.Kind.SACRIFICE);tick++)
+                trials.tick(players,apparitions,chases,mimics);
+            check(second.level()==nether&&!trials.busy(second),"Sacrifice trial returns second player");
+            verifyReturn(second,secondAnchor,state);
+            chases.clear();mimics.restoreAll();apparitions.clear();
+            LogUtils.getLogger().info("UNWRITTEN_SHRINE_TRIALS_OK: generated markers, cancellation, independent command-free returns");
         } finally {
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));
         }
@@ -144,6 +175,26 @@ final class DedicatedStoryIntegration {
             for(int dy=0;dy<=3;dy++)level.setBlock(origin.offset(dx,dy,dz),Blocks.AIR.defaultBlockState(),3);
         }
         return origin;
+    }
+
+    private static BlockPos trialFixture(ServerLevel level,boolean help) {
+        // Use the real feature implementation on a deterministic, disposable flat site.
+        int chunk=2;
+        level.getChunk(chunk,chunk);
+        int y=level.getMaxY()-16;
+        int offset=chunk*16;
+        for(int x=offset+1;x<=offset+14;x++)for(int z=offset+1;z<=offset+14;z++){
+            level.setBlock(new BlockPos(x,y-1,z),Blocks.STONE.defaultBlockState(),3);
+            for(int dy=y;!level.isOutsideBuildHeight(dy);dy++)
+                level.setBlock(new BlockPos(x,dy,z),Blocks.AIR.defaultBlockState(),3);
+        }
+        var feature=help?new StoryShrineFeatures.Help():new StoryShrineFeatures.Sacrifice();
+        check(feature.place(level,level.getChunkSource().getGenerator(),net.minecraft.util.RandomSource.create(71L),new BlockPos(offset+8,y,offset+8)),
+                "generate disposable trial shrine in "+level.dimension().identifier());
+        BlockPos marker=new BlockPos(offset+6,y+1,offset+6);
+        check(ShrineTrials.intact(level,marker,help?ShrineTrialPolicy.Kind.HELP:ShrineTrialPolicy.Kind.SACRIFICE),
+                "generated shrine recognized");
+        return marker;
     }
 
     private static void position(ServerPlayer player,BlockPos origin,float yaw,float pitch) {
