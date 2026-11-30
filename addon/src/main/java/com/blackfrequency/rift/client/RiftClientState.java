@@ -5151,13 +5151,27 @@ public final class RiftClientState {
                             double sampleGroundY=GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_GROUND_Y[sample];
                             if(Double.isFinite(sampleGroundY)) {
                                 double fractionalGroundY=sampleGroundY-Math.floor(sampleGroundY);
+                                double fixturePlantYValue=Math.floor(sampleGroundY);
                                 if(fractionalGroundY<=GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA
+                                    && fixturePlantYValue>=level.getMinBuildHeight()+1.0D
+                                    && fixturePlantYValue<=level.getMaxBuildHeight()-3.0D
                                     && canopyAccentCandidateTouchesMesh(neighborX,neighborZ,sampleGroundY,segments)) {
-                                    cursor.set(neighborX,(int)Math.floor(sampleGroundY),neighborZ);
-                                    if(level.getWorldBorder().isWithinBounds(cursor)) {
+                                    int fixturePlantY=(int)fixturePlantYValue;
+                                    cursor.set(neighborX,fixturePlantY,neighborZ);
+                                    BlockState fixturePlant=level.getBlockState(cursor);
+                                    // The CI fixture replaces this exact cell with the lower half of
+                                    // tall grass. Never publish a mesh neighbour that is merely solid
+                                    // terrain: it must already be a dry, collision-free BushBlock.
+                                    boolean fixturePlantClearable=isCanopyAccentPlantCandidate(fixturePlant)
+                                        && !fixturePlant.blocksMotion()
+                                        && !fixturePlant.hasBlockEntity()
+                                        && fixturePlant.getFluidState().isEmpty()
+                                        && fixturePlant.getCollisionShape(level,cursor).isEmpty();
+                                    if(fixturePlantClearable && level.getWorldBorder().isWithinBounds(cursor)) {
                                         com.mojang.logging.LogUtils.getLogger().info(
-                                            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX={} sampleZ={} groundY={} plantX={} plantZ={} arm={} segment={} anchorX={} anchorZ={} nextScan=true loadedOnly=true radius=48",
-                                            blockX,blockZ,sampleGroundY,neighborX,neighborZ,arm,segment,worldAnchorX,worldAnchorZ);
+                                            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX={} sampleZ={} groundY={} plantX={} plantZ={} arm={} segment={} anchorX={} anchorZ={} nextScan=true loadedOnly=true radius=48 plantY={} plantClearable=true",
+                                            blockX,blockZ,sampleGroundY,neighborX,neighborZ,arm,segment,
+                                            worldAnchorX,worldAnchorZ,fixturePlantY);
                                         canopyAccentFixtureSampleAnchorX=worldAnchorX;
                                         canopyAccentFixtureSampleAnchorZ=worldAnchorZ;
                                         canopyAccentFixtureSampleLogged=true;

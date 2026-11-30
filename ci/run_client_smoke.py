@@ -874,7 +874,8 @@ CANOPY_FIXTURE_SAMPLE_RE=re.compile(
     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     r"sampleX=(-?\d+) sampleZ=(-?\d+) groundY=([-+0-9.eE]+) "
     r"plantX=(-?\d+) plantZ=(-?\d+) arm=(\d+) segment=(\d+) "
-    r"anchorX=(-?\d+) anchorZ=(-?\d+) nextScan=true loadedOnly=true radius=48")
+    r"anchorX=(-?\d+) anchorZ=(-?\d+) nextScan=true loadedOnly=true radius=48 "
+    r"plantY=(-?\d+) plantClearable=true")
 CANOPY_FIXTURE_ANCHOR_RESET_RE=re.compile(
     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_ANCHOR_RESET_VERIFIED "
     r"previousX=(-?\d+) previousZ=(-?\d+) anchorX=(-?\d+) anchorZ=(-?\d+) "
@@ -882,7 +883,7 @@ CANOPY_FIXTURE_ANCHOR_RESET_RE=re.compile(
 if (not FIRST_BLOCK_REMOVED_RE.fullmatch(
         "BLACK_FREQUENCY_TEST FIRST_BLOCK_REMOVED x=1 y=2 z=3 surfaceY=4 scanOrder=surface-first-center-out")
         or not CANOPY_FIXTURE_SAMPLE_RE.fullmatch(
-        "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX=1 sampleZ=2 groundY=64.01 plantX=1 plantZ=1 arm=0 segment=5 anchorX=0 anchorZ=0 nextScan=true loadedOnly=true radius=48")):
+        "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX=1 sampleZ=2 groundY=64.01 plantX=1 plantZ=1 arm=0 segment=5 anchorX=0 anchorZ=0 nextScan=true loadedOnly=true radius=48 plantY=64 plantClearable=true")):
     raise RuntimeError("BLACK FREQUENCY canopy fixture log regex regression")
 
 def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z):
@@ -893,7 +894,14 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z):
         sample_x,sample_z=map(int,match.groups()[:2])
         plant_x,plant_z=map(int,match.groups()[3:5])
         sample_anchor_x,sample_anchor_z=map(int,match.groups()[7:9])
-        if sample_anchor_x!=anchor_x or sample_anchor_z!=anchor_z:
+        try:
+            sample_ground_y=float(match.group(3))
+            plant_y=int(match.group(10))
+        except (TypeError,ValueError,OverflowError):
+            continue
+        if (sample_anchor_x!=anchor_x or sample_anchor_z!=anchor_z
+                or not math.isfinite(sample_ground_y)
+                or math.floor(sample_ground_y)!=plant_y):
             continue
         sample_dx=sample_x-anchor_x
         sample_dz=sample_z-anchor_z
@@ -4240,7 +4248,7 @@ def capture_test_world():
                                 print("WORLD_CAPTURE_FAIL: renderer published a non-finite canopy fixture height",
                                       {"sample":(sample_x,sample_z),"groundY":sample_ground_y},flush=True)
                                 return
-                            fixture_y=math.floor(sample_ground_y)
+                            fixture_y=int(fixture_sample_match.group(10))
                             plant_positions=stacked_plant_fixture_positions(fixture_y)
                             dx=fixture_x-anchor_x
                             dz=fixture_z-anchor_z
