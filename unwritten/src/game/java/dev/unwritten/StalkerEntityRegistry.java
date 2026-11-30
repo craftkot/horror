@@ -32,6 +32,10 @@ final class StalkerEntityRegistry {
  @EventBusSubscriber(modid=MOD_ID,value=Dist.CLIENT)
  private static final class ClientEvents {
   @SubscribeEvent
+  static void layers(EntityRenderersEvent.RegisterLayerDefinitions event){
+   event.add(StalkerModel.LAYER,StalkerModel::createLayer);
+  }
+  @SubscribeEvent
   static void renderers(EntityRenderersEvent.RegisterRenderers event){
    event.registerEntityRenderer(STALKER.get(),StalkerRenderer::new);
   }

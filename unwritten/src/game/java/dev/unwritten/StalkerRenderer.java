@@ -3,22 +3,26 @@ package dev.unwritten;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.HuskRenderer;
-import net.minecraft.client.renderer.entity.state.ZombieRenderState;
+import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /** Client-only renderer with a deterministic, hand-authored pixel texture. */
-final class StalkerRenderer extends HuskRenderer {
+final class StalkerRenderer extends MobRenderer<UnwrittenStalker,StalkerRenderState,StalkerModel> {
  private static final Identifier TEXTURE=Identifier.fromNamespaceAndPath("unwritten","textures/entity/stalker");
  private static boolean textureRegistered;
 
  StalkerRenderer(EntityRendererProvider.Context context){
-  super(context);
+  super(context,new StalkerModel(context.bakeLayer(StalkerModel.LAYER)),.35f);
   registerTexture();
  }
 
- @Override public Identifier getTextureLocation(ZombieRenderState state){return TEXTURE;}
+ @Override public Identifier getTextureLocation(StalkerRenderState state){return TEXTURE;}
+ @Override public StalkerRenderState createRenderState(){return new StalkerRenderState();}
+ @Override public void extractRenderState(UnwrittenStalker mob,StalkerRenderState state,float partialTick){
+  super.extractRenderState(mob,state,partialTick);
+  state.aggressive=mob.isAggressive();
+ }
 
  private static void registerTexture(){
   if(textureRegistered)return;
@@ -56,6 +60,18 @@ final class StalkerRenderer extends HuskRenderer {
   image.fillRect(5,22,2,2,0xFF514D55);
   image.fillRect(20,52,4,12,0xFF29282F);
   image.fillRect(21,54,2,2,0xFF5C565E);
+  // Geometry-specific UV accents for the articulated forearms, jaw and coat.
+  image.fillRect(43,19,3,7,0xFF403E45);
+  image.fillRect(43,21,3,2,0xFF706A69);
+  image.fillRect(42,29,3,8,0xFF514D53);
+  image.fillRect(43,34,1,3,0xFF9A8B83);
+  image.fillRect(35,46,3,7,0xFF37353D);
+  image.fillRect(50,45,3,9,0xFF45414A);
+  image.fillRect(51,50,1,4,0xFF8A3036);
+  image.fillRect(52,4,5,2,0xFF302D31);
+  image.fillRect(53,4,1,1,0xFF8A3036);
+  image.fillRect(17,33,7,8,0xFF222127);
+  image.fillRect(17,35,1,5,0xFF615D60);
   // Outer-layer tears, exposed seams and asymmetrical stains.
   image.fillRect(40,8,8,8,0xFF242329);
   image.fillRect(42,10,2,1,0xFF77716B);
