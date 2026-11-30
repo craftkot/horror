@@ -3052,8 +3052,22 @@ public final class RiftController {
         return primarySign==0;
     }
 
-    private static int selectCiBeaconPadSign(boolean positiveClear,boolean negativeClear) {
-        return positiveClear?1:negativeClear?-1:0;
+    private static boolean isValidFissureTarget(FissureTarget target) {
+        return target!=null && hasContiguousVisibleFissureSpan(target.visibleNeighbours())
+            && isFissureTargetViewScoreAllowed(target.viewScore());
+    }
+
+    private static int selectCiBeaconPadSign(FissureTarget positive,FissureTarget negative) {
+        boolean positiveClear=isValidFissureTarget(positive);
+        boolean negativeClear=isValidFissureTarget(negative);
+        if(!positiveClear) return negativeClear?-1:0;
+        if(!negativeClear) return 1;
+        if(isBetterFissureTarget(positive.viewScore(),positive.visibleNeighbours(),
+                negative.viewScore(),negative.visibleNeighbours(),true)) return 1;
+        if(isBetterFissureTarget(negative.viewScore(),negative.visibleNeighbours(),
+                positive.viewScore(),positive.visibleNeighbours(),true)) return -1;
+        // Keep the historical positive-side preference only for a true tie.
+        return 1;
     }
 
     private static boolean hasContiguousVisibleFissureSpan(int visibleNeighbours) {
@@ -3065,9 +3079,9 @@ public final class RiftController {
      * tree or other natural block may occupy the nominally empty sightline row.
      * This probe reads only already-loaded chunks and never clears natural terrain.
      */
-    private static boolean ciBeaconPadApproachClear(ServerLevel level,net.minecraft.server.level.ServerPlayer player,State s,BlockPos beacon,
+    private static FissureTarget ciBeaconPadApproachTarget(ServerLevel level,net.minecraft.server.level.ServerPlayer player,State s,BlockPos beacon,
             boolean alongX,int sign) {
-        if(sign!=1 && sign!=-1) return false;
+        if(sign!=1 && sign!=-1) return null;
         for(int offset=CI_BEACON_PAD_FIRST_SOLID_ROW;offset<=CI_BEACON_PAD_LAST_SOLID_ROW;offset++) {
             for(int lateral=-CI_BEACON_PAD_LATERAL_RADIUS;lateral<=CI_BEACON_PAD_LATERAL_RADIUS;lateral++) {
                 int dx=alongX?sign*offset:lateral;
@@ -3080,14 +3094,14 @@ public final class RiftController {
                     || !level.getWorldBorder().isWithinBounds(floor)
                     || !level.hasChunk(floor.getX()>>4,floor.getZ()>>4)
                     || floor.getY()<level.getMinBuildHeight()
-                    || (long)floor.getY()+3L>=level.getMaxBuildHeight()) return false;
+                    || (long)floor.getY()+3L>=level.getMaxBuildHeight()) return null;
             }
         }
         double playerX=beacon.getX()+.5D+(alongX?sign*CI_BEACON_PAD_STANDOFF:0.0D);
         double playerZ=beacon.getZ()+.5D+(alongX?0.0D:sign*CI_BEACON_PAD_STANDOFF);
         double playerY=beacon.getY()+CI_BEACON_PAD_PLAYER_Y_OFFSET;
         if(!Double.isFinite(playerX) || !Double.isFinite(playerZ)
-            || Math.abs(playerX)>30_000_000.0D || Math.abs(playerZ)>30_000_000.0D) return false;
+            || Math.abs(playerX)>30_000_000.0D || Math.abs(playerZ)>30_000_000.0D) return null;
         BlockPos feet=BlockPos.containing(playerX,playerY,playerZ);
         BlockPos support=feet.below();
         long supportX=(long)support.getX()-s.x;
@@ -3097,38 +3111,51 @@ public final class RiftController {
             || !level.getWorldBorder().isWithinBounds(feet)
             || !level.getWorldBorder().isWithinBounds(support)
             || !level.hasChunk(feet.getX()>>4,feet.getZ()>>4)
-            || !level.hasChunk(support.getX()>>4,support.getZ()>>4)) return false;
+            || !level.hasChunk(support.getX()>>4,support.getZ()>>4)) return null;
 
         net.minecraft.world.phys.Vec3 eye=new net.minecraft.world.phys.Vec3(
             playerX,playerY+CI_BEACON_PLAYER_EYE_HEIGHT,playerZ);
         double eyeToBeaconDistanceSquared=eyeDistanceSquaredToBlock(eye,beacon);
-        if(!withinBeaconInteractionReach(eyeToBeaconDistanceSquared)) return false;
+        if(!withinBeaconInteractionReach(eyeToBeaconDistanceSquared)) return null;
         net.minecraft.world.phys.Vec3 target=net.minecraft.world.phys.Vec3.atCenterOf(beacon);
         if(!fissureRayChunksLoaded(eye,target,(chunkX,chunkZ)->level.hasChunk(chunkX,chunkZ)))
-            return false;
+            return null;
         var hit=level.clip(new net.minecraft.world.level.ClipContext(eye,target,
             net.minecraft.world.level.ClipContext.Block.OUTLINE,
             net.minecraft.world.level.ClipContext.Fluid.NONE,
             player));
         if(hit.getType()!=net.minecraft.world.phys.HitResult.Type.BLOCK
-            || !hit.getBlockPos().equals(beacon)) return false;
+            || !hit.getBlockPos().equals(beacon)) return null;
         // A single visible sample can still produce a nearly invisible crack behind a canopy.
         // Accept this side only when at least one adjacent loaded sample is also visible.
         FissureTarget targetSample=findVisibleFissureTarget(level,s,player,eye);
-        return targetSample!=null && hasContiguousVisibleFissureSpan(targetSample.visibleNeighbours());
+        return isValidFissureTarget(targetSample)?targetSample:null;
     }
 
     private static int chooseCiBeaconPadSign(ServerLevel level,net.minecraft.server.level.ServerPlayer player,State s,BlockPos beacon,
             boolean alongX) {
-        boolean positiveClear=ciBeaconPadApproachClear(level,player,s,beacon,alongX,1);
-        boolean negativeClear=ciBeaconPadApproachClear(level,player,s,beacon,alongX,-1);
-        return selectCiBeaconPadSign(positiveClear,negativeClear);
+        FissureTarget positive=ciBeaconPadApproachTarget(level,player,s,beacon,alongX,1);
+        FissureTarget negative=ciBeaconPadApproachTarget(level,player,s,beacon,alongX,-1);
+        int selected=selectCiBeaconPadSign(positive,negative);
+        if(CI_TEST) LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_SIDE_RESULT positiveNeighbours={} positiveViewScore={} negativeNeighbours={} negativeViewScore={} selectedSign={} loadedOnly=true",
+            positive==null?0:positive.visibleNeighbours(),positive==null?Double.NaN:positive.viewScore(),
+            negative==null?0:negative.visibleNeighbours(),negative==null?Double.NaN:negative.viewScore(),selected);
+        return selected;
     }
 
     private static void verifyCiBeaconPadSignSelection() {
-        if(selectCiBeaconPadSign(true,true)!=1
-            || selectCiBeaconPadSign(false,true)!=-1
-            || selectCiBeaconPadSign(false,false)!=0
+        FissureTarget oneVisibleNeighbour=new FissureTarget(0,0,0,0,0,4.0D,1);
+        FissureTarget twoVisibleNeighbours=new FissureTarget(0,0,0,0,0,21.887D,2);
+        FissureTarget twoVisibleNeighboursBetterView=new FissureTarget(0,0,0,0,0,3.0D,2);
+        FissureTarget invalidView=new FissureTarget(0,0,0,0,0,Double.NaN,2);
+        if(selectCiBeaconPadSign(oneVisibleNeighbour,twoVisibleNeighbours)!=-1
+            || selectCiBeaconPadSign(twoVisibleNeighbours,twoVisibleNeighboursBetterView)!=-1
+            || selectCiBeaconPadSign(twoVisibleNeighboursBetterView,twoVisibleNeighbours)!=1
+            || selectCiBeaconPadSign(oneVisibleNeighbour,oneVisibleNeighbour)!=1
+            || selectCiBeaconPadSign(null,oneVisibleNeighbour)!=-1
+            || selectCiBeaconPadSign(oneVisibleNeighbour,null)!=1
+            || selectCiBeaconPadSign(null,null)!=0
+            || selectCiBeaconPadSign(invalidView,oneVisibleNeighbour)!=-1
             || !shouldTryAlternateCiBeaconPadAxis(0)
             || shouldTryAlternateCiBeaconPadAxis(1)
             || shouldTryAlternateCiBeaconPadAxis(-1)
@@ -3137,9 +3164,9 @@ public final class RiftController {
             || !hasContiguousVisibleFissureSpan(1)
             || !hasContiguousVisibleFissureSpan(2)
             || hasContiguousVisibleFissureSpan(3))
-            throw new IllegalStateException("CI beacon pad clear-side selection regression");
+            throw new IllegalStateException("CI beacon pad visible-span side selection regression");
         LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_CONTIGUOUS_FISSURE_SPAN_VERIFIED minVisibleNeighbours=1 maxVisibleNeighbours=2 invalidRejected=true loadedOnly=true");
-        LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_SIDE_SELECTION_VERIFIED positivePreferred=true reverseFallback=true blockedRejected=true fissureVisibilityRequired=true contiguousSpanRequired=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_SIDE_SELECTION_VERIFIED policy=visible-span-first scoreTie=best-view stableTie=positive invalidRejected=true");
         LOGGER.info("BLACK_FREQUENCY_TEST BEACON_APPROACH_AXIS_FALLBACK_POLICY_VERIFIED primaryPerpendicular=true alternateAfterBothSidesBlocked=true loadedOnly=true");
     }
 
@@ -7710,7 +7737,7 @@ public final class RiftController {
                             ciFissureTargetUnavailableLogged=true;
                         }
                     } else {
-                        LOGGER.info("BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET x={} y={} z={} distanceSquared={} horizontalDistanceSquared={} viewScore={} visibleNeighbours={} selection=balanced-view-span",
+                        LOGGER.info("BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET x={} y={} z={} distanceSquared={} horizontalDistanceSquared={} viewScore={} visibleNeighbours={} selection=span-first-capped",
                             visibleFissure.x(),visibleFissure.y(),visibleFissure.z(),
                             visibleFissure.distanceSquared(),visibleFissure.horizontalDistanceSquared(),
                             visibleFissure.viewScore(),visibleFissure.visibleNeighbours());

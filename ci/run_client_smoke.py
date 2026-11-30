@@ -27,6 +27,7 @@ if (not math.isfinite(LEAF_EDGE_FIXTURE_VERIFY_TIMEOUT_SECONDS)
     raise RuntimeError("BLACK FREQUENCY ground capture window cannot finish the leaf-edge and player-view probes")
 FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE=4.0
 FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE=12.0
+FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES=30.0
 LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET=4.0
 LEAF_EDGE_CAMERA_VERTICAL_LIFT=4.0
 LEAF_EDGE_CAMERA_EYE_HEIGHT=1.62
@@ -1045,12 +1046,21 @@ def fissure_target_view_score(target_y, player_y, horizontal_distance_squared):
     vertical_delta=values[0]-(values[1]+1.62)
     return abs(math.degrees(math.atan2(abs(vertical_delta),math.sqrt(values[2])))-45.0)
 
+def is_fissure_target_view_score_allowed(view_score):
+    try:
+        value=float(view_score)
+    except (TypeError,ValueError,OverflowError):
+        return False
+    return (math.isfinite(value) and 0.0<=value<=FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES)
+
 def verify_fissure_target_view_score_profile():
     fixtures=(
         (68.9125,70,7.272919386951269,0.11306757125331757),
         (66.1,70,32.98037496303177,1.1335440888873975),
         # Exact candidate observed in the failing Sparse client run on 2026-11-20.
         (67.1,73,58.11826889234223,0.39171582940392113),
+        # Green Phase run 46321685504 selected two visible neighbours at this score.
+        (67.1,68,34.86195012026755,21.88719666929786),
     )
     for target_y,player_y,horizontal_squared,expected in fixtures:
         actual=fissure_target_view_score(target_y,player_y,horizontal_squared)
@@ -1066,6 +1076,13 @@ def verify_fissure_target_view_score_profile():
         except ValueError:
             continue
         raise RuntimeError("BLACK FREQUENCY fissure view-score accepted invalid coordinates")
+    if (not is_fissure_target_view_score_allowed(21.887196630156065)
+            or not is_fissure_target_view_score_allowed(FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES)
+            or is_fissure_target_view_score_allowed(FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES+0.001)
+            or is_fissure_target_view_score_allowed(float("nan"))
+            or is_fissure_target_view_score_allowed(float("inf"))
+            or is_fissure_target_view_score_allowed(-0.001)):
+        raise RuntimeError("BLACK FREQUENCY fissure target view-score cap regression")
     controller_source_path=ROOT/"addon"/"src"/"main"/"java"/"com"/"blackfrequency"/"rift"/"RiftController.java"
     controller_source=controller_source_path.read_text(encoding="utf-8")
     geometry_source_path=ROOT/"addon"/"src"/"main"/"java"/"com"/"blackfrequency"/"rift"/"RiftGeometry.java"
@@ -1076,15 +1093,23 @@ def verify_fissure_target_view_score_profile():
     maximum_range=re.search(
         r"private static final double FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE = ([0-9.]+)D;",
         controller_source)
+    maximum_view_score=re.search(
+        r"private static final double FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES=([0-9.]+)D;",
+        controller_source)
     minimum_range_expression=(
         "private static final double FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE = FISSURE_SAMPLE_SPACING*5.0D;")
     if (minimum_range_expression not in controller_source or not spacing_match or not maximum_range
+            or not maximum_view_score
             or not math.isclose(float(spacing_match.group(1))*5.0,FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE,
                                 rel_tol=0.0,abs_tol=1.0E-9)
             or not math.isclose(float(maximum_range.group(1)),FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE,
                                 rel_tol=0.0,abs_tol=1.0E-9)
-            or "isFissureTargetHorizontalDistance(beaconPadFar*beaconPadFar)" not in controller_source):
-        raise RuntimeError("BLACK FREQUENCY beacon-side fissure visibility range source contract regression")
+            or not math.isclose(float(maximum_view_score.group(1)),FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES,
+                                rel_tol=0.0,abs_tol=1.0E-9)
+            or "isFissureTargetHorizontalDistance(beaconPadFar*beaconPadFar)" not in controller_source
+            or "isBetterFissureTarget(positive.viewScore(),positive.visibleNeighbours()," not in controller_source
+            or "isBetterFissureTarget(negative.viewScore(),negative.visibleNeighbours()," not in controller_source):
+        raise RuntimeError("BLACK FREQUENCY beacon-side fissure visibility policy source contract regression")
     sparse_fixture_squared=58.11826889234223
     if (not is_fissure_target_horizontal_distance(sparse_fixture_squared)
             or sparse_fixture_squared<=6.0**2
@@ -3904,7 +3929,7 @@ def capture_test_world():
                     logs)
                 particles=parse_fissure_particle_emission(logs)
                 target=re.search(
-                    r"BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET x=([-+0-9.eE]+) y=([-+0-9.eE]+) z=([-+0-9.eE]+) distanceSquared=([-+0-9.eE]+) horizontalDistanceSquared=([-+0-9.eE]+) viewScore=([-+0-9.eE]+) visibleNeighbours=(\d+) selection=balanced-view-span",
+                    r"BLACK_FREQUENCY_TEST PLAYER_VISIBLE_FISSURE_TARGET x=([-+0-9.eE]+) y=([-+0-9.eE]+) z=([-+0-9.eE]+) distanceSquared=([-+0-9.eE]+) horizontalDistanceSquared=([-+0-9.eE]+) viewScore=([-+0-9.eE]+) visibleNeighbours=(\d+) selection=span-first-capped",
                     logs)
                 safe_pad=re.search(
                     r"BLACK_FREQUENCY_TEST PLAYER_BEACON_SAFE_TELEPORT x=(-?\d+) y=(-?\d+) z=(-?\d+) support=solid fallDistance=0\.0",
@@ -4359,8 +4384,7 @@ def capture_test_world():
                     return
                 expected_view_score=fissure_target_view_score(
                     float(target.group(2)),player_y,target_horizontal_squared)
-                if (not math.isfinite(target_view_score)
-                        or target_view_score<0.0 or target_view_score>20.0
+                if (not is_fissure_target_view_score_allowed(target_view_score)
                         or not math.isclose(target_view_score,expected_view_score,
                                             rel_tol=0.0,abs_tol=1.0E-6)):
                     terrain_capture_failed=True
