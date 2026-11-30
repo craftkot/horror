@@ -41,6 +41,14 @@ public final class DimensionReturnGameTests {
             helper.assertTrue(placed, "Help shrine feature must place on a verified flat site");
             int blocks = countFeatureBlocks(level, origin);
             helper.assertTrue(blocks >= 150, "Help shrine must generate its connected multi-room layout");
+            BlockPos site = featureSite(origin);
+            assertBlock(level, site, 0, 1, 0, Blocks.CHISELED_DEEPSLATE, "Help shrine central marker");
+            assertBlock(level, site, 0, 2, 0, Blocks.SOUL_LANTERN, "Help shrine central light");
+            assertBlock(level, site, -1, 1, -1, Blocks.COBBLED_DEEPSLATE, "Help shrine west divider");
+            assertBlock(level, site, 1, 1, 1, Blocks.COBBLED_DEEPSLATE, "Help shrine east divider");
+            assertAir(level, site, 1, 1, 0, "Help shrine connecting doorway");
+            assertAir(level, site, -1, 1, 0, "Help shrine second connecting doorway");
+            assertBlock(level, site, -4, 0, 0, Blocks.COBBLED_DEEPSLATE, "Help shrine outer foundation");
             helper.succeed();
         });
     }
@@ -56,6 +64,13 @@ public final class DimensionReturnGameTests {
             helper.assertTrue(placed, "Sacrifice shrine feature must place on a verified flat site");
             int blocks = countFeatureBlocks(level, origin);
             helper.assertTrue(blocks >= 140, "Sacrifice shrine must generate its ritual court and pylons");
+            BlockPos site = featureSite(origin);
+            assertBlock(level, site, 0, 1, 0, Blocks.CRYING_OBSIDIAN, "Sacrifice altar core");
+            assertBlock(level, site, 0, 2, 0, Blocks.SOUL_LANTERN, "Sacrifice altar flame");
+            assertBlock(level, site, 1, 0, 1, Blocks.MAGMA_BLOCK, "Sacrifice inner ritual ring");
+            assertBlock(level, site, -4, 0, -4, Blocks.BLACKSTONE, "Sacrifice outer foundation");
+            assertBlock(level, site, 4, 2, 4, Blocks.BASALT, "Sacrifice corner pylon");
+            assertBlock(level, site, -1, 1, 3, Blocks.POLISHED_BASALT, "Sacrifice side altar");
             helper.succeed();
         });
     }
@@ -112,6 +127,25 @@ public final class DimensionReturnGameTests {
             }
         }
         return origin;
+    }
+
+    private static BlockPos featureSite(BlockPos origin) {
+        return new BlockPos((origin.getX() >> 4) * 16 + 6, origin.getY(), (origin.getZ() >> 4) * 16 + 6);
+    }
+
+    private static void assertBlock(ServerLevel level, BlockPos site, int dx, int dy, int dz,
+                                    net.minecraft.world.level.block.Block expected, String description) {
+        BlockPos pos = site.offset(dx, dy, dz);
+        if (!level.getBlockState(pos).is(expected)) {
+            throw new AssertionError(description + " missing at " + pos + "; found " + level.getBlockState(pos));
+        }
+    }
+
+    private static void assertAir(ServerLevel level, BlockPos site, int dx, int dy, int dz, String description) {
+        BlockPos pos = site.offset(dx, dy, dz);
+        if (!level.getBlockState(pos).isAir()) {
+            throw new AssertionError(description + " must remain open at " + pos + "; found " + level.getBlockState(pos));
+        }
     }
 
     private static int countFeatureBlocks(ServerLevel level, BlockPos origin) {
