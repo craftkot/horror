@@ -15,8 +15,15 @@ final class ReturnOriginTracker {
 
     void stage(UUID playerId, String from, String to, PlayerHistory.ReturnAnchor anchor,
                boolean alreadyHasAnchor) {
-        if (alreadyHasAnchor || !ReturnAnchorPolicy.shouldCapture(from, to)) return;
-        pending.put(playerId, new Pending(from, to, anchor));
+        if (alreadyHasAnchor) {
+            // A manual or recovered anchor supersedes any abandoned in-flight capture.
+            pending.remove(playerId);
+            return;
+        }
+        if (!ReturnAnchorPolicy.shouldCapture(from, to)) return;
+        // The first external origin wins even if a duplicate travel event arrives
+        // before the matching dimension-change callback is delivered.
+        pending.putIfAbsent(playerId, new Pending(from, to, anchor));
     }
 
     boolean commit(UUID playerId, String from, String to, PlayerHistory history) {
