@@ -263,6 +263,27 @@ def stacked_plant_fixture_commands(x,y,z,slot):
     verification=(f"/execute if block {position} {block_state} run say {marker_text}")
     return mutation,verification,marker_text
 
+
+MAX_STACKED_PLANT_HALF_VERIFICATION_COMMAND_LENGTH=160
+MAX_STACKED_PLANT_SUMMARY_COMMAND_LENGTH=96
+
+
+def stacked_plant_pair_verification_commands(x,lower_y,upper_y,z):
+    if (type(lower_y) is not int or type(upper_y) is not int
+            or upper_y!=lower_y+1):
+        raise ValueError("BLACK FREQUENCY stacked-plant halves must occupy adjacent vertical cells")
+    _,lower_verification,lower_marker=stacked_plant_fixture_commands(
+        x,lower_y,z,"lower")
+    _,upper_verification,upper_marker=stacked_plant_fixture_commands(
+        x,upper_y,z,"upper")
+    summary=f"/say BF_CANOPY_STACKED_FIXTURE_VERIFIED x={x} y={lower_y} z={z}"
+    if (len(lower_verification)>MAX_STACKED_PLANT_HALF_VERIFICATION_COMMAND_LENGTH
+            or len(upper_verification)>MAX_STACKED_PLANT_HALF_VERIFICATION_COMMAND_LENGTH
+            or len(summary)>MAX_STACKED_PLANT_SUMMARY_COMMAND_LENGTH):
+        raise ValueError("BLACK FREQUENCY stacked-plant verification command exceeds its bounded input length")
+    return ((lower_verification,lower_marker),(upper_verification,upper_marker)),summary
+
+
 def verify_stacked_plant_fixture_command_profile():
     if (stacked_plant_fixture_positions(75)!=(74,76,77)
             or stacked_plant_fixture_positions(-63)!=(-64,-62,-61)
@@ -279,6 +300,25 @@ def verify_stacked_plant_fixture_command_profile():
                 or f"execute if block 513 {y} 518 {state} run say {marker}" not in verification
                 or marker_text not in verification):
             raise RuntimeError("BLACK FREQUENCY idempotent stacked-plant fixture command regression")
+    pair_verifications,summary=stacked_plant_pair_verification_commands(513,75,76,518)
+    lower_command,lower_marker=pair_verifications[0]
+    upper_command,upper_marker=pair_verifications[1]
+    if (len(pair_verifications)!=2
+            or "half=lower" not in lower_command or "half=upper" in lower_command
+            or "half=upper" not in upper_command or "half=lower" in upper_command
+            or lower_marker!="BF_CANOPY_LOWER_VERIFIED x=513 y=75 z=518"
+            or upper_marker!="BF_CANOPY_UPPER_VERIFIED x=513 y=76 z=518"
+            or len(lower_command)>MAX_STACKED_PLANT_HALF_VERIFICATION_COMMAND_LENGTH
+            or len(upper_command)>MAX_STACKED_PLANT_HALF_VERIFICATION_COMMAND_LENGTH
+            or "BF_CANOPY_STACKED_FIXTURE_VERIFIED" not in summary
+            or len(summary)>MAX_STACKED_PLANT_SUMMARY_COMMAND_LENGTH):
+        raise RuntimeError("BLACK FREQUENCY stacked-plant pair verification must use two bounded half-state checks")
+    try:
+        stacked_plant_pair_verification_commands(513,75,77,518)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("BLACK FREQUENCY non-adjacent stacked-plant halves were accepted")
     if (STACKED_PLANT_FIXTURE_SKIPPED_PLANTS!=1
             or not math.isclose(75+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET,77.40,
                                 rel_tol=0.0,abs_tol=1.0E-9)):
@@ -286,7 +326,7 @@ def verify_stacked_plant_fixture_command_profile():
     print("CI_PROFILE: stacked-plant fixture offsets and idempotent block commands verified",
           "supportY=74","lowerY=75","upperY=76","headroomY=77",
           "skippedPlants=1","particleOffset=2.40",
-          "alreadyCorrectNoOp=true","buildBounds=true",flush=True)
+          "pairChecks=2","maxPairCommand=160","alreadyCorrectNoOp=true","buildBounds=true",flush=True)
 
 def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
     values=(x,y,z,anchor_x,anchor_z)
@@ -4018,19 +4058,22 @@ def capture_test_world():
                                         "verify "+description,timeout=6.0):
                                     terrain_capture_failed=True
                                     return
-                            fixture_check=(
-                                f"/execute if block {fixture_x} {support_y} {fixture_z} minecraft:grass_block "
-                                f"if block {fixture_x} {fixture_y} {fixture_z} minecraft:tall_grass[half=lower] "
-                                f"if block {fixture_x} {plant_upper_y} {fixture_z} minecraft:tall_grass[half=upper] "
-                                f"if block {fixture_x} {headroom_y} {fixture_z} minecraft:air "
-                                f"run say BF_CANOPY_STACKED_FIXTURE_VERIFIED x={fixture_x} y={fixture_y} z={fixture_z}"
-                            )
+                            pair_verifications,fixture_summary=stacked_plant_pair_verification_commands(
+                                fixture_x,fixture_y,plant_upper_y,fixture_z)
+                            for slot,(verification_command,marker_text) in zip(
+                                    ("lower","upper"),pair_verifications):
+                                if not send_isolated_chat_command(
+                                        verification_command,re.escape(marker_text),
+                                        "verify sampled "+slot+" tall-grass half after pair placement",
+                                        timeout=6.0):
+                                    terrain_capture_failed=True
+                                    return
                             if not send_isolated_chat_command(
-                                    fixture_check,r"BF_CANOPY_STACKED_FIXTURE_VERIFIED",
-                                    "verify adjacent stacked-plant fixture",timeout=6.0):
+                                    fixture_summary,r"BF_CANOPY_STACKED_FIXTURE_VERIFIED",
+                                    "acknowledge complete adjacent stacked-plant fixture",timeout=6.0):
                                 terrain_capture_failed=True
                                 return
-                            print("WORLD_CAPTURE: lower and upper tall-grass halves verified together after both writes",
+                            print("WORLD_CAPTURE: lower and upper tall-grass halves verified individually after both writes",
                                   flush=True)
                             canopy_fixture_seeded=True
                             canopy_fixture_position=(fixture_x,fixture_y,fixture_z)
