@@ -51,5 +51,8 @@
   "event.unwritten.trial.sacrifice.1": "Тебя ждали.",
   "event.unwritten.trial.sacrifice.2": "Одна из теней не твоя.",
   "event.unwritten.trial.sacrifice.3": "Не принимай тишину за милосердие.",
-  "event.unwritten.trial.sacrifice.complete": "Алтарь отпускает тебя. Твоя дорога ещё существует."
+  "event.unwritten.trial.sacrifice.complete": "Алтарь отпускает тебя. Твоя дорога ещё существует.",
+  "event.unwritten.social.ghost.1": "Это тот же мир?",
+  "event.unwritten.social.ghost.2": "Кажется, я тебя вижу.",
+  "event.unwritten.social.departure": "Почему я всё ещё тебя вижу?"
 }

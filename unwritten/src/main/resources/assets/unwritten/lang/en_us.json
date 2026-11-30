@@ -51,5 +51,8 @@
   "event.unwritten.trial.sacrifice.1": "You were expected.",
   "event.unwritten.trial.sacrifice.2": "One of the shadows is not yours.",
   "event.unwritten.trial.sacrifice.3": "Do not mistake silence for mercy.",
-  "event.unwritten.trial.sacrifice.complete": "The court releases you. Your path is still there."
+  "event.unwritten.trial.sacrifice.complete": "The court releases you. Your path is still there.",
+  "event.unwritten.social.ghost.1": "Is this the same world?",
+  "event.unwritten.social.ghost.2": "I think I can see you.",
+  "event.unwritten.social.departure": "Why can I still see you?"
 }

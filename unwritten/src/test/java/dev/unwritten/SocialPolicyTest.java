@@ -14,5 +14,9 @@ public class SocialPolicyTest {
   if(SocialPolicy.endHidden(200,false,false)||!SocialPolicy.endHidden(201,false,false)||SocialPolicy.endHidden(599,true,true)||!SocialPolicy.endHidden(600,true,true)||!SocialPolicy.endHidden(300,true,false))throw new AssertionError("linked lifetime");
   if(SocialPolicy.CLIENT_HIDE_LIMIT<=SocialPolicy.HIDE_TICKS)throw new AssertionError("client fallback");
   if(SocialPolicy.expired(599)||!SocialPolicy.expired(600))throw new AssertionError("expiry");
+  if(SocialPolicy.ghostCue(39)!=0||SocialPolicy.ghostCue(40)!=1||SocialPolicy.ghostCue(100)!=2||SocialPolicy.ghostCue(101)!=0)throw new AssertionError("ghost dialogue timing");
+  if(!SocialPolicy.departureCue(60)||SocialPolicy.departureCue(59)||SocialPolicy.departureCue(61))throw new AssertionError("departure cue");
+  if(!SocialPolicy.ghostRevealOpportunity(120,false)||!SocialPolicy.ghostRevealOpportunity(200,false)
+     ||SocialPolicy.ghostRevealOpportunity(120,true)||SocialPolicy.ghostRevealOpportunity(201,false))throw new AssertionError("one reveal with bounded retries");
  }
 }

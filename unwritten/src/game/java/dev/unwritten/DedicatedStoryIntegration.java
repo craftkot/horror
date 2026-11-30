@@ -173,6 +173,30 @@ final class DedicatedStoryIntegration {
             check(!memory.busy(first)&&!chases.hasChase(first),"looking at remembered double dismisses it without pursuit");
             memory.restoreAll();
             LogUtils.getLogger().info("UNWRITTEN_MEMORY_DOUBLE_OK: private remembered projection, gaze dismissal, no chase");
+
+            // Social events are presentation only: player list and connections stay real.
+            var social=new SocialAnomalies();
+            position(first,firstOrigin,0,0);
+            social.join(first,players);
+            check(social.busy(first)&&!social.busy(second),"fake join only targets the first viewer");
+            for(int tick=0;tick<=SocialPolicy.MIMIC_AT;tick++)social.tick(players,mimics,chases,apparitions);
+            check(mimics.active(first)&&!mimics.active(second),"fictional join reveals a linked projection");
+            for(int tick=SocialPolicy.MIMIC_AT+1;tick<=SocialPolicy.DURATION;tick++){
+                mimics.tick(players,chases);social.tick(players,mimics,chases,apparitions);
+            }
+            check(!social.busy(first)&&!mimics.active(first),"fake join expires and removes linked projection");
+            chases.clear();
+            check(server.getPlayerList().getPlayer(first.getUUID())==first&&server.getPlayerList().getPlayer(second.getUUID())==second,
+                "fictional join and leave never alter server player membership");
+            social.hideReal(first,players);
+            check(social.busy(first)&&!social.busy(second),"distant real departure is viewer scoped");
+            for(int tick=0;tick<=SocialPolicy.MIMIC_AT;tick++)social.tick(players,mimics,chases,apparitions);
+            check(mimics.active(first)&&!mimics.active(second),"departure creates a linked copy");
+            social.tick(List.of(first),mimics,chases,apparitions);
+            check(!social.busy(first)&&!mimics.active(first),"target departure cancels copy and ends hiding");
+            check(server.getPlayerList().getPlayer(second.getUUID())==second,"simulated disappearance never disconnects the target");
+            social.restoreAll();mimics.restoreAll();chases.clear();
+            LogUtils.getLogger().info("UNWRITTEN_SOCIAL_CHAIN_OK: viewer-scoped join, departure, linked mimic and cleanup");
         } finally {
             chases.clear();
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));

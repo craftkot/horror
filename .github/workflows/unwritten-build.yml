@@ -133,7 +133,7 @@ jobs:
           # A third disposable world runs real custom-dimension transitions with two memory-connected ServerPlayers.
           sed -i 's/^level-name=world$/level-name=story-ci-world/' unwritten/run/server/server.properties
           UNWRITTEN_STORY_TEST=1 run_server /tmp/unwritten-story-ci.log 'unwritten_ci_roundtrip'
-          if ! grep -Fq 'UNWRITTEN_STORY_ROUNDTRIP_OK: two server players' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SHRINE_TRIALS_OK: generated markers' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MIMIC_PHASES_OK: observe' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MEMORY_DOUBLE_OK: private' /tmp/unwritten-story-ci.log; then
+          if ! grep -Fq 'UNWRITTEN_STORY_ROUNDTRIP_OK: two server players' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SHRINE_TRIALS_OK: generated markers' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MIMIC_PHASES_OK: observe' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MEMORY_DOUBLE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SOCIAL_CHAIN_OK: viewer-scoped' /tmp/unwritten-story-ci.log; then
             cat /tmp/unwritten-story-ci.log
             exit 1
           fi

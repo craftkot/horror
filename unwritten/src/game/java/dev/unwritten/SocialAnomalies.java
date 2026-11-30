@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Only the intended viewer receives these entries. Never creates a real server player. */
 final class SocialAnomalies {
- private record Ghost(ServerPlayer viewer,UUID id,String name,ServerPlayer skinSource,int age){}
+ private record Ghost(ServerPlayer viewer,UUID id,String name,ServerPlayer skinSource,Object world,int age,boolean started){}
  private final Map<UUID,Ghost> active=new HashMap<>();
  private record Hidden(ServerPlayer viewer,ServerPlayer target,Object world,UUID copyId,int age,boolean started){}
  private final Map<UUID,Hidden> hidden=new HashMap<>();
@@ -25,7 +25,7 @@ final class SocialAnomalies {
    var source=MimicEncounter.chooseSource(viewer,online,rng);
    MimicEncounter.sendProfile(viewer,id,name,source,true);
    viewer.sendSystemMessage(Component.translatable("multiplayer.player.joined",Component.literal(name)).withStyle(ChatFormatting.YELLOW));
-   active.put(viewer.getUUID(),new Ghost(viewer,id,name,source,0));
+   active.put(viewer.getUUID(),new Ghost(viewer,id,name,source,viewer.level(),0,false));
   });
  }
  void hideReal(ServerPlayer viewer,List<ServerPlayer> online){
@@ -43,12 +43,16 @@ final class SocialAnomalies {
    var e=it.next();var ghost=e.getValue();var p=ghost.viewer();
    if(!online.contains(p)){it.remove();continue;}
    boolean conflict=online.stream().anyMatch(real->real.getGameProfile().name().equalsIgnoreCase(ghost.name()));
-   if(!p.isAlive()||p.isCreative()||p.isSpectator()||conflict||SocialPolicy.expired(ghost.age()+1)){
+   if(!p.isAlive()||p.isCreative()||p.isSpectator()||p.level()!=ghost.world()||conflict||SocialPolicy.expired(ghost.age()+1)){
     mimics.cancelIdentity(p,ghost.id());
     remove(ghost,!conflict&&p.isAlive()&&!p.isCreative()&&!p.isSpectator());it.remove();
    }else {
-    if(SocialPolicy.shouldReveal(ghost.age())&&!mimics.active(p)&&!chases.hasChase(p)&&!apparitions.hasWatcher(p))mimics.start(p,ghost.id(),ghost.name(),ghost.skinSource());
-    e.setValue(new Ghost(p,ghost.id(),ghost.name(),ghost.skinSource(),ghost.age()+1));
+    int cue=SocialPolicy.ghostCue(ghost.age());
+    if(cue!=0)whisper(p,ghost.name(),"event.unwritten.social.ghost."+cue);
+    boolean started=ghost.started();
+    if(SocialPolicy.ghostRevealOpportunity(ghost.age(),started)&&!mimics.active(p)&&!chases.hasChase(p)&&!apparitions.hasWatcher(p))
+     started=mimics.start(p,ghost.id(),ghost.name(),ghost.skinSource());
+    e.setValue(new Ghost(p,ghost.id(),ghost.name(),ghost.skinSource(),ghost.world(),ghost.age()+1,started));
    }
   }
  }
@@ -66,12 +70,18 @@ final class SocialAnomalies {
     PacketDistributor.sendToPlayer(p,new TabPayload(target.getUUID(),false,connected&&eligible));
     it.remove();continue;
    }
+   if(SocialPolicy.departureCue(h.age()))whisper(p,target.getGameProfile().name(),"event.unwritten.social.departure");
    boolean started=h.started();
    if(!started&&SocialPolicy.copyOpportunity(h.age())&&!mimics.active(p)&&!chases.hasChase(p)&&!apparitions.hasWatcher(p)){
     started=mimics.startCopy(p,h.copyId(),target);
    }
    entry.setValue(new Hidden(p,target,h.world(),h.copyId(),h.age()+1,started));
   }
+ }
+ private static void whisper(ServerPlayer viewer,String name,String key){
+  // A local narrative system message, not a signed player chat or a real message from the named account.
+  viewer.sendSystemMessage(Component.translatable("commands.message.display.incoming",
+   Component.literal(name),Component.translatable(key)).withStyle(ChatFormatting.GRAY,ChatFormatting.ITALIC));
  }
  private void remove(Ghost g,boolean announce){
   g.viewer().connection.send(new ClientboundPlayerInfoRemovePacket(List.of(g.id())));
