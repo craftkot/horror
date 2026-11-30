@@ -3535,8 +3535,7 @@ public final class RiftClientState {
                 double velocityZ=canopyAccentHorizontalVelocity(x,z,1,emissionEpoch,dimensionSalt);
                 if(!canopyAccentHorizontalDriftWithinBounds(velocityX,velocityZ)) continue;
                 boolean leafTopAccent=GROUND_CANOPY_ACCENT_LEAF_TOP[i];
-                boolean liftedAccent=isLiftedCanopyAccent(leafTopAccent,
-                    GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i],GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);
+                boolean liftedAccent=isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);
                 double verticalSpeed=canopyAccentVerticalSpeed(liftedAccent);
                 if(liftedAccent)
                     verticalSpeed=canopyAccentLiftedVerticalSpeed(x,z,emissionEpoch,dimensionSalt);
@@ -3658,9 +3657,10 @@ public final class RiftClientState {
                                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED x={} y={} z={} skippedPlants={} scale={} loadedOnly=true radius=48 clientOnly=true",
                                 x,accentY,z,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i],GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE);
                         } else {
+                            String source=GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i]?"adjacent":"surface";
                             com.mojang.logging.LogUtils.getLogger().info(
-                                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED x={} y={} z={} skippedPlants={} source=adjacent loadedOnly=true radius=48 clientOnly=true",
-                                x,accentY,z,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);
+                                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED x={} y={} z={} skippedPlants={} source={} loadedOnly=true radius=48 clientOnly=true",
+                                x,accentY,z,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i],source);
                         }
                     }
                 }
@@ -3770,10 +3770,10 @@ public final class RiftClientState {
                 && Math.abs(to.z-GROUND_CANOPY_ACCENT_END_COLOR.z)<=1.0E-6F;
         }
 
-        private static boolean isLiftedCanopyAccent(boolean leafTopAccent,
-                boolean adjacentPlantAccent,int skippedPlants) {
+        // Any stacked plant needs the lifted dust profile, whether found directly or beside the fissure.
+        private static boolean isLiftedCanopyAccent(boolean leafTopAccent,int skippedPlants) {
             if(skippedPlants<0 || skippedPlants>GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS) return false;
-            return leafTopAccent || (adjacentPlantAccent && skippedPlants>0);
+            return leafTopAccent || skippedPlants>0;
         }
 
         private static boolean isSameCanopyAccentParticleLog(
@@ -3977,13 +3977,12 @@ public final class RiftClientState {
                 && liftedVerticalSpeed==GROUND_CANOPY_ACCENT_LIFTED_VERTICAL_SPEED
                 && liftedVerticalSpeed>regularVerticalSpeed;
             boolean leafTopMotionProfile=
-                isLiftedCanopyAccent(true,false,0)
-                && isLiftedCanopyAccent(true,false,1)
-                && !isLiftedCanopyAccent(false,false,0)
-                && !isLiftedCanopyAccent(false,true,0)
-                && isLiftedCanopyAccent(false,true,1)
-                && !isLiftedCanopyAccent(true,false,-1)
-                && !isLiftedCanopyAccent(true,false,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS+1);
+                isLiftedCanopyAccent(true,0)
+                && isLiftedCanopyAccent(true,1)
+                && !isLiftedCanopyAccent(false,0)
+                && isLiftedCanopyAccent(false,1)
+                && !isLiftedCanopyAccent(false,-1)
+                && !isLiftedCanopyAccent(false,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS+1);
             boolean sourceAwareParticleLogProfile=
                 isSameCanopyAccentParticleLog(-10,-13,false,-10,-13,false)
                 && isSameCanopyAccentParticleLog(-10,-13,true,-10,-13,true)
@@ -4599,13 +4598,13 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_PARTICLE_SCALE,GROUND_CANOPY_ACCENT_VERTICAL_OFFSET,
                 GROUND_CANOPY_ACCENT_VERTICAL_SPEED);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED regularScale={} liftedScale={} leafTopOrAdjacentStacked=true samePalette=true cachedOptions=true budgetUnchanged=true",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED regularScale={} liftedScale={} leafTopOrStackedPlant=true samePalette=true cachedOptions=true budgetUnchanged=true",
                 GROUND_CANOPY_ACCENT_PARTICLE_SCALE,GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_MOTION_PROFILE_VERIFIED regularVerticalSpeed={} liftedVerticalSpeed={} leafTopOrAdjacentStacked=true bounded=true particleBudgetUnchanged=true",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_MOTION_PROFILE_VERIFIED regularVerticalSpeed={} liftedVerticalSpeed={} leafTopOrStackedPlant=true bounded=true particleBudgetUnchanged=true",
                 regularVerticalSpeed,liftedVerticalSpeed);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED leafTopUsesLiftedDust=true leafTopUsesLiftedSpeed=true adjacentStackedUnchanged=true regularGroundUnchanged=true invalidSkippedRejected=true bounded=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED leafTopUsesLiftedDust=true leafTopUsesLiftedSpeed=true stackedPlantUsesLiftedDust=true regularGroundUnchanged=true invalidSkippedRejected=true bounded=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_MOTION_VARIATION_PROFILE_VERIFIED min={} max={} coordinateStable=true epochVaries=true dimensionScoped=true extremeSafe=true bounded=true",
                 GROUND_CANOPY_ACCENT_LIFTED_VERTICAL_SPEED_MIN,GROUND_CANOPY_ACCENT_LIFTED_VERTICAL_SPEED_MAX);
