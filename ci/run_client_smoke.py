@@ -290,7 +290,7 @@ CI_CANOPY_PAIR_MAX_DISTANCE_SQUARED=CI_CANOPY_PAIR_MAX_DISTANCE**2
 
 def stacked_plant_pair_placed_ack_pattern(x,y,z):
     return (re.escape(f"BF_CANOPY_PAIR_PLACED x={x} y={y} z={z}")
-            +r" distanceSquared=([-+0-9.eE]+) maxDistance=8\\.5")
+            +r" distanceSquared=([-+0-9.eE]+) maxDistance=8\.5")
 
 
 def parse_stacked_plant_pair_placed_distance(log_text,x,y,z):
