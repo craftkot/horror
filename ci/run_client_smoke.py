@@ -330,21 +330,30 @@ def verify_stacked_plant_fixture_command_profile():
           "pairChecks=2","maxPairCommand=160","alreadyCorrectNoOp=true","buildBounds=true",flush=True)
 
 
-def canopy_fixture_mesh_refresh_commands():
+def canopy_fixture_mesh_refresh_commands(safe_pad):
     delta=CANOPY_FIXTURE_MESH_REFRESH_VERTICAL_DELTA
-    if type(delta) is not int or delta<2 or delta>8:
+    if (not isinstance(safe_pad,(tuple,list)) or len(safe_pad)!=3
+            or any(type(value) is not int for value in safe_pad)
+            or type(delta) is not int or delta<2 or delta>8):
         return None
-    return (f"/tp @s ~ ~{delta} ~",f"/tp @s ~ ~-{delta} ~")
+    x,y,z=safe_pad
+    if (x<-(1<<31) or x>(1<<31)-1 or z<-(1<<31) or z>(1<<31)-1
+            or y< -64 or y+delta>319):
+        return None
+    # Absolute return coordinates prevent gravity during chat input from shifting the safe pad.
+    return (f"/tp @s {x+.5:.1f} {y+delta:.1f} {z+.5:.1f}",
+            f"/tp @s {x+.5:.1f} {y:.1f} {z+.5:.1f}")
 
 
 def verify_canopy_fixture_mesh_refresh_profile():
-    commands=canopy_fixture_mesh_refresh_commands()
-    if (commands is None or commands!=("/tp @s ~ ~2 ~","/tp @s ~ ~-2 ~")
+    commands=canopy_fixture_mesh_refresh_commands((516,77,518))
+    expected=("/tp @s 516.5 79.0 518.5","/tp @s 516.5 77.0 518.5")
+    if (commands!=expected
             or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in commands)
             or any("setblock" in command.lower() or "forceload" in command.lower()
                    for command in commands)):
         raise RuntimeError("BLACK FREQUENCY stacked-plant fixture must force a bounded same-column mesh rebuild")
-    print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 relative=true sameChunk=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
+    print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 absoluteReturn=true sameColumn=true sameChunk=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
 
 
 def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
@@ -4118,7 +4127,8 @@ def capture_test_world():
                             canopy_fixture_refresh_log_offset=len(
                                 latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else logs)
                             canopy_fixture_refresh_started_at=time.monotonic()
-                            refresh_commands=canopy_fixture_mesh_refresh_commands()
+                            refresh_commands=canopy_fixture_mesh_refresh_commands(
+                                tuple(map(int,safe_pad.groups())) if safe_pad else None)
                             if refresh_commands is None:
                                 terrain_capture_failed=True
                                 print("WORLD_CAPTURE_FAIL: stacked-plant fixture mesh refresh commands were invalid",flush=True)
@@ -4142,7 +4152,7 @@ def capture_test_world():
                                    "segment":int(fixture_sample_match.group(7)),
                                    "radiusSquared":dx*dx+dz*dz,"loadedOnly":True,
                                    "afterVerticalCull":True},flush=True)
-                            print("WORLD_CAPTURE: forced a two-block camera-height rebuild after fixture edits; relative teleports stayed in the same chunk",
+                            print("WORLD_CAPTURE: forced a two-block camera-height rebuild after fixture edits; absolute return preserved the safe-pad column",
                                   flush=True)
                             time.sleep(.25)
                             return
