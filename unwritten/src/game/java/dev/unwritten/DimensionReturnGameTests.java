@@ -104,6 +104,34 @@ public final class DimensionReturnGameTests {
         });
     }
 
+    @GameTest(timeoutTicks = 200)
+    @EmptyTemplate("16x100x16")
+    @TestHolder(value = "story_landing_rejects_hazards", description = "Story landing rejects dangerous blocks and blocked headroom", enabledByDefault = true)
+    static void storyLandingRejectsHazards(DynamicTest test) {
+        test.onGameTest(helper -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos origin = prepareFlatFeatureSite(helper, level);
+            BlockPos feet = featureSite(origin);
+            double x = feet.getX() + .5, y = feet.getY(), z = feet.getZ() + .5;
+            var box = new net.minecraft.world.phys.AABB(x-.3,y,z-.3,x+.3,y+1.8,z+.3);
+            helper.assertTrue(StoryLandingSafety.safe(level,x,y,z,box), "Clear stone landing must be safe");
+            level.setBlock(feet.below(), Blocks.MAGMA_BLOCK.defaultBlockState(), 3);
+            helper.assertTrue(!StoryLandingSafety.safe(level,x,y,z,box), "Magma floor must be rejected");
+            level.setBlock(feet.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(feet, Blocks.WATER.defaultBlockState(), 3);
+            helper.assertTrue(!StoryLandingSafety.safe(level,x,y,z,box), "Water must be rejected");
+            level.setBlock(feet, Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(feet.above(), Blocks.STONE.defaultBlockState(), 3);
+            helper.assertTrue(!StoryLandingSafety.safe(level,x,y,z,box), "Blocked headroom must be rejected");
+            level.setBlock(feet.above(), Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(feet.below(), Blocks.AIR.defaultBlockState(), 3);
+            helper.assertTrue(!StoryLandingSafety.safe(level,x,y,z,box), "Missing support must be rejected");
+            level.setBlock(feet.below(), Blocks.STONE.defaultBlockState(), 3);
+            helper.assertTrue(StoryLandingSafety.safe(level,x,y,z,box), "Restored landing must be safe");
+            helper.succeed();
+        });
+    }
+
     private static BlockPos prepareFlatFeatureSite(GameTestHelper helper, ServerLevel level) {
         BlockPos origin = helper.absolutePos(new BlockPos(8, 80, 8));
         int chunkX = origin.getX() >> 4;

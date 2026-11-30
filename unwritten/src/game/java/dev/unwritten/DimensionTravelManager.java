@@ -85,12 +85,7 @@ final class DimensionTravelManager {
     BlockPos surface=target.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,BlockPos.containing(x,target.getMinY(),z));
     for(int dy:HEIGHT_OFFSETS){
      int y=surface.getY()+dy;BlockPos feet=BlockPos.containing(x,y,z),head=feet.above(),floor=feet.below();
-     if(target.isOutsideBuildHeight(floor)||target.isOutsideBuildHeight(feet)||target.isOutsideBuildHeight(head))continue;
-     if(!target.getWorldBorder().isWithinBounds(feet)||!target.getWorldBorder().isWithinBounds(head))continue;
-     if(!target.getFluidState(feet).isEmpty()||!target.getFluidState(head).isEmpty())continue;
-     if(!target.getBlockState(feet).getCollisionShape(target,feet).isEmpty()||!target.getBlockState(head).getCollisionShape(target,head).isEmpty())continue;
-     if(!target.getBlockState(floor).isFaceSturdy(target,floor,Direction.UP))continue;
-     if(target.noCollision(new AABB(x+.2,y,z+.2,x+.8,y+1.8,z+.8)))return true;
+     if(StoryLandingSafety.safe(target,x+.5,y,z+.5,new AABB(x+.2,y,z+.2,x+.8,y+1.8,z+.8)))return true;
     }
    }
   }
@@ -107,6 +102,7 @@ final class DimensionTravelManager {
  boolean enterFromStory(ServerPlayer player,String destination,Consumer<Boolean> onComplete){return request(player,destination,true,onComplete);}
  private boolean request(ServerPlayer player,String destination,boolean sendMessage){return request(player,destination,sendMessage,null);}
  private boolean request(ServerPlayer player,String destination,boolean sendMessage,Consumer<Boolean> onComplete){
+  if(!player.isAlive()||player.isRemoved())return false;
   String id=DimensionTravelPolicy.dimensionId(destination).orElse(null);
   if(id==null)return false;
   String current=player.level().dimension().identifier().toString();
@@ -135,15 +131,13 @@ final class DimensionTravelManager {
   var iterator=pending.entrySet().iterator();
   while(iterator.hasNext()){
    var entry=iterator.next();Pending request=entry.getValue();ServerPlayer player=request.player();
-   if(server.getPlayerList().getPlayer(entry.getKey())!=player||player.isRemoved()||player.level()!=request.source()){
+   if(server.getPlayerList().getPlayer(entry.getKey())!=player||player.isRemoved()||!player.isAlive()||player.level()!=request.source()){
     removeTicket(request);complete(request,false);iterator.remove();continue;
    }
-   if(request.target().getChunkSource().hasChunk(request.chunk().x(),request.chunk().z())){
-    Attempt attempt=attempt(request);
-    if(attempt!=Attempt.WAITING){finish(request,attempt);iterator.remove();}
-    else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage(),request.onComplete()));
-   }else if(request.age()+1>=CHUNK_WAIT_TICKS){finish(request,Attempt.WAITING);iterator.remove();}
-   else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage(),request.onComplete()));
+   Attempt result=attempt(request);
+   if(result!=Attempt.WAITING||request.age()+1>=CHUNK_WAIT_TICKS){
+    iterator.remove();finish(request,result);
+   }else entry.setValue(new Pending(player,request.source(),request.target(),request.chunk(),request.dimension(),request.age()+1,request.sendMessage(),request.onComplete()));
   }
  }
  private Attempt attempt(Pending request){
@@ -165,13 +159,8 @@ final class DimensionTravelManager {
     BlockPos surface=target.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,column);
     for(int dy:HEIGHT_OFFSETS){
      int y=surface.getY()+dy;BlockPos feet=BlockPos.containing(x,y,z),head=feet.above(),floor=feet.below();
-     if(target.isOutsideBuildHeight(floor)||target.isOutsideBuildHeight(feet)||target.isOutsideBuildHeight(head))continue;
-     if(!target.getWorldBorder().isWithinBounds(feet)||!target.getWorldBorder().isWithinBounds(head))continue;
-     if(!target.getFluidState(feet).isEmpty()||!target.getFluidState(head).isEmpty())continue;
-     if(!target.getBlockState(feet).getCollisionShape(target,feet).isEmpty()||!target.getBlockState(head).getCollisionShape(target,head).isEmpty())continue;
-     if(!target.getBlockState(floor).isFaceSturdy(target,floor,Direction.UP))continue;
-     double px=x+.5,pz=z+.5;AABB box=player.getBoundingBox().move(px-player.getX(),y-player.getY(),pz-player.getZ());
-     if(!target.noCollision(box)||target.players().stream().anyMatch(other->other!=player&&box.intersects(other.getBoundingBox())))continue;
+     double px=x+.5,pz=z+.5;AABB box=new AABB(px-.3,y,pz-.3,px+.3,y+1.8,pz+.3);
+     if(!StoryLandingSafety.safe(target,px,y,pz,box)||target.players().stream().anyMatch(other->other!=player&&box.intersects(other.getBoundingBox())))continue;
      return new Search(new Vec3(px,y,pz),true);
     }
    }

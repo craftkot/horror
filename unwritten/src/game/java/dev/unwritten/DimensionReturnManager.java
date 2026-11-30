@@ -112,6 +112,7 @@ final class DimensionReturnManager {
  }
 
  int requestReturn(ServerPlayer player,boolean notify){
+  if(!player.isAlive()||player.isRemoved())return 0;
   var playerState=state.apply(player);
   var anchor=playerState.history().returnAnchor().orElse(null);
   if(anchor==null){
@@ -145,21 +146,16 @@ final class DimensionReturnManager {
    var entry=iterator.next();
    var pending=entry.getValue();
    var player=pending.player();
-   boolean samePlayer=server.getPlayerList().getPlayer(entry.getKey())==player&&!player.isRemoved();
+   boolean samePlayer=server.getPlayerList().getPlayer(entry.getKey())==player&&!player.isRemoved()&&player.isAlive();
    boolean sameSource=samePlayer&&player.level()==pending.source();
    boolean anchorUnchanged=samePlayer&&state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent();
    if(!ReturnAnchorPolicy.shouldContinuePendingReturn(samePlayer,sameSource,anchorUnchanged)){
     removeTicket(pending);iterator.remove();continue;
    }
-   if(pending.target().getChunkSource().hasChunk(pending.chunk().x(),pending.chunk().z())){
-    Attempt attempt=attempt(pending);
-    if(attempt!=Attempt.WAITING){
-     finish(entry.getKey(),pending,attempt);
-     iterator.remove();
-    }else entry.setValue(new PendingReturn(player,pending.source(),pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
-   }else if(pending.age()+1>=CHUNK_WAIT_TICKS){
-    finish(entry.getKey(),pending,Attempt.WAITING);
+   Attempt result=attempt(pending);
+   if(result!=Attempt.WAITING||pending.age()+1>=CHUNK_WAIT_TICKS){
     iterator.remove();
+    finish(entry.getKey(),pending,result);
    }else entry.setValue(new PendingReturn(player,pending.source(),pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
   }
  }
@@ -197,14 +193,8 @@ final class DimensionReturnManager {
      BlockPos feet=BlockPos.containing(x,y,z),head=feet.above(),floor=feet.below();
      if(!target.getChunkSource().hasChunk(feet.getX()>>4,feet.getZ()>>4))continue;
      anyLoaded=true;
-     if(target.isOutsideBuildHeight(floor)||target.isOutsideBuildHeight(feet)||target.isOutsideBuildHeight(head))continue;
-     if(!target.getWorldBorder().isWithinBounds(feet)||!target.getWorldBorder().isWithinBounds(head))continue;
-     if(!target.getFluidState(feet).isEmpty()||!target.getFluidState(head).isEmpty())continue;
-     if(!target.getBlockState(feet).getCollisionShape(target,feet).isEmpty()||
-        !target.getBlockState(head).getCollisionShape(target,head).isEmpty())continue;
-     if(!target.getBlockState(floor).isFaceSturdy(target,floor,Direction.UP))continue;
-     AABB box=player.getBoundingBox().move(x-player.getX(),y-player.getY(),z-player.getZ());
-     if(!target.noCollision(box))continue;
+     AABB box=new AABB(x-.3,y,z-.3,x+.3,y+1.8,z+.3);
+     if(!StoryLandingSafety.safe(target,x,y,z,box))continue;
      if(target.players().stream().anyMatch(other->other!=player&&box.intersects(other.getBoundingBox())))continue;
      return new Search(new Vec3(x,y,z),true);
     }
