@@ -16,6 +16,15 @@ public final class ReturnOriginTrackerTest {
         tracker.stage(bobId, "minecraft:the_nether", "unwritten:sacrifice", bobOrigin, false);
         check(tracker.pendingCount() == 2, "independent pending captures");
 
+        // Duplicate entry notifications must not replace the first exact origin.
+        var duplicateOrigin = new PlayerHistory.ReturnAnchor("minecraft:overworld", 999, 80, 999, 0, 0);
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", duplicateOrigin, false);
+        check(tracker.pendingCount() == 2, "duplicate capture does not add another player entry");
+        check(tracker.commit(aliceId, "minecraft:overworld", "unwritten:help", alice),
+                "first capture remains committable after duplicate event");
+        check(alice.returnAnchor().orElseThrow().equals(aliceOrigin),
+                "duplicate event cannot overwrite the first exact origin");
+
         // A server tick is deliberately not a tracker operation: pending captures survive
         // arbitrary ticks until their matching successful dimension-change callback.
         for (int tick = 0; tick < 200; tick++) {
@@ -24,13 +33,9 @@ public final class ReturnOriginTrackerTest {
 
         check(!tracker.commit(aliceId, "minecraft:overworld", "unwritten:sacrifice", alice),
                 "mismatched destination must not commit");
-        check(alice.returnAnchor().isEmpty(), "mismatched callback leaves history untouched");
+        check(alice.returnAnchor().isPresent(), "mismatched callback cannot erase an already committed anchor");
         check(tracker.pendingCount() == 1, "mismatched callback consumes only its stale pending entry");
-
-        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
-        check(tracker.commit(aliceId, "minecraft:overworld", "unwritten:help", alice),
-                "matching callback commits origin");
-        check(alice.returnAnchor().orElseThrow().equals(aliceOrigin), "alice exact origin persisted");
+        check(bob.returnAnchor().isEmpty(), "bob has not committed before his own callback");
         check(tracker.commit(bobId, "minecraft:the_nether", "unwritten:sacrifice", bob),
                 "bob callback commits independently");
         check(bob.returnAnchor().orElseThrow().equals(bobOrigin), "bob exact origin persisted");
@@ -40,6 +45,11 @@ public final class ReturnOriginTrackerTest {
         tracker.stage(aliceId, "unwritten:help", "unwritten:sacrifice",
                 new PlayerHistory.ReturnAnchor("unwritten:help", 0, 64, 0, 0, 0), true);
         check(tracker.pendingCount() == 0, "nested travel cannot stage a replacement");
+
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
+        check(tracker.pendingCount() == 1, "fresh pending capture staged");
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, true);
+        check(tracker.pendingCount() == 0, "existing manual/recovered anchor discards stale capture");
 
         tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
         tracker.discard(aliceId);
