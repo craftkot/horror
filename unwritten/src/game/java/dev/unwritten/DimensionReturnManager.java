@@ -28,9 +28,8 @@ final class DimensionReturnManager {
  private static final int[] HEIGHT_OFFSETS={0,1,-1,2,-2};
  private final Function<ServerPlayer,PlayerStateStore.State> state;
  private final BiConsumer<UUID,PlayerStateStore.State> save;
- private final Map<UUID,PendingOrigin> origins=new HashMap<>();
+ private final ReturnOriginTracker origins=new ReturnOriginTracker();
  private final Map<UUID,PendingReturn> returns=new HashMap<>();
- private record PendingOrigin(String from,String to,PlayerHistory.ReturnAnchor anchor){}
  private record PendingReturn(ServerPlayer player,ServerLevel source,ServerLevel target,ChunkPos chunk,
                                PlayerHistory.ReturnAnchor anchor,int age,boolean sendMessage){}
  private record Search(Vec3 position,boolean anyLoaded){}
@@ -47,9 +46,9 @@ final class DimensionReturnManager {
   String to=event.getDimension().identifier().toString();
   if(!ReturnAnchorPolicy.shouldCapture(from,to))return;
   var history=state.apply(player).history();
-  if(history.returnAnchor().isPresent())return;
-  origins.put(player.getUUID(),new PendingOrigin(from,to,new PlayerHistory.ReturnAnchor(
-    from,player.getX(),player.getY(),player.getZ(),player.getYRot(),player.getXRot())));
+  origins.stage(player.getUUID(),from,to,new PlayerHistory.ReturnAnchor(
+    from,player.getX(),player.getY(),player.getZ(),player.getYRot(),player.getXRot()),
+    history.returnAnchor().isPresent());
  }
 
  void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event){
@@ -58,10 +57,7 @@ final class DimensionReturnManager {
   String to=event.getTo().identifier().toString();
   var playerState=state.apply(player);
   var history=playerState.history();
-  var pending=origins.remove(player.getUUID());
-  if(pending!=null&&pending.from().equals(from)&&pending.to().equals(to)){
-   if(history.rememberReturnAnchor(pending.anchor()))save.accept(player.getUUID(),playerState);
-  }
+  if(origins.commit(player.getUUID(),from,to,history))save.accept(player.getUUID(),playerState);
   var anchor=history.returnAnchor().orElse(null);
   if(ReturnAnchorPolicy.shouldClearOnArrival(anchor,from,to)){
    history.clearReturnAnchor();
@@ -77,7 +73,7 @@ final class DimensionReturnManager {
  }
  void onLogout(PlayerEvent.PlayerLoggedOutEvent event){
   UUID id=event.getEntity().getUUID();
-  origins.remove(id);
+  origins.discard(id);
   cancelReturn(id);
  }
  private void recover(ServerPlayer player){
