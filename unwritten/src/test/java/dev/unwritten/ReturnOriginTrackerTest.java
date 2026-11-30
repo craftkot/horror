@@ -1,0 +1,56 @@
+package dev.unwritten;
+
+import java.util.UUID;
+
+public final class ReturnOriginTrackerTest {
+    public static void main(String[] args) {
+        var tracker = new ReturnOriginTracker();
+        var aliceId = UUID.randomUUID();
+        var bobId = UUID.randomUUID();
+        var alice = new PlayerHistory();
+        var bob = new PlayerHistory();
+        var aliceOrigin = new PlayerHistory.ReturnAnchor("minecraft:overworld", 12.5, 70, -8.5, 90, 0);
+        var bobOrigin = new PlayerHistory.ReturnAnchor("minecraft:the_nether", -44.25, 32, 91.75, -45, 15);
+
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
+        tracker.stage(bobId, "minecraft:the_nether", "unwritten:sacrifice", bobOrigin, false);
+        check(tracker.pendingCount() == 2, "independent pending captures");
+
+        // A server tick is deliberately not a tracker operation: pending captures survive
+        // arbitrary ticks until their matching successful dimension-change callback.
+        for (int tick = 0; tick < 200; tick++) {
+            check(tracker.pendingCount() == 2, "pending captures survive server tick " + tick);
+        }
+
+        check(!tracker.commit(aliceId, "minecraft:overworld", "unwritten:sacrifice", alice),
+                "mismatched destination must not commit");
+        check(alice.returnAnchor().isEmpty(), "mismatched callback leaves history untouched");
+        check(tracker.pendingCount() == 1, "mismatched callback consumes only its stale pending entry");
+
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
+        check(tracker.commit(aliceId, "minecraft:overworld", "unwritten:help", alice),
+                "matching callback commits origin");
+        check(alice.returnAnchor().orElseThrow().equals(aliceOrigin), "alice exact origin persisted");
+        check(tracker.commit(bobId, "minecraft:the_nether", "unwritten:sacrifice", bob),
+                "bob callback commits independently");
+        check(bob.returnAnchor().orElseThrow().equals(bobOrigin), "bob exact origin persisted");
+        check(tracker.pendingCount() == 0, "all matching captures consumed");
+
+        // Nested story-dimension travel must not replace the first origin.
+        tracker.stage(aliceId, "unwritten:help", "unwritten:sacrifice",
+                new PlayerHistory.ReturnAnchor("unwritten:help", 0, 64, 0, 0, 0), true);
+        check(tracker.pendingCount() == 0, "nested travel cannot stage a replacement");
+
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
+        tracker.discard(aliceId);
+        check(tracker.pendingCount() == 0, "logout discards pending capture");
+
+        tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", aliceOrigin, false);
+        tracker.clear();
+        check(tracker.pendingCount() == 0, "shutdown clears pending captures");
+    }
+
+    private static void check(boolean value, String label) {
+        if (!value) throw new AssertionError(label);
+    }
+}
