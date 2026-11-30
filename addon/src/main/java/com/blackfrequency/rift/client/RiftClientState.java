@@ -2193,6 +2193,14 @@ public final class RiftClientState {
                 && Double.isFinite(camera.z) && Math.abs(camera.z)<=30_000_000.0D;
         }
 
+        private static Vec3 canopyAccentCameraLookVector() {
+            var player=Minecraft.getInstance().player;
+            if(player==null) return Vec3.ZERO;
+            Vec3 look=player.getViewVector(1.0F);
+            return look!=null && Double.isFinite(look.x) && Double.isFinite(look.z)
+                ? look : Vec3.ZERO;
+        }
+
         private static boolean shouldApplyCanopyAccentLeafEdgeOffset(boolean liftedAccent,Vec3 camera) {
             return liftedAccent && isSafeCameraPosition(camera);
         }
@@ -3327,12 +3335,38 @@ public final class RiftClientState {
             return canopyAccentCandidateIndex(start,advance,candidateCount);
         }
 
-        // Round-robin across active fissure arms first, then use farthest-point sampling
-        // inside each arm. This prevents a long arm from consuming the eight-mote budget.
-        // All scratch storage is fixed-size and owned by the render thread.
+        private static double canopyAccentCameraFacingScore(int blockX,int blockZ,
+                double cameraX,double cameraZ,double lookX,double lookZ) {
+            if(!Double.isFinite(cameraX) || !Double.isFinite(cameraZ)
+                || !Double.isFinite(lookX) || !Double.isFinite(lookZ)) return Double.NEGATIVE_INFINITY;
+            double lookLengthSquared=lookX*lookX+lookZ*lookZ;
+            if(!Double.isFinite(lookLengthSquared) || lookLengthSquared<=1.0E-12D)
+                return Double.NEGATIVE_INFINITY;
+            double dx=blockX+.5D-cameraX,dz=blockZ+.5D-cameraZ;
+            double distanceSquared=dx*dx+dz*dz;
+            if(!Double.isFinite(distanceSquared) || distanceSquared<=1.0E-12D)
+                return Double.NEGATIVE_INFINITY;
+            double denominator=Math.sqrt(distanceSquared)*Math.sqrt(lookLengthSquared);
+            if(!Double.isFinite(denominator) || denominator<=1.0E-12D)
+                return Double.NEGATIVE_INFINITY;
+            double score=(dx*lookX+dz*lookZ)/denominator;
+            return Double.isFinite(score) && score>0.0D ? score : Double.NEGATIVE_INFINITY;
+        }
+
+        // Preserve the deterministic insertion-order fallback for callers without a live camera.
         private static int buildCanopyAccentSpatialOrder(int[] candidateX,int[] candidateZ,int[] candidateArm,
                 int candidateCount,int start,int[] order,boolean[] selected,double[] nearestDistanceSquared,
                 int[] armCounts,int[] armSelected) {
+            return buildCanopyAccentSpatialOrder(candidateX,candidateZ,candidateArm,candidateCount,start,
+                order,selected,nearestDistanceSquared,armCounts,armSelected,
+                Double.NaN,Double.NaN,Double.NaN,Double.NaN);
+        }
+
+        // Round-robin across active fissure arms. Pick each arm's most camera-facing candidate first,
+        // then use farthest-point sampling for its second mote. Fixed scratch arrays keep this allocation-free.
+        private static int buildCanopyAccentSpatialOrder(int[] candidateX,int[] candidateZ,int[] candidateArm,
+                int candidateCount,int start,int[] order,boolean[] selected,double[] nearestDistanceSquared,
+                int[] armCounts,int[] armSelected,double cameraX,double cameraZ,double lookX,double lookZ) {
             if(candidateX==null || candidateZ==null || candidateArm==null || order==null || selected==null
                 || nearestDistanceSquared==null || armCounts==null || armSelected==null
                 || candidateCount<=0 || candidateCount>candidateX.length || candidateCount>candidateZ.length
@@ -3341,6 +3375,10 @@ public final class RiftClientState {
                 || armCounts.length<ARM_COUNT || armSelected.length<ARM_COUNT) return 0;
             int first=canopyAccentCandidateIndex(start,0,candidateCount);
             if(first<0) return 0;
+            double lookLengthSquared=lookX*lookX+lookZ*lookZ;
+            boolean cameraFacingAvailable=Double.isFinite(cameraX) && Double.isFinite(cameraZ)
+                && Double.isFinite(lookX) && Double.isFinite(lookZ)
+                && Double.isFinite(lookLengthSquared) && lookLengthSquared>1.0E-12D;
             for(int arm=0;arm<ARM_COUNT;arm++) {
                 armCounts[arm]=0;
                 armSelected[arm]=0;
@@ -3368,14 +3406,35 @@ public final class RiftClientState {
                 if(bestArm<0) return position;
                 int best=-1;
                 double bestDistanceSquared=-1.0D;
+                double bestFacingScore=Double.NEGATIVE_INFINITY;
                 for(int offset=0;offset<candidateCount;offset++) {
                     int candidate=canopyAccentCandidateIndex(start,offset,candidateCount);
                     if(selected[candidate] || candidateArm[candidate]!=bestArm) continue;
-                    double distanceSquared=armSelected[bestArm]==0
-                        ? 0.0D : nearestDistanceSquared[candidate];
-                    if(best<0 || distanceSquared>bestDistanceSquared) {
-                        best=candidate;
-                        bestDistanceSquared=distanceSquared;
+                    if(armSelected[bestArm]==0 && cameraFacingAvailable) {
+                        double facingScore=canopyAccentCameraFacingScore(
+                            candidateX[candidate],candidateZ[candidate],cameraX,cameraZ,lookX,lookZ);
+                        if(facingScore>bestFacingScore) {
+                            best=candidate;
+                            bestFacingScore=facingScore;
+                        }
+                    } else if(armSelected[bestArm]==0) {
+                        if(best<0) best=candidate;
+                    } else {
+                        double distanceSquared=nearestDistanceSquared[candidate];
+                        if(best<0 || distanceSquared>bestDistanceSquared) {
+                            best=candidate;
+                            bestDistanceSquared=distanceSquared;
+                        }
+                    }
+                }
+                // If this arm has no candidate in front of the camera, keep its stable insertion order.
+                if(best<0 && armSelected[bestArm]==0) {
+                    for(int offset=0;offset<candidateCount;offset++) {
+                        int candidate=canopyAccentCandidateIndex(start,offset,candidateCount);
+                        if(!selected[candidate] && candidateArm[candidate]==bestArm) {
+                            best=candidate;
+                            break;
+                        }
                     }
                 }
                 if(best<0) return position;
@@ -3418,10 +3477,14 @@ public final class RiftClientState {
             long emissionEpoch=Math.floorDiv(gameTime,(long)GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS);
             long dimensionSalt=canopyAccentDimensionSalt(level.dimension().location().toString());
             int start=canopyAccentCandidateIndex(groundCanopyAccentCandidateCursor,0,candidateCount);
+            Vec3 cameraLook=canopyAccentCameraLookVector();
+            double cameraX=isSafeCameraPosition(camera)?camera.x:Double.NaN;
+            double cameraZ=isSafeCameraPosition(camera)?camera.z:Double.NaN;
             int orderedCount=buildCanopyAccentSpatialOrder(GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z,
                 GROUND_CANOPY_ACCENT_ARM,candidateCount,start,GROUND_CANOPY_ACCENT_SPATIAL_ORDER,
                 GROUND_CANOPY_ACCENT_SPATIAL_SELECTED,GROUND_CANOPY_ACCENT_SPATIAL_NEAREST_DISTANCE_SQUARED,
-                GROUND_CANOPY_ACCENT_SPATIAL_ARM_COUNTS,GROUND_CANOPY_ACCENT_SPATIAL_ARM_SELECTED_COUNTS);
+                GROUND_CANOPY_ACCENT_SPATIAL_ARM_COUNTS,GROUND_CANOPY_ACCENT_SPATIAL_ARM_SELECTED_COUNTS,
+                cameraX,cameraZ,cameraLook.x,cameraLook.z);
             if(orderedCount<=0) return 0;
             int visited=0;
             int leafEdgeOffsetsApplied=0;
@@ -4245,6 +4308,32 @@ public final class RiftClientState {
                 for(int i=0;i<repeated;i++)
                     unevenBranchBalanceProfile &= unevenArmOrder[i]==unevenArmOrderCopy[i];
             }
+            int[] cameraFixtureX={2,1,0,1,-2,-1,-2,-1};
+            int[] cameraFixtureZ={1,0,2,1,1,0,-1,-2};
+            int[] cameraFixtureArm={0,0,1,1,2,2,3,3};
+            int[] cameraOrder=new int[cameraFixtureX.length];
+            boolean[] cameraSelected=new boolean[cameraFixtureX.length];
+            double[] cameraNearest=new double[cameraFixtureX.length];
+            int[] cameraArmCounts=new int[ARM_COUNT];
+            int[] cameraArmSelected=new int[ARM_COUNT];
+            int cameraOrdered=buildCanopyAccentSpatialOrder(cameraFixtureX,cameraFixtureZ,cameraFixtureArm,
+                cameraFixtureX.length,0,cameraOrder,cameraSelected,cameraNearest,
+                cameraArmCounts,cameraArmSelected,0.0D,0.0D,1.0D,0.0D);
+            int[] cameraFallbackOrder=new int[cameraFixtureX.length];
+            int fallbackOrdered=buildCanopyAccentSpatialOrder(cameraFixtureX,cameraFixtureZ,cameraFixtureArm,
+                cameraFixtureX.length,0,cameraFallbackOrder,cameraSelected,cameraNearest,
+                cameraArmCounts,cameraArmSelected,Double.NaN,0.0D,1.0D,0.0D);
+            boolean cameraFacingOrderProfile=cameraOrdered==cameraFixtureX.length
+                && cameraOrder[0]==1 && cameraOrder[1]==3 && cameraOrder[2]==4 && cameraOrder[3]==6
+                && cameraOrder[4]==0 && cameraOrder[5]==2 && cameraOrder[6]==5 && cameraOrder[7]==7
+                && fallbackOrdered==cameraFixtureX.length
+                && cameraFallbackOrder[0]==0 && cameraFallbackOrder[1]==2
+                && cameraFallbackOrder[2]==4 && cameraFallbackOrder[3]==6
+                && Math.abs(canopyAccentCameraFacingScore(1,0,0.0D,0.0D,1.0D,0.0D)
+                    -1.5D/Math.sqrt(2.5D))<1.0E-9D
+                && canopyAccentCameraFacingScore(-1,0,0.0D,0.0D,1.0D,0.0D)==Double.NEGATIVE_INFINITY
+                && canopyAccentCameraFacingScore(1,0,Double.NaN,0.0D,1.0D,0.0D)==Double.NEGATIVE_INFINITY
+                && canopyAccentCameraFacingScore(1,0,0.0D,0.0D,0.0D,0.0D)==Double.NEGATIVE_INFINITY;
             boolean emissionThrottleProfile=GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS==10L
                 && shouldAttemptCanopyAccentScan(0L,Long.MIN_VALUE)
                 && !shouldAttemptCanopyAccentScan(100L,100L)
@@ -4341,6 +4430,7 @@ public final class RiftClientState {
                 && rotationProfile && branchBalanceProfile && unevenBranchBalanceProfile && emissionThrottleProfile && dimensionSaltProfile
                 && zeroEmissionScanRecorded && emptyScanPreservesAttempt
                 && candidateCursorProgressProfile && candidateCursorFairnessProfile
+                && cameraFacingOrderProfile
                 && leafSelected && leafSparse && nonAccentSurfacesRejected && leafHeightBounded
                 && adjacentScanProfile && oppositeSideScanProfile && secondRingScanProfile
                 && neighborScanBudgetProfile && neighborScanPassProfile && neighborColumnDedupProfile
@@ -4398,7 +4488,9 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ROTATION_PROFILE_VERIFIED candidateCount=12 budget=8 firstWindow=0-7 secondWindow=8-11 wrap=true negativeStart=true invalidCountRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED candidateBudget={} particleBudget={} arms={} selection=round-robin-arm-then-farthest uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visitedPlusOne",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_FACING_ORDER_PROFILE_VERIFIED firstPerArm=highestPositiveViewDot fallback=stableInsertion secondPerArm=farthest roundRobin=true deterministic=true allocationFree=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED candidateBudget={} particleBudget={} arms={} selection=round-robin-arm-camera-facing-then-farthest uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visitedPlusOne",
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET,GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,ARM_COUNT);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CURSOR_PROGRESS_VERIFIED visitedPrefix=true wrap=true fullScanStable=true invalidSafe=true fairWindowRotation=true completeCandidateCoverage={} legacyStrideCoverage={}",

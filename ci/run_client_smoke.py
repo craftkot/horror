@@ -6675,10 +6675,20 @@ def capture_test_world():
                 return False
             canopy_branch_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BRANCH_BALANCE_PROFILE_VERIFIED "
-                "candidateBudget=32 particleBudget=8 arms=4 selection=round-robin-arm-then-farthest "
+                "candidateBudget=32 particleBudget=8 arms=4 selection=round-robin-arm-camera-facing-then-farthest "
                 "uniqueOrder=true perArmBudget=2 deterministic=true scratchArrays=true allocationFree=true cursorAdvance=visitedPlusOne"
             )
+            canopy_camera_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_FACING_ORDER_PROFILE_VERIFIED "
+                "firstPerArm=highestPositiveViewDot fallback=stableInsertion secondPerArm=farthest "
+                "roundRobin=true deterministic=true allocationFree=true"
+            )
             if (canopy_branch_marker not in log_after
+                    or canopy_camera_marker not in log_after
+                    or "private static double canopyAccentCameraFacingScore(" not in camera_source
+                    or "canopyAccentCameraFacingScore(candidateX[candidate],candidateZ[candidate],cameraX,cameraZ,lookX,lookZ)" not in camera_source
+                    or "player.getViewVector(1.0F)" not in camera_source
+                    or "cameraFacingOrderProfile" not in camera_source
                     or "buildCanopyAccentSpatialOrder(GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z,\n                GROUND_CANOPY_ACCENT_ARM," not in camera_source
                     or "GROUND_CANOPY_ACCENT_ARM[candidate]=arm;" not in camera_source
                     or "armCounts[arm]<=armSelected[arm]" not in camera_source
