@@ -4149,9 +4149,9 @@ public final class RiftClientState {
                 && !shouldProbeCanopyAccentTargetChunk(-15,-15,-16,-16,true);
             Vec3 leafEdgeProfileCamera=new Vec3(8.5D,70.0D,8.5D);
             boolean leafEdgeLiftedSourceProfile=
-                shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(true,false,0),leafEdgeProfileCamera)
-                && shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(false,true,1),leafEdgeProfileCamera)
-                && !shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(false,true,0),leafEdgeProfileCamera)
+                shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(true,0),leafEdgeProfileCamera)
+                && shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(false,1),leafEdgeProfileCamera)
+                && !shouldApplyCanopyAccentLeafEdgeOffset(isLiftedCanopyAccent(false,0),leafEdgeProfileCamera)
                 && !shouldApplyCanopyAccentLeafEdgeOffset(true,null)
                 && !shouldApplyCanopyAccentLeafEdgeOffset(true,new Vec3(Double.NaN,70.0D,8.5D));
             boolean leafEdgeFallbackProfile=Double.isFinite(GROUND_CANOPY_ACCENT_LEAF_EDGE_FALLBACK_MIN_RATIO)
