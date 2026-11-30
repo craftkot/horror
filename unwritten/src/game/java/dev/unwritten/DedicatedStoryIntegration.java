@@ -95,7 +95,7 @@ final class DedicatedStoryIntegration {
         var mainMarkers=new ArrayList<BlockPos>();var annexMarkers=new ArrayList<BlockPos>();
         int minY=y<0?level.getMinY():y-2;
         int maxY=y<0?level.getMaxY():y+5;
-        for(int x=centerX-20;x<=centerX+20;x++)for(int z=centerZ-20;z<=centerZ+20;z++)for(int scanY=minY;scanY<=maxY;scanY++){
+        for(int x=centerX-20;x<=centerX+20;x++)for(int z=centerZ-20;z<=centerZ+20;z++)for(int scanY=minY;scanY<maxY;scanY++){
             BlockPos p=new BlockPos(x,scanY,z);
             var state=level.getBlockState(p);
             if(state.is(main))mainMarkers.add(p);
