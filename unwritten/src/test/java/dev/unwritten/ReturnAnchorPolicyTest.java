@@ -20,11 +20,19 @@ public class ReturnAnchorPolicyTest {
   if(ready!=ReturnAnchorPolicy.Result.READY||ReturnAnchorPolicy.shouldClear(ready,false)||ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.POSITION_UNSAFE,true)||!ReturnAnchorPolicy.shouldClear(ready,true))throw new AssertionError("consume policy");
   var dir=Files.createTempDirectory("unwritten-return-test");
   try{
-   var id=UUID.randomUUID();var state=PlayerStateStore.fresh(5);
+   var id=UUID.randomUUID();var otherId=UUID.randomUUID();
+   var state=PlayerStateStore.fresh(5);
+   var otherState=PlayerStateStore.fresh(6);
+   var otherAnchor=new PlayerHistory.ReturnAnchor("minecraft:the_nether",-44.25,32,91.75,-45,15);
    state.history().rememberReturnAnchor(anchor);
+   otherState.history().rememberReturnAnchor(otherAnchor);
    PlayerStateStore.save(dir,id,state);
-   var loaded=PlayerStateStore.load(dir,id,6);
+   PlayerStateStore.save(dir,otherId,otherState);
+   var loaded=PlayerStateStore.load(dir,id,7);
+   var otherLoaded=PlayerStateStore.load(dir,otherId,8);
    if(!anchor.equals(loaded.history().returnAnchor().orElseThrow()))throw new AssertionError("state store roundtrip");
+   if(!otherAnchor.equals(otherLoaded.history().returnAnchor().orElseThrow()))throw new AssertionError("second player's independent return anchor");
+   if(anchor.equals(otherLoaded.history().returnAnchor().orElseThrow()))throw new AssertionError("player state leaked across UUIDs");
    if(!anchor.equals(loaded.history().clearReturnAnchor().orElseThrow())||loaded.history().returnAnchor().isPresent())throw new AssertionError("clear after success");
    var legacy=new ByteArrayOutputStream();
    try(var out=new DataOutputStream(legacy)){out.writeInt(2);out.writeInt(0);out.writeBoolean(false);}
