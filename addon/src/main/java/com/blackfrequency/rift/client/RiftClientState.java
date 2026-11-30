@@ -3043,6 +3043,14 @@ public final class RiftClientState {
                 && candidateCount<GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET;
         }
 
+        // Leaf-top motes use the first 24 slots; adjacent stacked plants may use the
+        // eight reserved slots without increasing the total 32-candidate scan budget.
+        private static boolean canQueuePlantSurfaceCanopyAccent(int candidateCount,boolean adjacentPlantAccent) {
+            return adjacentPlantAccent
+                ? candidateCount>=0 && candidateCount<GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET
+                : canQueueLeafTopCanopyAccent(candidateCount);
+        }
+
         private static boolean shouldQueueCanopyAccentCandidate(BlockState surface,
                 int blockX,int blockZ,int queued) {
             return surface!=null
@@ -3793,6 +3801,14 @@ public final class RiftClientState {
                 && canQueueLeafTopCanopyAccent(GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET-1)
                 && !canQueueLeafTopCanopyAccent(GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET)
                 && !canQueueLeafTopCanopyAccent(-1);
+            boolean adjacentReserveCapacityProfile=
+                canQueuePlantSurfaceCanopyAccent(23,false)
+                && !canQueuePlantSurfaceCanopyAccent(24,false)
+                && canQueuePlantSurfaceCanopyAccent(24,true)
+                && canQueuePlantSurfaceCanopyAccent(31,true)
+                && !canQueuePlantSurfaceCanopyAccent(32,true)
+                && !canQueuePlantSurfaceCanopyAccent(-1,true)
+                && !canQueuePlantSurfaceCanopyAccent(-1,false);
             BlockState leaf=net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState();
             boolean leafSelected=shouldQueueCanopyAccentCandidate(leaf,0,0,0);
             boolean leafSparse=!shouldQueueCanopyAccentCandidate(leaf,1,1,0);
@@ -4460,7 +4476,7 @@ public final class RiftClientState {
             // Their bounded work still counts toward the ten-tick attempt interval.
             boolean zeroEmissionScanRecorded=nextCanopyAccentAttemptTick(110L,100L,12)==110L;
             boolean emptyScanPreservesAttempt=nextCanopyAccentAttemptTick(110L,100L,0)==100L;
-            if(!(selected && sparse && threeOfFourPattern && negativeCoordinatePattern && deterministic && candidateBudgetRejected && negativeCounterRejected && leafTopReserveProfile
+            if(!(selected && sparse && threeOfFourPattern && negativeCoordinatePattern && deterministic && candidateBudgetRejected && negativeCounterRejected && leafTopReserveProfile && adjacentReserveCapacityProfile
                 && rotationProfile && branchBalanceProfile && unevenBranchBalanceProfile && emissionThrottleProfile && dimensionSaltProfile
                 && zeroEmissionScanRecorded && emptyScanPreservesAttempt
                 && candidateCursorProgressProfile && candidateCursorFairnessProfile
@@ -4498,7 +4514,7 @@ public final class RiftClientState {
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_SELECTOR_PROFILE_VERIFIED budget={} candidateBudget={} selection=three-of-four-sparse plantOrLeafTop=true invalidRejected=true heightBounded=true segmentBounded=true",
                 GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE_PROFILE_VERIFIED leafTopBudget={} adjacentPlantReserve={} totalCandidateBudget={} particlesUnchanged=true",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE_PROFILE_VERIFIED leafTopBudget={} adjacentPlantReserve={} totalCandidateBudget={} particlesUnchanged=true adjacentQueueUsesReservedSlots=true overflowRejected=true",
                 GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET,
                 GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE,
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
@@ -4907,7 +4923,7 @@ public final class RiftClientState {
                 if(VERIFY_GROUND_MESH_PROFILES) groundCanopyAccentQueueDuplicateRejected++;
                 return false;
             }
-            if(!canQueueLeafTopCanopyAccent(groundCanopyAccentCandidateCount)) {
+            if(!canQueuePlantSurfaceCanopyAccent(groundCanopyAccentCandidateCount,adjacentPlantAccent)) {
                 if(VERIFY_GROUND_MESH_PROFILES) groundCanopyAccentQueueBudgetRejected++;
                 return false;
             }
