@@ -157,6 +157,23 @@ final class DedicatedStoryIntegration {
             check(!mimics.active(first)&&chases.hasChase(first)&&!chases.hasChase(second),"only viewer receives real Stalker reveal");
             chases.clear();mimics.restoreAll();
             LogUtils.getLogger().info("UNWRITTEN_MIMIC_PHASES_OK: observe, approach, mirror, owner-bound reveal");
+
+            // The atmospheric double is a different encounter: no attack or chase.
+            var memory=new MemoryHaunts();
+            var history=new PlayerHistory();
+            String dimension=overworld.dimension().identifier().toString();
+            for(int dz=-12;dz<=-6;dz+=3)history.trail().observe(new MemoryTrail.Point(dimension,firstOrigin.getX(),firstOrigin.getY(),firstOrigin.getZ()+dz));
+            for(int dx=20;dx<=32;dx+=4)history.trail().observe(new MemoryTrail.Point(dimension,firstOrigin.getX()+dx,firstOrigin.getY(),firstOrigin.getZ()+10));
+            for(int tick=0;tick<MemoryTrail.INITIAL_QUIET;tick++)history.trail().second();
+            position(first,firstOrigin,0,0);
+            check(memory.start(first,history,true),"stored route starts visual memory");
+            for(int tick=0;tick<=MemoryTrail.REVEAL_AT;tick++)memory.tick(players,p->false);
+            check(memory.visualActive(first)&&!memory.busy(second),"only viewer receives remembered double");
+            first.setYRot(180);
+            for(int tick=0;tick<MemoryTrail.LOOK_TICKS;tick++)memory.tick(players,p->false);
+            check(!memory.busy(first)&&!chases.hasChase(first),"looking at remembered double dismisses it without pursuit");
+            memory.restoreAll();
+            LogUtils.getLogger().info("UNWRITTEN_MEMORY_DOUBLE_OK: private remembered projection, gaze dismissal, no chase");
         } finally {
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));
         }

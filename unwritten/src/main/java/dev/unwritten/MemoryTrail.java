@@ -6,6 +6,11 @@ import java.util.*;
 /** Bounded, local-world-only movement memory for contextual atmospheric horror. */
 final class MemoryTrail {
     static final int CAPACITY=96, INITIAL_QUIET=120, MAX_COOLDOWN=360;
+    static final int REVEAL_AT=36, VISUAL_LIFETIME=24, LOOK_TICKS=3;
+    static boolean visualVariant(int familiarity,int pressure,double roll){
+        return familiarity>=3&&pressure>=120&&Double.isFinite(roll)&&roll>=0&&roll<.35;
+    }
+    static boolean visualEnds(int age,int looked,boolean eligible){return !eligible||age>=REVEAL_AT+VISUAL_LIFETIME||looked>=LOOK_TICKS;}
     record Point(String dimension,int x,int y,int z) {
         Point {
             Objects.requireNonNull(dimension);

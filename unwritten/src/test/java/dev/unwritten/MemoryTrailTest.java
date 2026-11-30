@@ -3,6 +3,11 @@ import java.io.*;
 import java.util.*;
 public final class MemoryTrailTest {
  public static void main(String[] args)throws Exception{
+  check(MemoryTrail.visualVariant(3,120,.34),"familiar high-pressure visual echo");
+  check(!MemoryTrail.visualVariant(2,120,.1)&&!MemoryTrail.visualVariant(3,119,.1)
+        &&!MemoryTrail.visualVariant(3,120,.35)&&!MemoryTrail.visualVariant(3,120,Double.NaN),"visual eligibility");
+  check(!MemoryTrail.visualEnds(59,2,true)&&MemoryTrail.visualEnds(60,0,true)
+        &&MemoryTrail.visualEnds(37,3,true)&&MemoryTrail.visualEnds(37,0,false),"visual lifetime and gaze");
   var h=new PlayerHistory();var route=h.trail();
   String dim="minecraft:overworld";
   for(int z=-18;z<=-6;z+=6)route.observe(new MemoryTrail.Point(dim,0,64,z));

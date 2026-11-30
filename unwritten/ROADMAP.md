@@ -6,7 +6,7 @@ Active development branch: `the-unwritten-26.3`
 ## Implemented (verification varies)
 
 - Per-player horror director, karma, progression and bounded persistent state, with lower tension scaling in Help and stronger pressure in Sacrifice.
-- Independent atmospheric layer records a bounded local route memory per player and replays old footsteps along previously visited paths, with a separate persisted cooldown and no world modifications. It yields to active direct encounters; initial implementation and migration passed core tests and Minecraft build on 6ac799e.
+- Independent atmospheric layer records a bounded local route memory per player and replays old footsteps along previously visited paths, with a separate persisted cooldown and no world modifications. It yields to active direct encounters; initial implementation and migration passed core tests and Minecraft build on 6ac799e. A rare high-familiarity variant now projects the viewer's own synthetic silhouette at the last remembered step, vanishing on gaze or after 24 ticks. No attack, real player, or actual world edit. Server integration pending.
 - Watcher apparitions, Null presence/whispers and a registered Stalker chase mob with owner-bound targeting and bounded last-seen pursuit.
 - Mineshaft and ore-triggered encounter conditions.
 - Fake-player mimic movement and a synthetic player-profile rendering path. Mimics now watch from a distance, approach along collision-checked supported positions, then mirror the viewer before revealing the Stalker. Confined spaces retain the direct mirror fallback. New server integration is pending.
