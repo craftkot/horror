@@ -215,6 +215,10 @@ public final class RiftController {
     private static final int CI_BEACON_PAD_LATERAL_RADIUS=0;
     // Vanilla survival reach, measured from the player's eyes to the target block AABB.
     private static final double CI_BEACON_INTERACTION_MAX_DISTANCE=4.5D;
+    // The disposable canopy fixture can sit just beyond eight blocks from the safe-pad center.
+    private static final double CI_CANOPY_PAIR_MAX_DISTANCE=8.5D;
+    private static final double CI_CANOPY_PAIR_MAX_DISTANCE_SQR=
+        CI_CANOPY_PAIR_MAX_DISTANCE*CI_CANOPY_PAIR_MAX_DISTANCE;
     // CI-only integrated ServerPlayer probe; each step moves within an already-loaded chunk.
     private static final int CI_GRAVITY_TRAJECTORY_STEPS=8;
     private static final int CI_GRAVITY_TRAJECTORY_SEARCH_TICKS=10000;
@@ -2172,6 +2176,7 @@ public final class RiftController {
     @SubscribeEvent
     public void onRegisterCommands(net.minecraftforge.event.RegisterCommandsEvent event) {
         if(!CI_TEST) return;
+        verifyCiCanopyPairReachProfile();
         event.getDispatcher().register(net.minecraft.commands.Commands.literal("bf_ci_canopy_pair")
             .requires(source->source.hasPermission(2))
             .then(net.minecraft.commands.Commands.argument("x",
@@ -2184,7 +2189,25 @@ public final class RiftController {
                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"x"),
                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"y"),
                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"z")))))));
-        LOGGER.info("BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8 updateFlags=clientsOnly atomicPair=true rollback=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8.5 updateFlags=clientsOnly atomicPair=true rollback=true");
+    }
+
+    private static boolean isWithinCiCanopyPairReach(double distanceSquared) {
+        return Double.isFinite(distanceSquared) && distanceSquared>=0.0D
+            && distanceSquared<=CI_CANOPY_PAIR_MAX_DISTANCE_SQR;
+    }
+
+    private static void verifyCiCanopyPairReachProfile() {
+        boolean fixtureAccepted=isWithinCiCanopyPairReach(65.25D);
+        boolean boundaryAccepted=isWithinCiCanopyPairReach(CI_CANOPY_PAIR_MAX_DISTANCE_SQR);
+        boolean outsideRejected=!isWithinCiCanopyPairReach(Math.nextUp(CI_CANOPY_PAIR_MAX_DISTANCE_SQR));
+        boolean invalidRejected=!isWithinCiCanopyPairReach(Double.NaN)
+            && !isWithinCiCanopyPairReach(Double.POSITIVE_INFINITY)
+            && !isWithinCiCanopyPairReach(-1.0D);
+        if(!(fixtureAccepted && boundaryAccepted && outsideRejected && invalidRejected))
+            throw new IllegalStateException("BLACK FREQUENCY CI canopy-pair reach profile regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_REACH_PROFILE_VERIFIED maxDistance={} maxDistanceSquared={} fixtureDistanceSquared=65.25 inclusiveBoundary=true invalidRejected=true",
+            CI_CANOPY_PAIR_MAX_DISTANCE,CI_CANOPY_PAIR_MAX_DISTANCE_SQR);
     }
 
     private static int placeCiCanopyPair(net.minecraft.commands.CommandSourceStack source,
@@ -2199,13 +2222,13 @@ public final class RiftController {
         BlockPos headroom=upper.above();
         BlockPos support=lower.below();
         // This fixture may only touch one already-loaded chunk and a two-block column.
+        double playerDistanceSquared=player.position().distanceToSqr(lower.getCenter());
         if(!level.hasChunk(x>>4,z>>4)
             || !level.getWorldBorder().isWithinBounds(support)
             || !level.getWorldBorder().isWithinBounds(lower)
             || !level.getWorldBorder().isWithinBounds(upper)
             || !level.getWorldBorder().isWithinBounds(headroom)
-            || !Double.isFinite(player.position().distanceToSqr(lower.getCenter()))
-            || player.position().distanceToSqr(lower.getCenter())>64.0D) return 0;
+            || !isWithinCiCanopyPairReach(playerDistanceSquared)) return 0;
         if(!isFissureGroundSupport(level.getBlockState(support))) return 0;
         BlockState lowerBefore=level.getBlockState(lower);
         BlockState upperBefore=level.getBlockState(upper);
@@ -2229,7 +2252,8 @@ public final class RiftController {
             level.setBlock(upper,upperBefore,2);
             return 0;
         }
-        source.sendSuccess(()->Component.literal("BF_CANOPY_PAIR_PLACED x="+x+" y="+y+" z="+z),false);
+        source.sendSuccess(()->Component.literal("BF_CANOPY_PAIR_PLACED x="+x+" y="+y+" z="+z
+            +" distanceSquared="+playerDistanceSquared+" maxDistance="+CI_CANOPY_PAIR_MAX_DISTANCE),false);
         return 1;
     }
 

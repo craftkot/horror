@@ -285,6 +285,28 @@ def stacked_plant_pair_verification_commands(x,lower_y,upper_y,z):
     return ((lower_verification,lower_marker),(upper_verification,upper_marker)),summary
 
 
+CI_CANOPY_PAIR_MAX_DISTANCE=8.5
+CI_CANOPY_PAIR_MAX_DISTANCE_SQUARED=CI_CANOPY_PAIR_MAX_DISTANCE**2
+
+def stacked_plant_pair_placed_ack_pattern(x,y,z):
+    return (re.escape(f"BF_CANOPY_PAIR_PLACED x={x} y={y} z={z}")
+            +r" distanceSquared=([-+0-9.eE]+) maxDistance=8\\.5")
+
+
+def parse_stacked_plant_pair_placed_distance(log_text,x,y,z):
+    match=re.search(stacked_plant_pair_placed_ack_pattern(x,y,z),log_text)
+    if not match:
+        return None
+    try:
+        distance_squared=float(match.group(1))
+    except (TypeError,ValueError,OverflowError):
+        return None
+    if (not math.isfinite(distance_squared) or distance_squared<0.0
+            or distance_squared>CI_CANOPY_PAIR_MAX_DISTANCE_SQUARED):
+        return None
+    return distance_squared
+
+
 def stacked_plant_pair_creation_command(x,y,z):
     values=(x,y,z)
     if any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1 for value in values):
@@ -311,6 +333,15 @@ def verify_stacked_plant_fixture_command_profile():
                 or f"execute if block 513 {y} 518 {state} run say {marker}" not in verification
                 or marker_text not in verification):
             raise RuntimeError("BLACK FREQUENCY idempotent stacked-plant fixture command regression")
+    pair_ack_probe="BF_CANOPY_PAIR_PLACED x=520 y=76 z=511 distanceSquared=65.25 maxDistance=8.5"
+    pair_boundary_probe="BF_CANOPY_PAIR_PLACED x=520 y=76 z=511 distanceSquared=72.25 maxDistance=8.5"
+    pair_outside_probe="BF_CANOPY_PAIR_PLACED x=520 y=76 z=511 distanceSquared=72.250001 maxDistance=8.5"
+    pair_invalid_probe="BF_CANOPY_PAIR_PLACED x=520 y=76 z=511 distanceSquared=NaN maxDistance=8.5"
+    if (parse_stacked_plant_pair_placed_distance(pair_ack_probe,520,76,511)!=65.25
+            or parse_stacked_plant_pair_placed_distance(pair_boundary_probe,520,76,511)!=72.25
+            or parse_stacked_plant_pair_placed_distance(pair_outside_probe,520,76,511) is not None
+            or parse_stacked_plant_pair_placed_distance(pair_invalid_probe,520,76,511) is not None):
+        raise RuntimeError("BLACK FREQUENCY atomic stacked-plant acknowledgement reach profile regression")
     pair_creation=stacked_plant_pair_creation_command(513,75,518)
     if (pair_creation!="/bf_ci_canopy_pair 513 75 518"
             or stacked_plant_pair_creation_command(513,-64,518) is not None
@@ -1814,7 +1845,9 @@ def verify_restoration_particle_source():
             or "private static int placeCiCanopyPair(" not in source
             or "if(!CI_TEST) return;" not in source
             or "level.hasChunk(x>>4,z>>4)" not in source
-            or "player.position().distanceToSqr(lower.getCenter())>64.0D" not in source
+            or "private static final double CI_CANOPY_PAIR_MAX_DISTANCE=8.5D;" not in source
+            or "isWithinCiCanopyPairReach(playerDistanceSquared)" not in source
+            or "CI_CANOPY_PAIR_MAX_DISTANCE_SQR" not in source
             or "level.setBlock(lower,lowerState,2)" not in source
             or "level.setBlock(upper,upperState,2)" not in source
             or "private static double fissureEdgeParticleY(" not in source
@@ -4166,12 +4199,20 @@ def capture_test_world():
                                     return
                             pair_creation=stacked_plant_pair_creation_command(
                                 fixture_x,fixture_y,fixture_z)
-                            pair_ack=re.escape(
-                                f"BF_CANOPY_PAIR_PLACED x={fixture_x} y={fixture_y} z={fixture_z}")
+                            pair_ack=stacked_plant_pair_placed_ack_pattern(
+                                fixture_x,fixture_y,fixture_z)
                             if (pair_creation is None or not send_isolated_chat_command(
                                     pair_creation,pair_ack,"place sampled tall-grass pair atomically",timeout=6.0)):
                                 terrain_capture_failed=True
                                 print("WORLD_CAPTURE_FAIL: bounded atomic tall-grass pair creation was not acknowledged",
+                                      flush=True)
+                                return
+                            pair_log=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else ""
+                            pair_distance_squared=parse_stacked_plant_pair_placed_distance(
+                                pair_log,fixture_x,fixture_y,fixture_z)
+                            if pair_distance_squared is None:
+                                terrain_capture_failed=True
+                                print("WORLD_CAPTURE_FAIL: atomic tall-grass pair acknowledgement exceeded its finite 8.5-block reach",
                                       flush=True)
                                 return
                             pair_verifications,fixture_summary=stacked_plant_pair_verification_commands(
@@ -7617,8 +7658,11 @@ def capture_test_world():
             if not canopy_accent or not 0<=int(canopy_accent.group(1))<=4:
                 print("WORLD_CAPTURE_FAIL: canopy-lifted accent emission exceeded its bounded per-arm policy",flush=True)
                 return False
-            if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8 updateFlags=clientsOnly atomicPair=true rollback=true" not in log_after:
+            if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8.5 updateFlags=clientsOnly atomicPair=true rollback=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: test-only atomic stacked-plant fixture command was not registered",flush=True)
+                return False
+            if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_REACH_PROFILE_VERIFIED maxDistance=8.5 maxDistanceSquared=72.25 fixtureDistanceSquared=65.25 inclusiveBoundary=true invalidRejected=true" not in log_after:
+                print("WORLD_CAPTURE_FAIL: atomic stacked-plant fixture reach boundary was not verified",flush=True)
                 return False
             if not valid_fissure_particle_emission(fissure):
                 print("WORLD_CAPTURE_FAIL: deep-violet dust/accent composition or loaded sample count is invalid",
