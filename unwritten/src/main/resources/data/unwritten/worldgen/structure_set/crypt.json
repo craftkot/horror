@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "unwritten:crypt",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 30,
+    "separation": 13,
+    "salt": 87321517,
+    "spread_type": "linear"
+  }
+}
