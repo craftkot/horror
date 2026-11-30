@@ -2190,6 +2190,7 @@ public final class RiftController {
                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"y"),
                             com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"z")))))));
         LOGGER.info("BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8.5 updateFlags=clientsOnly atomicPair=true rollback=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_REJECTION_DIAGNOSTICS_VERIFIED reasons=14 clientAck=true loadedOnly=true");
     }
 
     private static boolean isWithinCiCanopyPairReach(double distanceSquared) {
@@ -2210,31 +2211,60 @@ public final class RiftController {
             CI_CANOPY_PAIR_MAX_DISTANCE,CI_CANOPY_PAIR_MAX_DISTANCE_SQR);
     }
 
+    private static int rejectCiCanopyPair(net.minecraft.commands.CommandSourceStack source,
+            String reason,net.minecraft.server.level.ServerPlayer player,
+            int x,int y,int z,double distanceSquared,boolean chunkLoaded) {
+        String message="BF_CANOPY_PAIR_REJECTED x="+x+" y="+y+" z="+z
+            +" reason="+reason+" distanceSquared="+distanceSquared
+            +" maxDistance="+CI_CANOPY_PAIR_MAX_DISTANCE+" chunkLoaded="+chunkLoaded;
+        LOGGER.warn("BLACK_FREQUENCY_TEST {} playerPosition={}",message,
+            player==null?"unavailable":player.position());
+        if(source!=null) source.sendFailure(Component.literal(message));
+        return 0;
+    }
+
     private static int placeCiCanopyPair(net.minecraft.commands.CommandSourceStack source,
             int x,int y,int z) {
-        if(source==null || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
-            || !player.isAlive() || player.isRemoved() || player.isSpectator()) return 0;
+        if(source==null)
+            return rejectCiCanopyPair(null,"invalid-source",null,x,y,z,Double.NaN,false);
+        if(!(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player))
+            return rejectCiCanopyPair(source,"not-player",null,x,y,z,Double.NaN,false);
+        if(!player.isAlive() || player.isRemoved() || player.isSpectator())
+            return rejectCiCanopyPair(source,"player-state",player,x,y,z,Double.NaN,false);
         ServerLevel level=source.getLevel();
-        if(level==null || !level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
-            || y<=level.getMinBuildHeight() || (long)y+2L>=level.getMaxBuildHeight()) return 0;
+        if(level==null)
+            return rejectCiCanopyPair(source,"missing-level",player,x,y,z,Double.NaN,false);
+        if(!level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD))
+            return rejectCiCanopyPair(source,"wrong-dimension",player,x,y,z,Double.NaN,false);
+        if(y<=level.getMinBuildHeight() || (long)y+2L>=level.getMaxBuildHeight())
+            return rejectCiCanopyPair(source,"y-out-of-bounds",player,x,y,z,Double.NaN,false);
         BlockPos lower=new BlockPos(x,y,z);
         BlockPos upper=lower.above();
         BlockPos headroom=upper.above();
         BlockPos support=lower.below();
         // This fixture may only touch one already-loaded chunk and a two-block column.
         double playerDistanceSquared=player.position().distanceToSqr(lower.getCenter());
-        if(!level.hasChunk(x>>4,z>>4)
-            || !level.getWorldBorder().isWithinBounds(support)
+        boolean chunkLoaded=level.hasChunk(x>>4,z>>4);
+        if(!chunkLoaded)
+            return rejectCiCanopyPair(source,"unloaded-chunk",player,x,y,z,playerDistanceSquared,false);
+        if(!level.getWorldBorder().isWithinBounds(support)
             || !level.getWorldBorder().isWithinBounds(lower)
             || !level.getWorldBorder().isWithinBounds(upper)
-            || !level.getWorldBorder().isWithinBounds(headroom)
-            || !isWithinCiCanopyPairReach(playerDistanceSquared)) return 0;
-        if(!isFissureGroundSupport(level.getBlockState(support))) return 0;
+            || !level.getWorldBorder().isWithinBounds(headroom))
+            return rejectCiCanopyPair(source,"world-border",player,x,y,z,playerDistanceSquared,true);
+        if(!isWithinCiCanopyPairReach(playerDistanceSquared))
+            return rejectCiCanopyPair(source,"out-of-reach",player,x,y,z,playerDistanceSquared,true);
+        BlockState supportState=level.getBlockState(support);
+        if(!isFissureGroundSupport(supportState))
+            return rejectCiCanopyPair(source,"invalid-support",player,x,y,z,playerDistanceSquared,true);
         BlockState lowerBefore=level.getBlockState(lower);
         BlockState upperBefore=level.getBlockState(upper);
-        if(!isFissureCanopyFixtureCellClearable(lowerBefore,level,lower)
-            || !isFissureCanopyFixtureCellClearable(upperBefore,level,upper)
-            || !isFissureCanopyFixtureCellClearable(level.getBlockState(headroom),level,headroom)) return 0;
+        if(!isFissureCanopyFixtureCellClearable(lowerBefore,level,lower))
+            return rejectCiCanopyPair(source,"blocked-lower-cell",player,x,y,z,playerDistanceSquared,true);
+        if(!isFissureCanopyFixtureCellClearable(upperBefore,level,upper))
+            return rejectCiCanopyPair(source,"blocked-upper-cell",player,x,y,z,playerDistanceSquared,true);
+        if(!isFissureCanopyFixtureCellClearable(level.getBlockState(headroom),level,headroom))
+            return rejectCiCanopyPair(source,"blocked-headroom",player,x,y,z,playerDistanceSquared,true);
         BlockState lowerState=Blocks.TALL_GRASS.defaultBlockState().setValue(
             net.minecraft.world.level.block.DoublePlantBlock.HALF,
             net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
@@ -2250,10 +2280,12 @@ public final class RiftController {
             || !level.getBlockState(upper).equals(upperState)) {
             level.setBlock(lower,lowerBefore,2);
             level.setBlock(upper,upperBefore,2);
-            return 0;
+            return rejectCiCanopyPair(source,"atomic-write-failed",player,x,y,z,playerDistanceSquared,true);
         }
         source.sendSuccess(()->Component.literal("BF_CANOPY_PAIR_PLACED x="+x+" y="+y+" z="+z
             +" distanceSquared="+playerDistanceSquared+" maxDistance="+CI_CANOPY_PAIR_MAX_DISTANCE),false);
+        LOGGER.info("BLACK_FREQUENCY_TEST BF_CANOPY_PAIR_PLACED x={} y={} z={} distanceSquared={} maxDistance={}",
+            x,y,z,playerDistanceSquared,CI_CANOPY_PAIR_MAX_DISTANCE);
         return 1;
     }
 

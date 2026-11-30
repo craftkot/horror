@@ -293,6 +293,30 @@ def stacked_plant_pair_placed_ack_pattern(x,y,z):
             +r" distanceSquared=([-+0-9.eE]+) maxDistance=8\.5")
 
 
+def stacked_plant_pair_command_ack_pattern(x,y,z):
+    placed=stacked_plant_pair_placed_ack_pattern(x,y,z)
+    rejected=(re.escape(f"BF_CANOPY_PAIR_REJECTED x={x} y={y} z={z}")
+              +r" reason=[a-z-]+ distanceSquared=[^ ]+ maxDistance=8\.5 chunkLoaded=(?:true|false)")
+    return f"(?:{placed}|{rejected})"
+
+
+CI_CANOPY_PAIR_REJECTION_REASONS=frozenset({
+    "invalid-source","not-player","player-state","missing-level","wrong-dimension",
+    "y-out-of-bounds","unloaded-chunk","world-border","out-of-reach","invalid-support",
+    "blocked-lower-cell","blocked-upper-cell","blocked-headroom","atomic-write-failed",
+})
+
+
+def parse_stacked_plant_pair_rejection_reason(log_text,x,y,z):
+    pattern=(re.escape(f"BF_CANOPY_PAIR_REJECTED x={x} y={y} z={z}")
+             +r" reason=([a-z-]+) distanceSquared=[^ ]+ maxDistance=8\.5 chunkLoaded=(?:true|false)")
+    match=re.search(pattern,log_text)
+    if not match:
+        return None
+    reason=match.group(1)
+    return reason if reason in CI_CANOPY_PAIR_REJECTION_REASONS else None
+
+
 def parse_stacked_plant_pair_placed_distance(log_text,x,y,z):
     match=re.search(stacked_plant_pair_placed_ack_pattern(x,y,z),log_text)
     if not match:
@@ -337,11 +361,16 @@ def verify_stacked_plant_fixture_command_profile():
     pair_boundary_probe="BF_CANOPY_PAIR_PLACED x=520 y=76 z=511 distanceSquared=72.25 maxDistance=8.5"
     pair_outside_probe="BF_CANOPY_PAIR_PLACED x=520 y=76 z=511 distanceSquared=72.250001 maxDistance=8.5"
     pair_invalid_probe="BF_CANOPY_PAIR_PLACED x=520 y=76 z=511 distanceSquared=NaN maxDistance=8.5"
+    pair_rejection_probe=("BF_CANOPY_PAIR_REJECTED x=520 y=76 z=511 "
+                          "reason=unloaded-chunk distanceSquared=65.25 maxDistance=8.5 chunkLoaded=false")
     if (parse_stacked_plant_pair_placed_distance(pair_ack_probe,520,76,511)!=65.25
             or parse_stacked_plant_pair_placed_distance(pair_boundary_probe,520,76,511)!=72.25
             or parse_stacked_plant_pair_placed_distance(pair_outside_probe,520,76,511) is not None
-            or parse_stacked_plant_pair_placed_distance(pair_invalid_probe,520,76,511) is not None):
-        raise RuntimeError("BLACK FREQUENCY atomic stacked-plant acknowledgement reach profile regression")
+            or parse_stacked_plant_pair_placed_distance(pair_invalid_probe,520,76,511) is not None
+            or parse_stacked_plant_pair_rejection_reason(pair_rejection_probe,520,76,511)!="unloaded-chunk"
+            or parse_stacked_plant_pair_rejection_reason(pair_rejection_probe,519,76,511) is not None
+            or "BF_CANOPY_PAIR_REJECTED" not in stacked_plant_pair_command_ack_pattern(520,76,511)):
+        raise RuntimeError("BLACK FREQUENCY atomic stacked-plant acknowledgement/rejection profile regression")
     pair_creation=stacked_plant_pair_creation_command(513,75,518)
     if (pair_creation!="/bf_ci_canopy_pair 513 75 518"
             or stacked_plant_pair_creation_command(513,-64,518) is not None
@@ -1883,6 +1912,11 @@ def verify_restoration_particle_source():
             or "private int canopyTopY=Integer.MIN_VALUE;" not in source
             or "result.canopyTopY=canopyCovered?canopyTopY:Integer.MIN_VALUE;" not in ground_sampler
             or "private static int placeCiCanopyPair(" not in source
+            or "private static int rejectCiCanopyPair(" not in source
+            or "BF_CANOPY_PAIR_REJECTED" not in source
+            or "source.sendFailure(Component.literal(message))" not in source
+            or "\"unloaded-chunk\"" not in source
+            or "\"out-of-reach\"" not in source
             or "if(!CI_TEST) return;" not in source
             or "level.hasChunk(x>>4,z>>4)" not in source
             or "private static final double CI_CANOPY_PAIR_MAX_DISTANCE=8.5D;" not in source
@@ -4263,15 +4297,22 @@ def capture_test_world():
                                    "expectedDistanceSquared":recenter_distance_squared},flush=True)
                             pair_creation=stacked_plant_pair_creation_command(
                                 fixture_x,fixture_y,fixture_z)
-                            pair_ack=stacked_plant_pair_placed_ack_pattern(
+                            pair_ack=stacked_plant_pair_command_ack_pattern(
                                 fixture_x,fixture_y,fixture_z)
                             if (pair_creation is None or not send_isolated_chat_command(
                                     pair_creation,pair_ack,"place sampled tall-grass pair atomically",timeout=6.0)):
                                 terrain_capture_failed=True
-                                print("WORLD_CAPTURE_FAIL: bounded atomic tall-grass pair creation was not acknowledged",
+                                print("WORLD_CAPTURE_FAIL: bounded atomic tall-grass pair command produced no server response",
                                       flush=True)
                                 return
                             pair_log=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else ""
+                            pair_rejection=parse_stacked_plant_pair_rejection_reason(
+                                pair_log,fixture_x,fixture_y,fixture_z)
+                            if pair_rejection is not None:
+                                terrain_capture_failed=True
+                                print("WORLD_CAPTURE_FAIL: server rejected bounded atomic tall-grass pair",
+                                      {"reason":pair_rejection,"fixture":(fixture_x,fixture_y,fixture_z)},flush=True)
+                                return
                             pair_distance_squared=parse_stacked_plant_pair_placed_distance(
                                 pair_log,fixture_x,fixture_y,fixture_z)
                             if pair_distance_squared is None:
@@ -7724,6 +7765,9 @@ def capture_test_world():
                 return False
             if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8.5 updateFlags=clientsOnly atomicPair=true rollback=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: test-only atomic stacked-plant fixture command was not registered",flush=True)
+                return False
+            if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_REJECTION_DIAGNOSTICS_VERIFIED reasons=14 clientAck=true loadedOnly=true" not in log_after:
+                print("WORLD_CAPTURE_FAIL: bounded canopy-pair rejection diagnostics were not registered",flush=True)
                 return False
             if "BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_REACH_PROFILE_VERIFIED maxDistance=8.5 maxDistanceSquared=72.25 fixtureDistanceSquared=65.25 inclusiveBoundary=true invalidRejected=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: atomic stacked-plant fixture reach boundary was not verified",flush=True)
