@@ -6,10 +6,10 @@ Active development branch: `the-unwritten-26.3`
 ## Implemented (verification varies)
 
 - Per-player horror director, karma, progression and bounded persistent state, with lower tension scaling in Help and stronger pressure in Sacrifice.
-- Independent atmospheric layer records a bounded local route memory per player and replays old footsteps along previously visited paths, with a separate persisted cooldown and no world modifications. It yields to active direct encounters; initial implementation and migration tests await CI.
+- Independent atmospheric layer records a bounded local route memory per player and replays old footsteps along previously visited paths, with a separate persisted cooldown and no world modifications. It yields to active direct encounters; initial implementation and migration passed core tests and Minecraft build on 6ac799e.
 - Watcher apparitions, Null presence/whispers and a registered Stalker chase mob with owner-bound targeting and bounded last-seen pursuit.
 - Mineshaft and ore-triggered encounter conditions.
-- Fake-player mimic movement and a synthetic player-profile rendering path.
+- Fake-player mimic movement and a synthetic player-profile rendering path. Mimics now watch from a distance, approach along collision-checked supported positions, then mirror the viewer before revealing the Stalker. Confined spaces retain the direct mirror fallback. New server integration is pending.
 - Reversible fake join/leave and client-only TAB presentation.
 - Targeted clock anomalies with restoration.
 - Help corridor placement and Sacrifice-inspired altar/dialogue.
@@ -22,8 +22,8 @@ Active development branch: `the-unwritten-26.3`
 - Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Dedicated-server CI generates arrival chunks, verifies each dimension's fixed biome and confirms a safe landing surface at startup.
 - Sacrifice's ritual completion flag is committed only after a successful dimension transfer.
-- Stalker pursuit now distinguishes direct sight, nearby audible movement, last-known-position tracking and a bounded search pattern. Sneaking and staying still do not reveal an occluded player. Native navigation remains authoritative; no teleporting through walls. Policy and server compilation verification pending.
-- Optional Help/Sacrifice shrine trials activate via an empty-hand interaction with a central marker or lantern. They provide distinct escalating encounters and use the existing return manager for a command-free exit. New tests are pending CI.
+- Stalker pursuit now distinguishes direct sight, nearby audible movement, last-known-position tracking and a bounded search pattern. Sneaking and staying still do not reveal an occluded player. Native navigation remains authoritative; no teleporting through walls. Policy tests and Minecraft build passed on 1550f82.
+- Optional Help/Sacrifice shrine trials activate via an empty-hand interaction with a central marker or lantern. They provide distinct escalating encounters and use the existing return manager for a command-free exit. Dedicated-server trial integration passed on 3eeaecd.
 
 ## In progress / not yet integrated
 
@@ -31,7 +31,7 @@ Active development branch: `the-unwritten-26.3`
 - Story-structure placement checks `mayInteract` for every block and uses a two-phase versioned write-ahead journal: durable block-ID intent before placement, then final block-state confirmation after all neighbor updates. Recovery processes only the latest entry per position, preserves same-block player edits, and remains compatible with v1 journals. Verify claim-mod compatibility and test forced-crash recovery.
 - A dedicated `unwritten:stalker` entity type now owns chase lifecycle and registration; its first renderer now uses a deterministic generated pixel-art texture but still reuses the vanilla husk model. Custom geometry, animation and sound assets remain in progress.
 - Optional Essential integration through a supported, local opt-in API.
-- GameTestServer verifies Stalker registration, both shrine geometries, obstruction preservation, landing safety and same-dimension return with a server-side test player. Seven required tests passed on f1f0f9f. The new shrine trial integration is awaiting CI.
+- GameTestServer verifies Stalker registration, both shrine geometries, obstruction preservation, landing safety and same-dimension return with a server-side test player. Seven required tests passed on f1f0f9f. The shrine trial integration passed on 3eeaecd.
 - Fixed a lifecycle bug where the return manager cleared pending origin captures every server tick before a matching dimension-change callback could commit them. A dedicated tick-independent origin tracker now owns pending captures; core tests verify 200-tick retention, matching-event commit, mismatched-event rejection, nested travel, logout/shutdown cleanup and distinct player histories/persisted anchors by UUID. Dedicated server integration passed on f1f0f9f for two memory-connected server players and actual Help/Sacrifice/Nether/Overworld transitions, including independent on-disk anchors and exact returns. Graphical client and true death/reconnect remain unverified.
 - Client-rendering smoke test, a real in-game death/reconnect cycle, and third-party claim-mod compatibility.
 

@@ -138,6 +138,25 @@ final class DedicatedStoryIntegration {
             verifyReturn(second,secondAnchor,state);
             chases.clear();mimics.restoreAll();apparitions.clear();
             LogUtils.getLogger().info("UNWRITTEN_SHRINE_TRIALS_OK: generated markers, cancellation, independent command-free returns");
+
+            // A flat disposable stage allows the real private projection to approach
+            // and reveal itself without depending on random terrain or a client renderer.
+            for(int cx=-1;cx<=1;cx++)for(int cz=-1;cz<=1;cz++)overworld.getChunk(cx,cz);
+            for(int dx=-15;dx<=15;dx++)for(int dz=-15;dz<=15;dz++){
+                overworld.setBlock(firstOrigin.offset(dx,-1,dz),Blocks.STONE.defaultBlockState(),3);
+                for(int dy=0;dy<=2;dy++)overworld.setBlock(firstOrigin.offset(dx,dy,dz),Blocks.AIR.defaultBlockState(),3);
+            }
+            position(first,firstOrigin,0,0);
+            check(mimics.start(first),"mimic starts with synthetic identity");
+            check(mimics.phase(first)==MimicPolicy.Phase.OBSERVE&&!mimics.active(second),"distant projection belongs only to its viewer");
+            for(int tick=0;tick<MimicPolicy.OBSERVE_TICKS;tick++)mimics.tick(players,chases);
+            check(mimics.phase(first)==MimicPolicy.Phase.APPROACH,"observer begins approaching");
+            for(int tick=MimicPolicy.OBSERVE_TICKS;tick<MimicPolicy.APPROACH_LIMIT;tick++)mimics.tick(players,chases);
+            check(mimics.phase(first)==MimicPolicy.Phase.MIRROR,"projection reaches its mirror position");
+            for(int tick=MimicPolicy.APPROACH_LIMIT;tick<401;tick++)mimics.tick(players,chases);
+            check(!mimics.active(first)&&chases.hasChase(first)&&!chases.hasChase(second),"only viewer receives real Stalker reveal");
+            chases.clear();mimics.restoreAll();
+            LogUtils.getLogger().info("UNWRITTEN_MIMIC_PHASES_OK: observe, approach, mirror, owner-bound reveal");
         } finally {
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));
         }
