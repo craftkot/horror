@@ -3918,6 +3918,17 @@ public final class RiftClientState {
                 && !shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_QUEUED,true,true)
                 && !shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_REJECTED,false,false)
                 && !shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_QUEUED,false,false);
+            boolean neighborFallbackPrecedenceProfile=
+                canopyAccentNeighborFallbackResult(CANOPY_ACCENT_NEIGHBOR_RETRYABLE,true)
+                    ==CANOPY_ACCENT_NEIGHBOR_RETRYABLE
+                && canopyAccentNeighborFallbackResult(CANOPY_ACCENT_NEIGHBOR_RETRYABLE,false)
+                    ==CANOPY_ACCENT_NEIGHBOR_RETRYABLE
+                && canopyAccentNeighborFallbackResult(CANOPY_ACCENT_NEIGHBOR_QUEUED,true)
+                    ==CANOPY_ACCENT_NEIGHBOR_QUEUED
+                && canopyAccentNeighborFallbackResult(CANOPY_ACCENT_NEIGHBOR_REJECTED,true)
+                    ==CANOPY_ACCENT_NEIGHBOR_QUEUED
+                && canopyAccentNeighborFallbackResult(CANOPY_ACCENT_NEIGHBOR_REJECTED,false)
+                    ==CANOPY_ACCENT_NEIGHBOR_REJECTED;
             int[] duplicateCandidateX={-4,7};
             int[] duplicateCandidateZ={3,-9};
             boolean candidateDedupProfile=
@@ -4507,6 +4518,7 @@ public final class RiftClientState {
                 && adjacentScanProfile && oppositeSideScanProfile && secondRingScanProfile
                 && neighborScanBudgetProfile && neighborScanPassProfile && neighborPassStateProfile
                 && neighborColumnDedupProfile && neighborRetryPolicyProfile
+                && neighborFallbackPrecedenceProfile
                 && candidateDedupProfile && leafTopUpgradeProfile && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
@@ -4545,6 +4557,8 @@ public final class RiftClientState {
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED passes=4 independent=true oppositeSideNotStarved=true loadedOnly=true radius=48");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_RETRY_POLICY_PROFILE_VERIFIED retryableGroundMismatch=true offSegmentCandidate=true validCandidateRetained=true terminalMissDeduped=true attemptsBounded=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PLANT_RETRY_PRECEDES_LEAF_FALLBACK_PROFILE_VERIFIED retryablePlantMissPreserved=true leafFallbackAfterTerminalMiss=true queuedPlantWins=true bounded=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_ACCENT_PROFILE_VERIFIED maxHeightAboveGround={} topLeafOnly=true exposedAirOrLiftedBush=true maxPlantLift={} loadedChunkOnly=true forceLoad=false heightmap=world_surface",
                 GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS);
@@ -5168,6 +5182,16 @@ public final class RiftClientState {
                 ? CANOPY_ACCENT_NEIGHBOR_QUEUED : CANOPY_ACCENT_NEIGHBOR_REJECTED;
         }
 
+        private static int canopyAccentNeighborFallbackResult(int plantResult,boolean leafQueued) {
+            // A retryable plant-height mismatch must survive the leaf fallback; otherwise
+            // a leaf in the same column can mark it complete and suppress the aligned plant retry.
+            if(plantResult==CANOPY_ACCENT_NEIGHBOR_RETRYABLE)
+                return CANOPY_ACCENT_NEIGHBOR_RETRYABLE;
+            if(plantResult==CANOPY_ACCENT_NEIGHBOR_QUEUED || leafQueued)
+                return CANOPY_ACCENT_NEIGHBOR_QUEUED;
+            return CANOPY_ACCENT_NEIGHBOR_REJECTED;
+        }
+
         private static int queueAdjacentExposedLeafCanopyAccent(
                 net.minecraft.client.multiplayer.ClientLevel level,int blockX,int blockZ,double groundY,
                 int arm,int segment,int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor,
@@ -5186,11 +5210,9 @@ public final class RiftClientState {
                 || dx*dx+dz*dz>(long)RADIUS*RADIUS) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             int plantResult=queueAdjacentPlantSurfaceCanopyAccent(
                 level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor);
-            if(plantResult==CANOPY_ACCENT_NEIGHBOR_QUEUED) return CANOPY_ACCENT_NEIGHBOR_QUEUED;
-            if(queueExposedLeafCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor))
-                return CANOPY_ACCENT_NEIGHBOR_QUEUED;
-            return plantResult==CANOPY_ACCENT_NEIGHBOR_RETRYABLE
-                ? CANOPY_ACCENT_NEIGHBOR_RETRYABLE : CANOPY_ACCENT_NEIGHBOR_REJECTED;
+            boolean leafQueued=plantResult==CANOPY_ACCENT_NEIGHBOR_REJECTED
+                && queueExposedLeafCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor);
+            return canopyAccentNeighborFallbackResult(plantResult,leafQueued);
         }
 
         private static double sampleGroundY(net.minecraft.client.multiplayer.ClientLevel level,
