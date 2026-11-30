@@ -4,7 +4,7 @@ import {mkdirSync,writeFileSync} from "node:fs";
 function buildTemplate(kind,annex){
  const archive=kind==="archive",size=[7,5,7],palette=[],blocks=new Map();
  function put(x,y,z,name,properties,nbt){
-  const state={Name:"minecraft:"+name,...(properties?{Properties:properties}:{})};
+  const state={id:"minecraft:"+name,...(properties?{properties}:{})};
   let index=palette.findIndex(p=>JSON.stringify(p)===JSON.stringify(state));
   if(index<0){index=palette.length;palette.push(state);}
   blocks.set(`${x},${y},${z}`,{pos:[x,y,z],state:index,...(nbt?{nbt}:{})});
@@ -43,7 +43,7 @@ function encodeNbt(root){
  function payload(v,t){
   if(t===3)i32(v);
   else if(t===8)str(v);
-  else if(t===9){const elem=v.length?tag(v[0]):10;out.push(elem);i32(v.length);for(const a of v){if(tag(a)!==elem)throw Error("mixed NBT list");payload(a,elem);}}
+  else if(t===9){const elem=v.length?tag(v[0]):0;out.push(elem);i32(v.length);for(const a of v){if(tag(a)!==elem)throw Error("mixed NBT list");payload(a,elem);}}
   else if(t===10){for(const [k,a] of Object.entries(v)){const type=tag(a);out.push(type);str(k);payload(a,type);}out.push(0);}
   else throw Error("unsupported");
  }

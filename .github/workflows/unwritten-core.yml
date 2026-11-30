@@ -82,6 +82,8 @@ jobs:
                   assert raw[:3] == b"\x0a\x00\x00" and b"DataVersion" in raw
                   assert b"minecraft:jigsaw" in raw and f"unwritten:{kind}_link".encode() in raw
                   assert b"minecraft:structure_void" in raw
+                  assert b"\x00\x02id" in raw and b"\x00\nproperties" in raw
+                  assert b"\x00\x04Name" not in raw and b"\x00\nProperties" not in raw
           assets = Path("unwritten/src/main/resources/assets/unwritten")
           sounds = json.loads((assets / "sounds.json").read_text())
           assert sounds["stalker.reveal"]["sounds"] == ["unwritten:stalker_reveal"]
