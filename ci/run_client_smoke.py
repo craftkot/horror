@@ -1522,6 +1522,8 @@ def verify_restoration_particle_source():
             or "GROUND_CANOPY_ACCENT_STACKED_PLANT_HEIGHT_INDEPENDENCE_VERIFIED" not in client_source
             or "GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[candidate]=skippedPlants;" not in client_source
             or "GROUND_CANOPY_ACCENT_SURFACE_PLANT_LIFT_PROFILE_VERIFIED" not in client_source
+            or "private static boolean shouldResetCanopyAccentParticleLogEpoch(" not in client_source
+            or "groundCanopyAccentLiftedLogEpoch=emissionEpoch;" not in client_source
             or "private static boolean isCanopyAccentPlantCandidate(BlockState state)" not in client_source
             or "return isCanopyAccentPlantCandidate(state) && level!=null && pos!=null\n                && state.getCollisionShape(level,pos).isEmpty();" not in client_source):
         raise RuntimeError("BLACK FREQUENCY stacked ground-plant accents must use bounded non-colliding clearance and complete queue accounting")
@@ -7231,6 +7233,13 @@ def capture_test_world():
             )
             if stacked_height_marker not in log_after:
                 print("WORLD_CAPTURE_FAIL: stacked-plant surface-height independence profile was not exercised",flush=True)
+                return False
+            particle_log_epoch_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_EPOCH_PROFILE_VERIFIED "
+                "intervalTicks=10 sameEpochDedup=true nextEpochRelog=true clockRollbackRelog=true bounded=true"
+            )
+            if particle_log_epoch_marker not in log_after:
+                print("WORLD_CAPTURE_FAIL: lifted-particle diagnostics did not reset per bounded emission epoch",flush=True)
                 return False
             shape_query_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_SHAPE_QUERY_SKIPPED_VERIFIED "
