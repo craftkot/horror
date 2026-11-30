@@ -5,6 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 MC=ROOT/"client"
 MOUSE_SENSITIVITY=0.6
 MAX_ISOLATED_CHAT_COMMAND_LENGTH=256
+CANOPY_FIXTURE_MESH_REFRESH_VERTICAL_DELTA=2
 CAMERA_ROTATION_LOG_THRESHOLD_DEGREES=0.25
 CAMERA_INPUT_PROBE_PIXELS=4
 MIN_GROUND_MESH_SEGMENTS=8
@@ -327,6 +328,24 @@ def verify_stacked_plant_fixture_command_profile():
           "supportY=74","lowerY=75","upperY=76","headroomY=77",
           "skippedPlants=1","particleOffset=2.40",
           "pairChecks=2","maxPairCommand=160","alreadyCorrectNoOp=true","buildBounds=true",flush=True)
+
+
+def canopy_fixture_mesh_refresh_commands():
+    delta=CANOPY_FIXTURE_MESH_REFRESH_VERTICAL_DELTA
+    if type(delta) is not int or delta<2 or delta>8:
+        return None
+    return (f"/tp @s ~ ~{delta} ~",f"/tp @s ~ ~-{delta} ~")
+
+
+def verify_canopy_fixture_mesh_refresh_profile():
+    commands=canopy_fixture_mesh_refresh_commands()
+    if (commands is None or commands!=("/tp @s ~ ~2 ~","/tp @s ~ ~-2 ~")
+            or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in commands)
+            or any("setblock" in command.lower() or "forceload" in command.lower()
+                   for command in commands)):
+        raise RuntimeError("BLACK FREQUENCY stacked-plant fixture must force a bounded same-column mesh rebuild")
+    print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 relative=true sameChunk=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
+
 
 def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
     values=(x,y,z,anchor_x,anchor_z)
@@ -679,6 +698,7 @@ def verify_leaf_edge_fixture_command_profile():
 
 
 verify_stacked_plant_fixture_command_profile()
+verify_canopy_fixture_mesh_refresh_profile()
 verify_leaf_edge_fixture_command_profile()
 verify_isolated_block_center_teleport_confirmation_profile()
 verify_isolated_chat_type_profile()
@@ -3956,6 +3976,9 @@ def capture_test_world():
             canopy_fixture_verified=False
             canopy_fixture_position=None
             canopy_fixture_seeded_at=None
+            canopy_fixture_refresh_log_offset=None
+            canopy_fixture_refresh_started_at=None
+            canopy_fixture_refresh_verified=False
             leaf_edge_fixture_seeded=False
             leaf_edge_fixture_verified=False
             leaf_edge_fixture_position=None
@@ -3970,6 +3993,7 @@ def capture_test_world():
             def capture_terrain_fracture(logs):
                 nonlocal terrain_shot,terrain_capture_attempted,terrain_capture_failed
                 nonlocal canopy_fixture_seeded,canopy_fixture_verified,canopy_fixture_position,canopy_fixture_seeded_at
+                nonlocal canopy_fixture_refresh_log_offset,canopy_fixture_refresh_started_at,canopy_fixture_refresh_verified
                 nonlocal leaf_edge_fixture_seeded,leaf_edge_fixture_verified,leaf_edge_fixture_position
                 nonlocal leaf_edge_fixture_anchor,leaf_edge_fixture_seeded_at,leaf_edge_camera_returned_to_survival
                 nonlocal leaf_edge_fixture_camera
@@ -4091,6 +4115,25 @@ def capture_test_world():
                                   flush=True)
                             canopy_fixture_seeded=True
                             canopy_fixture_position=(fixture_x,fixture_y,fixture_z)
+                            canopy_fixture_refresh_log_offset=len(
+                                latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else logs)
+                            canopy_fixture_refresh_started_at=time.monotonic()
+                            refresh_commands=canopy_fixture_mesh_refresh_commands()
+                            if refresh_commands is None:
+                                terrain_capture_failed=True
+                                print("WORLD_CAPTURE_FAIL: stacked-plant fixture mesh refresh commands were invalid",flush=True)
+                                return
+                            refresh_confirmation=(
+                                r"Teleported EHTID_CI to [-+0-9.eE]+, [-+0-9.eE]+, [-+0-9.eE]+")
+                            for refresh_command,description in zip(refresh_commands,(
+                                    "raise camera two blocks to invalidate canopy mesh",
+                                    "return camera to safe pad after canopy mesh rebuild")):
+                                if not send_isolated_chat_command(
+                                        refresh_command,refresh_confirmation,description,timeout=8.0):
+                                    terrain_capture_failed=True
+                                    print("WORLD_CAPTURE_FAIL: bounded camera-height mesh refresh was not acknowledged",
+                                          description,flush=True)
+                                    return
                             canopy_fixture_seeded_at=time.monotonic()
                             print("WORLD_CAPTURE: placed a verified two-block tall-grass fixture after vertical-cull probe",
                                   {"anchor":(anchor_x,anchor_z),"sample":(sample_x,sample_ground_y,sample_z),
@@ -4099,9 +4142,31 @@ def capture_test_world():
                                    "segment":int(fixture_sample_match.group(7)),
                                    "radiusSquared":dx*dx+dz*dz,"loadedOnly":True,
                                    "afterVerticalCull":True},flush=True)
+                            print("WORLD_CAPTURE: forced a two-block camera-height rebuild after fixture edits; relative teleports stayed in the same chunk",
+                                  flush=True)
                             time.sleep(.25)
                             return
                     if canopy_fixture_seeded and not canopy_fixture_verified:
+                        refresh_logs=(logs[canopy_fixture_refresh_log_offset:]
+                            if canopy_fixture_refresh_log_offset is not None else "")
+                        if not canopy_fixture_refresh_verified:
+                            refresh_match=re.search(
+                                r"BLACK_FREQUENCY_GROUND_MESH_HEIGHT_INVALIDATED "
+                                r"previousReferenceY=(-?\d+) referenceY=(-?\d+) delta=2",
+                                refresh_logs)
+                            if refresh_match:
+                                canopy_fixture_refresh_verified=True
+                                print("WORLD_CAPTURE: client ground mesh rebuild confirmed after the bounded camera-height refresh",
+                                      {"previousReferenceY":int(refresh_match.group(1)),
+                                       "referenceY":int(refresh_match.group(2)),"delta":2},flush=True)
+                            elif (canopy_fixture_refresh_started_at is not None
+                                    and time.monotonic()-canopy_fixture_refresh_started_at>8.0):
+                                terrain_capture_failed=True
+                                print("WORLD_CAPTURE_FAIL: camera-height refresh was acknowledged but no two-block ground-mesh invalidation was rendered",
+                                      {"fixture":canopy_fixture_position},flush=True)
+                                return
+                            else:
+                                return
                         fixture_match=re.search(
                             r"BF_CANOPY_STACKED_FIXTURE_VERIFIED x=(-?\d+) y=(-?\d+) z=(-?\d+)",
                             logs)
@@ -4110,7 +4175,7 @@ def capture_test_world():
                             r"x=(-?\d+) y=([-+0-9.eE]+) z=(-?\d+) skippedPlants=(\d+) "
                             r"source=(adjacent|surface) loadedOnly=true radius=48 clientOnly=true"
                         )
-                        lifted_match=next((match for match in re.finditer(lifted_pattern,logs)
+                        lifted_match=next((match for match in re.finditer(lifted_pattern,refresh_logs)
                             if canopy_fixture_position
                             and int(match.group(1))==canopy_fixture_position[0]
                             and int(match.group(3))==canopy_fixture_position[2]),None)
