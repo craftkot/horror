@@ -20,16 +20,17 @@ public final class ReturnOriginTrackerTest {
         var duplicateOrigin = new PlayerHistory.ReturnAnchor("minecraft:overworld", 999, 80, 999, 0, 0);
         tracker.stage(aliceId, "minecraft:overworld", "unwritten:help", duplicateOrigin, false);
         check(tracker.pendingCount() == 2, "duplicate capture does not add another player entry");
-        check(tracker.commit(aliceId, "minecraft:overworld", "unwritten:help", alice),
-                "first capture remains committable after duplicate event");
-        check(alice.returnAnchor().orElseThrow().equals(aliceOrigin),
-                "duplicate event cannot overwrite the first exact origin");
 
         // A server tick is deliberately not a tracker operation: pending captures survive
         // arbitrary ticks until their matching successful dimension-change callback.
         for (int tick = 0; tick < 200; tick++) {
             check(tracker.pendingCount() == 2, "pending captures survive server tick " + tick);
         }
+
+        check(tracker.commit(aliceId, "minecraft:overworld", "unwritten:help", alice),
+                "first capture remains committable after duplicate event");
+        check(alice.returnAnchor().orElseThrow().equals(aliceOrigin),
+                "duplicate event cannot overwrite the first exact origin");
 
         check(!tracker.commit(aliceId, "minecraft:overworld", "unwritten:sacrifice", alice),
                 "mismatched destination must not commit");
