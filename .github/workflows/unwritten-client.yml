@@ -1,8 +1,8 @@
 name: Unwritten client smoke
 on:
   push:
-    branches: [the-unwritten-26.3]
-    paths: ['unwritten/**', '.github/workflows/unwritten-client.yml']
+    branches: [the-unwritten-26.3, unwritten-recovery-integration]
+    paths: ['unwritten/**', '.github/workflows/unwritten-*.yml']
   workflow_dispatch:
 concurrency:
   group: unwritten-client-${{ github.ref }}
