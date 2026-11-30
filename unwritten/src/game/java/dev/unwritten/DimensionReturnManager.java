@@ -144,7 +144,6 @@ final class DimensionReturnManager {
  }
 
  void tick(MinecraftServer server){
-  origins.clear();
   var iterator=returns.entrySet().iterator();
   while(iterator.hasNext()){
    var entry=iterator.next();
