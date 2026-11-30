@@ -54,6 +54,14 @@ final class DedicatedStoryIntegration {
                 prepareJigsaw(ctx.getSource().getServer(),"sacrifice",236);
                 return 1;
             }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_structures_verify")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                verifyJigsawAt(ctx.getSource().getServer(),"help",300,Blocks.CHISELED_QUARTZ_BLOCK,Blocks.LODESTONE,160,160);
+                verifyJigsawAt(ctx.getSource().getServer(),"sacrifice",236,Blocks.GILDED_BLACKSTONE,Blocks.CHISELED_NETHER_BRICKS,160,160);
+                LogUtils.getLogger().info("UNWRITTEN_WORLDGEN_STRUCTURES_OK: registered archive and crypt placed with connected annexes");
+                return 1;
+            }));
         event.getDispatcher().register(Commands.literal("unwritten_ci_jigsaws_verify")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
@@ -80,9 +88,12 @@ final class DedicatedStoryIntegration {
         }
     }
     private static void verifyJigsaw(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex){
+        verifyJigsawAt(server,name,y,main,annex,104,104);
+    }
+    private static void verifyJigsawAt(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex,int centerX,int centerZ){
         var level=storyLevel(server,name);
         var mainMarkers=new ArrayList<BlockPos>();var annexMarkers=new ArrayList<BlockPos>();
-        for(int x=84;x<=124;x++)for(int z=84;z<=124;z++)for(int dy=-2;dy<=5;dy++){
+        for(int x=centerX-20;x<=centerX+20;x++)for(int z=centerZ-20;z<=centerZ+20;z++)for(int dy=-2;dy<=5;dy++){
             BlockPos p=new BlockPos(x,y+dy,z);
             var state=level.getBlockState(p);
             if(state.is(main))mainMarkers.add(p);
