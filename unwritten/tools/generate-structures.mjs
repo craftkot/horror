@@ -1,4 +1,4 @@
-// Original sparse modular structure templates; Minecraft 26.3 DataVersion 5023.
+// Original modular structure templates; Minecraft 26.3 DataVersion 5023.
 // Run from the repository root: node unwritten/tools/generate-structures.mjs
 import {mkdirSync,writeFileSync} from "node:fs";
 function buildTemplate(kind,annex){
@@ -10,12 +10,18 @@ function buildTemplate(kind,annex){
   blocks.set(`${x},${y},${z}`,{pos:[x,y,z],state:index,...(nbt?{nbt}:{})});
  }
  const floor=archive?"polished_deepslate":"polished_blackstone_bricks",wall=archive?"deepslate_bricks":"nether_bricks",accent=archive?"cracked_deepslate_bricks":"cracked_nether_bricks",column=archive?"chiseled_deepslate":"polished_basalt";
+ // Clear only the inhabited interior of this new-world template, not surrounding terrain.
+ for(let x=1;x<6;x++)for(let z=1;z<6;z++)for(let y=1;y<=3;y++)put(x,y,z,"air");
+ for(const z of annex?[0]:[0,6])for(let y=1;y<=2;y++)put(3,y,z,"air");
  for(let x=0;x<7;x++)for(let z=0;z<7;z++)put(x,0,z,(x===0||x===6||z===0||z===6)?wall:floor);
  for(let z=0;z<7;z++)for(const x of [0,6]){
   for(let y=1;y<=3;y++)if(z%3===0||y===1)put(x,y,z,z%3===0?column:accent);
   if(z!==3)put(x,4,z,wall);
  }
- for(const z of [0,6])for(const x of [0,1,5,6])for(let y=1;y<=3;y++)put(x,y,z,y===2?accent:wall);
+ for(const z of [0,6])for(let x=0;x<7;x++)for(let y=1;y<=3;y++){
+  if(x===3&&y<=2&&!(annex&&z===6))continue;
+  put(x,y,z,y===2?accent:wall);
+ }
  for(const z of [0,6])for(let x=0;x<7;x++)put(x,4,z,wall);
  for(let x=1;x<6;x++)if(x!==3)put(x,4,3,accent);
  for(const x of [1,5]){put(x,1,3,column);put(x,2,3,"soul_lantern",{hanging:"false",waterlogged:"false"});}
@@ -27,7 +33,7 @@ function buildTemplate(kind,annex){
   for(const z of [2,4])for(const x of [2,4])put(x,0,z,"magma_block");
  }
  function joint(z,orientation,name,target,pool){
-  put(3,1,z,"jigsaw",{orientation},{id:"minecraft:jigsaw",name,target,pool,final_state:"minecraft:structure_void",joint:"aligned",selection_priority:0,placement_priority:0});
+  put(3,1,z,"jigsaw",{orientation},{id:"minecraft:jigsaw",name,target,pool,final_state:"minecraft:air",joint:"aligned",selection_priority:0,placement_priority:0});
  }
  const prefix="unwritten:"+kind;
  joint(0,"north_up",prefix+(annex?"_link":"_start"),"minecraft:empty","minecraft:empty");

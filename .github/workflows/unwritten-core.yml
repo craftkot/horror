@@ -77,11 +77,11 @@ jobs:
                   pool = json.loads((root / "worldgen/template_pool" / f"{pool_name}.json").read_text())
                   element = pool["elements"][0]["element"]
                   assert element["location"] == f"unwritten:{kind}_{piece}"
-                  assert element["element_type"] == "minecraft:legacy_single_pool_element"
+                  assert element["element_type"] == "minecraft:single_pool_element"
                   raw = gzip.decompress((root / "structure" / f"{kind}_{piece}.nbt").read_bytes())
                   assert raw[:3] == b"\x0a\x00\x00" and b"DataVersion" in raw
                   assert b"minecraft:jigsaw" in raw and f"unwritten:{kind}_link".encode() in raw
-                  assert b"minecraft:structure_void" in raw
+                  assert b"minecraft:air" in raw and b"final_state" in raw
                   assert b"\x00\x02id" in raw and b"\x00\nproperties" in raw
                   assert b"\x00\x04Name" not in raw and b"\x00\nProperties" not in raw
           assets = Path("unwritten/src/main/resources/assets/unwritten")
