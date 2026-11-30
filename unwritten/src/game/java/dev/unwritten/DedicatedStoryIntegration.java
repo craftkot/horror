@@ -38,19 +38,19 @@ import org.jspecify.annotations.Nullable;
  */
 final class DedicatedStoryIntegration {
     static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
-                         DimensionTravelManager travel, ShrineTrials trials,
+                         DimensionTravelManager travel, ShrineTrials trials, ChaseEncounter chases,
                          Function<ServerPlayer,PlayerStateStore.State> state) {
         event.getDispatcher().register(Commands.literal("unwritten_ci_roundtrip")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
-                run(ctx.getSource().getServer(), returns, travel, trials, state);
+                run(ctx.getSource().getServer(), returns, travel, trials, chases, state);
                 ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
                 return 1;
             }));
     }
 
     private static void run(MinecraftServer server, DimensionReturnManager returns,
-                            DimensionTravelManager travel, ShrineTrials trials,
+                            DimensionTravelManager travel, ShrineTrials trials, ChaseEncounter chases,
                             Function<ServerPlayer,PlayerStateStore.State> state) {
         ServerLevel overworld = server.overworld();
         ServerLevel nether = server.getLevel(Level.NETHER);
@@ -118,7 +118,6 @@ final class DedicatedStoryIntegration {
             check(!trials.activate(first,helpMarker.offset(0,0,-2)),"ordinary floor is not a shrine trigger");
             check(trials.activate(first,helpMarker),"Help marker activates");
             var apparitions=new Apparitions();
-            var chases=new ChaseEncounter();
             var mimics=new MimicEncounter();
             position(first,helpMarker.offset(0,0,-16),0,0);
             trials.tick(players,apparitions,chases,mimics);
@@ -175,6 +174,7 @@ final class DedicatedStoryIntegration {
             memory.restoreAll();
             LogUtils.getLogger().info("UNWRITTEN_MEMORY_DOUBLE_OK: private remembered projection, gaze dismissal, no chase");
         } finally {
+            chases.clear();
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));
         }
     }
