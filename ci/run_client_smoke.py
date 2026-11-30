@@ -7026,6 +7026,17 @@ def capture_test_world():
             if canopy_neighbor_marker not in log_after:
                 print("WORLD_CAPTURE_FAIL: bounded diagonal canopy scan profile was not exercised",flush=True)
                 return False
+            canopy_neighbor_pass_state_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED "
+                "passes=4 independent=true oppositeSideNotStarved=true loadedOnly=true radius=48"
+            )
+            if (canopy_neighbor_pass_state_marker not in log_after
+                    or "new boolean[GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET*4];" not in camera_source
+                    or "private static int canopyAccentNeighborFoundIndex(int sample,int pass)" not in camera_source
+                    or "int foundIndex=canopyAccentNeighborFoundIndex(sample,pass);" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[foundIndex]=true;" not in camera_source):
+                print("WORLD_CAPTURE_FAIL: adjacent canopy scan completion must be independent per side/ring pass",flush=True)
+                return False
             canopy_diagonal_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_DIAGONAL_SCAN_PROFILE_VERIFIED "
                 "normalOffset=1 tangentOffset=1 towardArmCenter=true maxHorizontalDistance=1.6 "

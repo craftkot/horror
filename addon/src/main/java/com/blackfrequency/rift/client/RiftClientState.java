@@ -890,8 +890,10 @@ public final class RiftClientState {
             new int[GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET];
         private static final int[] GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_SEGMENT=
             new int[GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET];
+        // Each side/ring pass tracks completion independently; a hit on one side must not
+        // suppress a later stacked plant on the opposite side of the same fissure sample.
         private static final boolean[] GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND=
-            new boolean[GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET];
+            new boolean[GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET*4];
         private static final int[] GROUND_CANOPY_ACCENT_SCANNED_X=
             new int[GROUND_CANOPY_ACCENT_NEIGHBOR_SCAN_BUDGET];
         private static final int[] GROUND_CANOPY_ACCENT_SCANNED_Z=
@@ -3888,6 +3890,18 @@ public final class RiftClientState {
                 && canopyAccentNeighborScanDistance(-1)==-1 && canopyAccentNeighborScanDistance(4)==-1
                 && !canopyAccentNeighborScanOppositeSide(0) && canopyAccentNeighborScanOppositeSide(1)
                 && !canopyAccentNeighborScanOppositeSide(2) && canopyAccentNeighborScanOppositeSide(3);
+            boolean neighborPassStateProfile=
+                GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND.length
+                    ==GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET*4
+                && canopyAccentNeighborFoundIndex(0,0)==0
+                && canopyAccentNeighborFoundIndex(0,1)==GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET
+                && canopyAccentNeighborFoundIndex(GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET-1,3)
+                    ==GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET*4-1
+                && canopyAccentNeighborFoundIndex(-1,0)==-1
+                && canopyAccentNeighborFoundIndex(0,-1)==-1
+                && canopyAccentNeighborFoundIndex(GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET,0)==-1
+                && canopyAccentNeighborFoundIndex(0,4)==-1
+                && canopyAccentNeighborFoundIndex(3,0)!=canopyAccentNeighborFoundIndex(3,1);
             int[] scannedNeighborX={-4,7};
             int[] scannedNeighborZ={3,-9};
             boolean neighborColumnDedupProfile=
@@ -4483,7 +4497,8 @@ public final class RiftClientState {
                 && cameraFacingOrderProfile
                 && leafSelected && leafSparse && nonAccentSurfacesRejected && leafHeightBounded
                 && adjacentScanProfile && oppositeSideScanProfile && secondRingScanProfile
-                && neighborScanBudgetProfile && neighborScanPassProfile && neighborColumnDedupProfile
+                && neighborScanBudgetProfile && neighborScanPassProfile && neighborPassStateProfile
+                && neighborColumnDedupProfile
                 && candidateDedupProfile && leafTopUpgradeProfile && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
@@ -4518,6 +4533,8 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET,
                 GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE,
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED passes=4 independent=true oppositeSideNotStarved=true loadedOnly=true radius=48");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_ACCENT_PROFILE_VERIFIED maxHeightAboveGround={} topLeafOnly=true exposedAirOrLiftedBush=true maxPlantLift={} loadedChunkOnly=true forceLoad=false heightmap=world_surface",
                 GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS);
@@ -4710,6 +4727,12 @@ public final class RiftClientState {
             return scans>=0 && scans<GROUND_CANOPY_ACCENT_NEIGHBOR_SCAN_BUDGET;
         }
 
+        private static int canopyAccentNeighborFoundIndex(int sample,int pass) {
+            if(sample<0 || sample>=GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET
+                || pass<0 || pass>=4) return -1;
+            return pass*GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET+sample;
+        }
+
         private static int canopyAccentNeighborScanDistance(int pass) {
             return pass>=0 && pass<4 ? (pass<2?1:2) : -1;
         }
@@ -4739,7 +4762,10 @@ public final class RiftClientState {
             GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_GROUND_Y[sample]=groundY;
             GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_ARM[sample]=arm;
             GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_SEGMENT[sample]=segment;
-            GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[sample]=false;
+            for(int pass=0;pass<4;pass++) {
+                int foundIndex=canopyAccentNeighborFoundIndex(sample,pass);
+                if(foundIndex>=0) GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[foundIndex]=false;
+            }
         }
 
         private static int findCanopyAccentCandidateIndex(int blockX,int blockZ,
@@ -4967,7 +4993,9 @@ public final class RiftClientState {
                 if(distance<1) continue;
                 for(int offset=0;offset<sampleCount;offset++) {
                     int sample=canopyAccentCandidateIndex(start,offset,sampleCount);
-                    if(sample<0 || GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[sample]) continue;
+                    if(sample<0) continue;
+                    int foundIndex=canopyAccentNeighborFoundIndex(sample,pass);
+                    if(foundIndex<0 || GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[foundIndex]) continue;
                     if(groundCanopyAccentCandidateCount>=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET)
                         break scanPasses;
                     int blockX=GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_X[sample];
@@ -5029,7 +5057,7 @@ public final class RiftClientState {
                         groundCanopyAccentCandidateCount,GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z);
                     if(candidate>=0 && canopyAccentCandidateTouchesMesh(neighborX,
                             neighborZ,GROUND_CANOPY_ACCENT_GROUND_Y[candidate],segments)) {
-                        GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[sample]=true;
+                        GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[foundIndex]=true;
                         if(pass>0) groundCanopyAccentFallbackHits++;
                         if(distance==2) groundCanopyAccentDiagonalHits++;
                     } else if(candidate>=candidatesBefore) {
