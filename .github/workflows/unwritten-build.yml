@@ -136,6 +136,8 @@ jobs:
             'unwritten_ci_roundtrip' \
             'execute in unwritten:help run forceload add 80 80 127 127' \
             'execute in unwritten:sacrifice run forceload add 80 80 127 127' \
+            'execute in unwritten:help run forceload add 144 144 175 175' \
+            'execute in unwritten:sacrifice run forceload add 144 144 175 175' \
             'unwritten_ci_jigsaws_prepare' \
             'execute in unwritten:help run place jigsaw unwritten:archive unwritten:archive_start 1 104 300 104' \
             'execute in unwritten:sacrifice run place jigsaw unwritten:crypt unwritten:crypt_start 1 104 236 104' \
