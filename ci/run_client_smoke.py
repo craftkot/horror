@@ -5850,7 +5850,7 @@ def capture_test_world():
             visual_profile_match=re.search(
                 r"BLACK_FREQUENCY_GROUND_MESH_VISUAL_PROFILE_VERIFIED glowScale=([-+0-9.eE]+) coreScale=([-+0-9.eE]+) edgeOffsetScale=([-+0-9.eE]+) edgeHalfWidth=([-+0-9.eE]+) pulseMin=([-+0-9.eE]+) pulseMax=([-+0-9.eE]+) coreInsideEdgeBand=(true|false)",
                 final_log)
-            expected_visual_profile=(6.25,1.5,2.6,.025,.045,.074)
+            expected_visual_profile=(6.25,1.5,2.8,.035,.045,.074)
             glow_width_bounds=re.search(
                 r"BLACK_FREQUENCY_GROUND_MESH_GLOW_WIDTH_BOUNDS_VERIFIED min=([-+0-9.eE]+) max=([-+0-9.eE]+) halfBlockLimit=0.5 bounded=true",
                 final_log)
@@ -5872,13 +5872,13 @@ def capture_test_world():
             slope_width_match=re.search(
                 r"BLACK_FREQUENCY_GROUND_MESH_SLOPE_WIDTH_PROFILE_VERIFIED reduction=([-+0-9.eE]+) flat=([-+0-9.eE]+) halfGrade=([-+0-9.eE]+) maxGrade=([-+0-9.eE]+) overGrade=([-+0-9.eE]+) minPulseHalfWidth=([-+0-9.eE]+) minEdgeHalfWidth=([-+0-9.eE]+) maxEdgeHalfWidth=([-+0-9.eE]+) minCoreEdgeGap=([-+0-9.eE]+) bounded=true monotonic=true cachedPerSegment=true invalidNeutral=true coreSeparated=true",
                 final_log)
-            expected_slope_width=(.15,1.0,.925,.85,.85,.03825,.0129222972972973,.025,.00782067770270272)
+            expected_slope_width=(.15,1.0,.925,.85,.85,.03825,.01809121621621622,.035,.01043945878378379)
             if (not slope_width_match
                     or any(not math.isclose(float(slope_width_match.group(i)),expected_slope_width[i-1],
                                              rel_tol=0.0,abs_tol=1.0e-9)
                            for i in range(1,10))
                     or "GROUND_SLOPE_WIDTH_REDUCTION=.15D;" not in camera_source
-                    or "GROUND_EDGE_HALF_WIDTH=.025D;" not in camera_source
+                    or "GROUND_EDGE_HALF_WIDTH=.035D;" not in camera_source
                     or "private static double groundSlopeWidthScale(GroundPoint a,GroundPoint b)" not in camera_source
                     or "private static double groundEdgeHalfWidth(double halfWidth)" not in camera_source
                     or "double coreSkewA,double coreSkewB,double slopeWidthScale)" not in camera_source
@@ -5902,8 +5902,8 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: visible cliff-end taper or non-finite input guards were not verified",flush=True)
                 return False
             edge_width_profiles = {
-                "GROUND_EDGE_HALF_WIDTH=.025D;": {
-                    "embedded": (.28125,.4625,.0447525,.0996912972972973,.155733,.1708632,.0151302,.005,.010,.011,.015),
+                "GROUND_EDGE_HALF_WIDTH=.035D;": {
+                    "embedded": (.28125,.4625,.0447525,.1024482162162162,.155733,.1759296,.0201966,.005,.010,.011,.015),
                 },
             }
             edge_width_profile = next(
@@ -5913,7 +5913,7 @@ def capture_test_world():
             )
             if ("GROUND_GLOW_WIDTH_SCALE=6.25D;" not in camera_source
                     or "GROUND_CORE_WIDTH_SCALE=1.5D;" not in camera_source
-                    or "GROUND_EDGE_OFFSET_SCALE=2.6D;" not in camera_source
+                    or "GROUND_EDGE_OFFSET_SCALE=2.8D;" not in camera_source
                     or "GROUND_EDGE_OFFSET_SKEW_SCALE=.12D;" not in camera_source
                     or "GROUND_CORE_SKEW_AMPLITUDE=.15D;" not in camera_source
                     or edge_width_profile is None
