@@ -1,6 +1,7 @@
 package dev.unwritten;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.logging.LogUtils;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -54,6 +55,26 @@ final class DedicatedStoryIntegration {
                 prepareJigsaw(ctx.getSource().getServer(),"sacrifice",236);
                 return 1;
             }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_natural_verify")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .then(Commands.argument("x",IntegerArgumentType.integer(-29999900,29999900))
+                .then(Commands.argument("z",IntegerArgumentType.integer(-29999900,29999900))
+                    .executes(ctx -> {
+                        var level=ctx.getSource().getLevel();
+                        String dim=level.dimension().identifier().toString();
+                        check(dim.equals("unwritten:help")||dim.equals("unwritten:sacrifice"),"Natural verification needs a story dimension");
+                        int x=IntegerArgumentType.getInteger(ctx,"x"),z=IntegerArgumentType.getInteger(ctx,"z");
+                        boolean help=dim.equals("unwritten:help");
+                        for(int cx=(x-20)>>4;cx<=(x+20)>>4;cx++)
+                            for(int cz=(z-20)>>4;cz<=(z+20)>>4;cz++)level.getChunk(cx,cz);
+                        verifyJigsawAt(ctx.getSource().getServer(),help?"help":"sacrifice",-1,
+                            help?Blocks.CHISELED_QUARTZ_BLOCK:Blocks.GILDED_BLACKSTONE,
+                            help?Blocks.LODESTONE:Blocks.CHISELED_NETHER_BRICKS,x,z,true);
+                        String result="UNWRITTEN_NATURAL_OK: "+(help?"help":"sacrifice")+" "+x+","+z;
+                        LogUtils.getLogger().info(result);
+                        ctx.getSource().sendSuccess(()->Component.literal(result),false);
+                        return 1;
+                    }))));
         event.getDispatcher().register(Commands.literal("unwritten_ci_structures_verify")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
@@ -91,6 +112,9 @@ final class DedicatedStoryIntegration {
         verifyJigsawAt(server,name,y,main,annex,104,104);
     }
     private static void verifyJigsawAt(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex,int centerX,int centerZ){
+        verifyJigsawAt(server,name,y,main,annex,centerX,centerZ,false);
+    }
+    private static void verifyJigsawAt(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex,int centerX,int centerZ,boolean natural){
         var level=storyLevel(server,name);
         var mainMarkers=new ArrayList<BlockPos>();var annexMarkers=new ArrayList<BlockPos>();
         int minY=y<0?level.getMinY():y-2;
@@ -101,10 +125,23 @@ final class DedicatedStoryIntegration {
             if(state.is(main))mainMarkers.add(p);
             if(state.is(annex))annexMarkers.add(p);
         }
-        check(mainMarkers.size()==1&&annexMarkers.size()==1,"Both native jigsaw pieces must place exactly once in "+name);
-        var a=mainMarkers.getFirst();var b=annexMarkers.getFirst();
-        check(a.getY()==b.getY()&&Math.abs(a.getX()-b.getX())+Math.abs(a.getZ()-b.getZ())==7,
-            "Native jigsaw pieces must connect across a shared doorway in "+name+": "+a+" / "+b);
+        if(!natural)check(mainMarkers.size()==1&&annexMarkers.size()==1,"Both native jigsaw pieces must place exactly once in "+name);
+        var floor=name.equals("help")?Blocks.POLISHED_DEEPSLATE:Blocks.POLISHED_BLACKSTONE_BRICKS;
+        for(var a:mainMarkers)for(var b:annexMarkers){
+            int dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ();
+            if(a.getY()!=b.getY()||!((Math.abs(dx)==7&&dz==0)||(Math.abs(dz)==7&&dx==0)))continue;
+            if(!level.getBlockState(a.below()).is(floor)||!level.getBlockState(b.below()).is(floor))continue;
+            int sx=Integer.signum(dx),sz=Integer.signum(dz);
+            boolean open=true;
+            for(int step=1;step<=6;step++){
+                BlockPos door=a.offset(sx*step,0,sz*step);
+                if(!level.getBlockState(door).isAir()||!level.getBlockState(door.above()).isAir()
+                    ||!level.getBlockState(door.below()).isSolidRender()){open=false;break;}
+            }
+            if(open)return;
+        }
+        throw new IllegalStateException("No connected walkable native jigsaw pair in "+name+" near "+centerX+","+centerZ+
+            "; main="+mainMarkers.size()+" annex="+annexMarkers.size());
     }
 
     private static void run(MinecraftServer server, DimensionReturnManager returns,
