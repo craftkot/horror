@@ -73,7 +73,7 @@ final class PresenceSequences {
  }
  private static void send(ServerPlayer p,Vec3 point,PresenceSequencePolicy.Sound sound,float volume,float pitch){
   String name=switch(sound){case KNOCK->"block.wood.hit";case BREAK->"block.stone.break";case STEP->"block.stone.step";case BREATH->"entity.player.breath";case HUSH->"ambient.cave";};
-  SoundEvent event=BuiltInRegistries.SOUND_EVENT.getValue(Identifier.withDefaultNamespace(name));
+  SoundEvent event=sound==PresenceSequencePolicy.Sound.HUSH?StorySounds.REVEAL.get():BuiltInRegistries.SOUND_EVENT.getValue(Identifier.withDefaultNamespace(name));
   if(event==null)return;
   p.connection.send(new ClientboundSoundPacket(Holder.direct(event),SoundSource.AMBIENT,point.x,point.y,point.z,volume,pitch,p.getRandom().nextLong()));
  }

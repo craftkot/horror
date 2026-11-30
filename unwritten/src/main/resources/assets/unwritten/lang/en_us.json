@@ -63,5 +63,6 @@
   "event.unwritten.presence.5": "I thought I saw someone.",
   "event.unwritten.presence.6": "The world feels smaller today.",
   "event.unwritten.presence.7": "Something is listening.",
-  "event.unwritten.presence.too_late": "Too late."
+  "event.unwritten.presence.too_late": "Too late.",
+  "subtitles.unwritten.stalker.reveal": "Something reveals itself"
 }

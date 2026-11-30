@@ -63,5 +63,6 @@
   "event.unwritten.presence.5": "Мне показалось, что там кто-то был.",
   "event.unwritten.presence.6": "Сегодня мир кажется меньше.",
   "event.unwritten.presence.7": "Что-то прислушивается.",
-  "event.unwritten.presence.too_late": "Слишком поздно."
+  "event.unwritten.presence.too_late": "Слишком поздно.",
+  "subtitles.unwritten.stalker.reveal": "Нечто раскрывает себя"
 }

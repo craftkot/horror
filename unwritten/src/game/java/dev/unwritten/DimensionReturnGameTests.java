@@ -26,6 +26,7 @@ public final class DimensionReturnGameTests {
             helper.assertTrue(stalker != null, "Stalker entity type must spawn");
             helper.assertTrue(stalker.getMaxHealth() >= 24.0, "Stalker attributes must be registered");
             helper.assertTrue(!stalker.shouldBeSaved(), "Story Stalker must remain transient");
+            helper.assertTrue(StorySounds.REVEAL.get()!=null, "Original Stalker sound must be registered");
             helper.succeed();
         });
     }

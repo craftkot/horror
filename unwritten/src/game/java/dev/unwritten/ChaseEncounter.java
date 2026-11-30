@@ -29,6 +29,9 @@ final class ChaseEncounter {
   if(!level.addFreshEntity(mob)){owners.remove(mob.getUUID());return false;}
   active.put(p.getUUID(),new Chase(p,mob,0,0,p.position(),p.position(),ChasePolicy.Mode.LAST_KNOWN));
   if(mob.getSensing().hasLineOfSight(p))mob.setTarget(p);
+  p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+    net.minecraft.core.Holder.direct(StorySounds.REVEAL.get()),net.minecraft.sounds.SoundSource.HOSTILE,
+    point.x,point.y+1,point.z,.75f,.95f,p.getRandom().nextLong()));
   return true;
  }
  void tick(List<ServerPlayer> players){

@@ -67,6 +67,12 @@ jobs:
               biome_name = "help" if name.startswith("help") else "sacrifice"
               biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())
               assert f"unwritten:{name}" not in biome["features"][10]
+          assets = Path("unwritten/src/main/resources/assets/unwritten")
+          sounds = json.loads((assets / "sounds.json").read_text())
+          assert sounds["stalker.reveal"]["sounds"] == ["unwritten:stalker_reveal"]
+          audio = (assets / "sounds/stalker_reveal.ogg").read_bytes()
+          assert audio[:4] == b"OggS" and b"vorbis" in audio
+          assert len(audio) == 3651
           print("Both custom biome/noise/material-rule stacks, spawn overlays and the Sacrifice spawn platform are structurally valid.")
           PY
       - run: |

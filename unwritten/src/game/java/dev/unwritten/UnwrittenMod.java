@@ -71,6 +71,7 @@ public final class UnwrittenMod {
         }
         WorldgenFeatureRegistry.register(modBus);
         StalkerEntityRegistry.register(modBus);
+        StorySounds.register(modBus);
         modBus.addListener(SocialPayload::register);
         modBus.addListener(TabPayload::register);
         modBus.addListener(SkinPayload::register);

@@ -1,0 +1,8 @@
+{
+  "stalker.reveal": {
+    "subtitle": "subtitles.unwritten.stalker.reveal",
+    "sounds": [
+      "unwritten:stalker_reveal"
+    ]
+  }
+}
