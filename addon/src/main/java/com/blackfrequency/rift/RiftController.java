@@ -2206,7 +2206,7 @@ public final class RiftController {
             || !level.getWorldBorder().isWithinBounds(headroom)
             || !Double.isFinite(player.position().distanceToSqr(lower.getCenter()))
             || player.position().distanceToSqr(lower.getCenter())>64.0D) return 0;
-        if(!isFissureGroundSupport(level.getBlockState(support),level,support)) return 0;
+        if(!isFissureGroundSupport(level.getBlockState(support))) return 0;
         BlockState lowerBefore=level.getBlockState(lower);
         BlockState upperBefore=level.getBlockState(upper);
         if(!isFissureCanopyFixtureCellClearable(lowerBefore,level,lower)
