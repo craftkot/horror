@@ -184,6 +184,7 @@ public final class DimensionReturnGameTests {
             assertBlock(level,site,0,1,0,Blocks.CHISELED_STONE_BRICKS,"Memorial marker");
             assertBlock(level,site,0,2,0,Blocks.SOUL_LANTERN,"Memorial lantern");
             helper.assertTrue(countFeatureBlocks(level,origin)>=35,"Distinct memorial geometry");
+            helper.assertTrue(LandmarkLore.recognizes(level,site.above(),PlayerHistory.Landmark.MEMORIAL),"Memorial lore marker recognized");
             helper.assertTrue(!ShrineTrials.intact(level,site.above(),ShrineTrialPolicy.Kind.HELP),"Memorial is not a shrine");
             helper.succeed();
         });
@@ -201,6 +202,7 @@ public final class DimensionReturnGameTests {
             assertAir(level,site,0,1,0,"Gate passage");
             assertAir(level,site,0,2,0,"Gate headroom");
             helper.assertTrue(countFeatureBlocks(level,origin)>=35,"Distinct gate geometry");
+            helper.assertTrue(LandmarkLore.recognizes(level,site.offset(2,1,0),PlayerHistory.Landmark.GATE)||LandmarkLore.recognizes(level,site.offset(0,1,2),PlayerHistory.Landmark.GATE),"Gate lore marker recognized");
             helper.succeed();
         });
     }

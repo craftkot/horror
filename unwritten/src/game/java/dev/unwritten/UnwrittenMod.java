@@ -52,6 +52,7 @@ public final class UnwrittenMod {
     private final DimensionTravelManager dimensions = new DimensionTravelManager(returns,storyTickets);
     private final NarrativeEvents narrative = new NarrativeEvents(dimensions);
     private final ShrineTrials shrineTrials = new ShrineTrials(returns,this::session);
+    private final LandmarkLore landmarkLore = new LandmarkLore(this::session,this::save);
     private final MemoryHaunts memoryHaunts = new MemoryHaunts();
     private final PresenceSequences presenceSequences = new PresenceSequences();
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
@@ -63,7 +64,7 @@ public final class UnwrittenMod {
             if (!net.neoforged.fml.loading.FMLEnvironment.isProduction()
                     && Boolean.getBoolean("unwritten.storyIntegrationTest")) {
                 NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
-                    DedicatedStoryIntegration.register(event, returns, dimensions, shrineTrials, chases, this::session));
+                    DedicatedStoryIntegration.register(event, returns, dimensions, shrineTrials, landmarkLore, chases, this::session));
                 LogUtils.getLogger().info("Unwritten: dedicated story integration command enabled.");
             }
         } else {
@@ -82,6 +83,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(dimensions::onLogout);
         NeoForge.EVENT_BUS.addListener(narrative::onLogout);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,shrineTrials::onInteract);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,landmarkLore::onInteract);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,returns::onTravel);
         NeoForge.EVENT_BUS.addListener(returns::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(returns::onLogin);

@@ -38,19 +38,19 @@ import org.jspecify.annotations.Nullable;
  */
 final class DedicatedStoryIntegration {
     static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
-                         DimensionTravelManager travel, ShrineTrials trials, ChaseEncounter chases,
+                         DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, ChaseEncounter chases,
                          Function<ServerPlayer,PlayerStateStore.State> state) {
         event.getDispatcher().register(Commands.literal("unwritten_ci_roundtrip")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
-                run(ctx.getSource().getServer(), returns, travel, trials, chases, state);
+                run(ctx.getSource().getServer(), returns, travel, trials, lore, chases, state);
                 ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
                 return 1;
             }));
     }
 
     private static void run(MinecraftServer server, DimensionReturnManager returns,
-                            DimensionTravelManager travel, ShrineTrials trials, ChaseEncounter chases,
+                            DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, ChaseEncounter chases,
                             Function<ServerPlayer,PlayerStateStore.State> state) {
         ServerLevel overworld = server.overworld();
         ServerLevel nether = server.getLevel(Level.NETHER);
@@ -111,6 +111,27 @@ final class DedicatedStoryIntegration {
             // The same server now exercises the new optional shrine-based route home.
             enter(travel,first,"help",help);
             enter(travel,second,"sacrifice",sacrifice);
+            BlockPos memorial=landmarkFixture(help,true);
+            BlockPos gate=landmarkFixture(sacrifice,false);
+            position(first,memorial.offset(0,0,1),0,0);
+            position(second,gate.offset(0,0,1),0,0);
+            check(lore.discover(first,memorial),"Help landmark discovery");
+            check(lore.discover(first,memorial.above()),"Repeat interaction is harmless");
+            check(lore.discover(second,gate),"Sacrifice landmark discovery");
+            check(state.apply(first).history().discovered(PlayerHistory.Landmark.MEMORIAL)
+              &&!state.apply(first).history().discovered(PlayerHistory.Landmark.GATE),"First player only knows memorial");
+            check(state.apply(second).history().discovered(PlayerHistory.Landmark.GATE)
+              &&!state.apply(second).history().discovered(PlayerHistory.Landmark.MEMORIAL),"Second player only knows gate");
+            enter(travel,first,"sacrifice",sacrifice);
+            position(first,gate.offset(0,0,-1),0,0);
+            check(lore.discover(first,gate)&&state.apply(first).history().allLandmarks(),"Both clues connect for one player");
+            try{
+                var persisted=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),first.getUUID(),1L);
+                check(persisted.history().allLandmarks(),"Clues persisted immediately");
+            }catch(java.io.IOException e){throw new IllegalStateException(e);}
+            enter(travel,first,"help",help);
+            LogUtils.getLogger().info("UNWRITTEN_LANDMARK_LORE_OK: two dimensions, independent persistent discoveries");
+
             BlockPos helpMarker=trialFixture(help,true);
             BlockPos sacrificeMarker=trialFixture(sacrifice,false);
             position(first,helpMarker.offset(0,0,-1),0,0);
@@ -252,6 +273,24 @@ final class DedicatedStoryIntegration {
             for(int dy=0;dy<=3;dy++)level.setBlock(origin.offset(dx,dy,dz),Blocks.AIR.defaultBlockState(),3);
         }
         return origin;
+    }
+
+    private static BlockPos landmarkFixture(ServerLevel level,boolean help) {
+        int chunk=4,offset=chunk*16;
+        level.getChunk(chunk,chunk);
+        int y=level.getMaxY()-16;
+        for(int x=offset+1;x<=offset+14;x++)for(int z=offset+1;z<=offset+14;z++){
+            level.setBlock(new BlockPos(x,y-1,z),Blocks.STONE.defaultBlockState(),3);
+            for(int dy=y;!level.isOutsideBuildHeight(dy);dy++)
+                level.setBlock(new BlockPos(x,dy,z),Blocks.AIR.defaultBlockState(),3);
+        }
+        var feature=help?new StoryShrineFeatures.HelpMemorial():new StoryShrineFeatures.SacrificeGate();
+        check(feature.place(level,level.getChunkSource().getGenerator(),net.minecraft.util.RandomSource.create(71L),new BlockPos(offset+8,y,offset+8)),"generate new landmark");
+        BlockPos center=new BlockPos(offset+6,y+1,offset+6);
+        if(help)return center;
+        for(BlockPos pos:List.of(center.offset(2,0,0),center.offset(0,0,2)))
+            if(LandmarkLore.recognizes(level,pos,PlayerHistory.Landmark.GATE))return pos;
+        throw new IllegalStateException("Gate clue marker missing");
     }
 
     private static BlockPos trialFixture(ServerLevel level,boolean help) {

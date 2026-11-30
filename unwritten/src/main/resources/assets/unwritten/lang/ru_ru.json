@@ -64,5 +64,8 @@
   "event.unwritten.presence.6": "Сегодня мир кажется меньше.",
   "event.unwritten.presence.7": "Что-то прислушивается.",
   "event.unwritten.presence.too_late": "Слишком поздно.",
-  "subtitles.unwritten.stalker.reveal": "Нечто раскрывает себя"
+  "subtitles.unwritten.stalker.reveal": "Нечто раскрывает себя",
+  "event.unwritten.lore.memorial": "Камень помнит имя, которого больше не знает мир. Последний свет унесли через врата.",
+  "event.unwritten.lore.gate": "Врата запечатали с этой стороны. Тот, кто закрыл их, боялся того, что шло за ним.",
+  "event.unwritten.lore.connection": "Мемориал и врата помнят одну и ту же утрату. Кто-то стёр дорогу, а не путника."
 }

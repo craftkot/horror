@@ -64,5 +64,8 @@
   "event.unwritten.presence.6": "The world feels smaller today.",
   "event.unwritten.presence.7": "Something is listening.",
   "event.unwritten.presence.too_late": "Too late.",
-  "subtitles.unwritten.stalker.reveal": "Something reveals itself"
+  "subtitles.unwritten.stalker.reveal": "Something reveals itself",
+  "event.unwritten.lore.memorial": "The stone remembers a name that the world no longer knows. The last light was carried through a gate.",
+  "event.unwritten.lore.gate": "The gate was sealed from this side. The one who closed it was afraid of what followed him.",
+  "event.unwritten.lore.connection": "The memorial and the gate remember the same absence. Someone erased the path, not the traveller."
 }

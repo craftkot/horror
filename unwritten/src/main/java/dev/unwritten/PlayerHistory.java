@@ -29,6 +29,11 @@ public final class PlayerHistory {
  private Bed bed;
  private ReturnAnchor returnAnchor;
  private MemoryTrail trail=new MemoryTrail();
+ public enum Landmark { MEMORIAL, GATE }
+ private final EnumSet<Landmark> landmarks=EnumSet.noneOf(Landmark.class);
+ public boolean discover(Landmark landmark){return landmarks.add(Objects.requireNonNull(landmark));}
+ public boolean discovered(Landmark landmark){return landmarks.contains(landmark);}
+ public boolean allLandmarks(){return landmarks.size()==Landmark.values().length;}
  MemoryTrail trail(){return trail;}
  public void rememberBed(Bed value){bed=Objects.requireNonNull(value);}
  public Optional<Bed> bed(){return Optional.ofNullable(bed);}
@@ -56,7 +61,7 @@ public final class PlayerHistory {
  public int familiarity(Area area){return visits.getOrDefault(area,0);}
  public int dwell(){return dwell;}
  public void write(DataOutput out)throws IOException{
-  out.writeInt(4);out.writeInt(visits.size());
+  out.writeInt(5);out.writeInt(visits.size());
   for(var e:visits.entrySet()){out.writeUTF(e.getKey().dimension());out.writeInt(e.getKey().x());out.writeInt(e.getKey().z());out.writeInt(e.getValue());}
   out.writeBoolean(bed!=null);
   if(bed!=null){out.writeUTF(bed.dimension());out.writeInt(bed.x());out.writeInt(bed.y());out.writeInt(bed.z());}
@@ -66,9 +71,10 @@ public final class PlayerHistory {
    out.writeFloat(returnAnchor.yaw());out.writeFloat(returnAnchor.pitch());
   }
   trail.write(out);
+  out.writeByte((discovered(Landmark.MEMORIAL)?1:0)|(discovered(Landmark.GATE)?2:0));
  }
  public static PlayerHistory read(DataInput in)throws IOException{
-  int version=in.readInt();if(version<1||version>4)throw new IOException("Unknown history version");
+  int version=in.readInt();if(version<1||version>5)throw new IOException("Unknown history version");
   int count=in.readInt();if(count<0||count>256)throw new IOException("Invalid history size");
   var h=new PlayerHistory();
   for(int i=0;i<count;i++){var a=new Area(in.readUTF(),in.readInt(),in.readInt());int v=in.readInt();if(v<1||v>10000)throw new IOException("Invalid visits");h.visits.put(a,v);}
@@ -79,6 +85,7 @@ public final class PlayerHistory {
    }catch(IllegalArgumentException ex){throw new IOException("Invalid return anchor",ex);}
   }
   if(version>=4)h.trail=MemoryTrail.read(in);
+  if(version>=5){int bits=in.readUnsignedByte();if(bits>3)throw new IOException("Invalid landmark flags");if((bits&1)!=0)h.discover(Landmark.MEMORIAL);if((bits&2)!=0)h.discover(Landmark.GATE);}
   return h;
  }
 }
