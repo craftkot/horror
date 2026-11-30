@@ -1528,7 +1528,7 @@ def verify_restoration_particle_source():
         if adjacent_plant_start>=0 and adjacent_plant_end>adjacent_plant_start else "")
     neighbor_fallback_start=client_source.find("private static int canopyAccentNeighborFallbackResult(")
     neighbor_fallback_end=client_source.find(
-        "\\n        private static int queueAdjacentExposedLeafCanopyAccent",neighbor_fallback_start+1)
+        "\n        private static int queueAdjacentExposedLeafCanopyAccent",neighbor_fallback_start+1)
     neighbor_fallback_body=(client_source[neighbor_fallback_start:neighbor_fallback_end]
         if neighbor_fallback_start>=0 and neighbor_fallback_end>neighbor_fallback_start else "")
     neighbor_scan_start=client_source.find("private static void scanCanopyAccentNeighborSamples(")
