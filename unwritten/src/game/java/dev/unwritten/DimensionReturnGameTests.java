@@ -42,6 +42,7 @@ public final class DimensionReturnGameTests {
             int blocks = countFeatureBlocks(level, origin);
             helper.assertTrue(blocks >= 150, "Help shrine must generate its connected multi-room layout");
             BlockPos site = featureSite(origin);
+            helper.assertTrue(ShrineTrials.intact(level,site.above(),ShrineTrialPolicy.Kind.HELP), "Generated Help shrine must support the trial");
             assertBlock(level, site, 0, 1, 0, Blocks.CHISELED_DEEPSLATE, "Help shrine central marker");
             assertBlock(level, site, 0, 2, 0, Blocks.SOUL_LANTERN, "Help shrine central light");
             assertBlock(level, site, -1, 1, -1, Blocks.COBBLED_DEEPSLATE, "Help shrine west divider");
@@ -65,6 +66,7 @@ public final class DimensionReturnGameTests {
             int blocks = countFeatureBlocks(level, origin);
             helper.assertTrue(blocks >= 140, "Sacrifice shrine must generate its ritual court and pylons");
             BlockPos site = featureSite(origin);
+            helper.assertTrue(ShrineTrials.intact(level,site.above(),ShrineTrialPolicy.Kind.SACRIFICE), "Generated Sacrifice shrine must support the trial");
             assertBlock(level, site, 0, 1, 0, Blocks.CRYING_OBSIDIAN, "Sacrifice altar core");
             assertBlock(level, site, 0, 2, 0, Blocks.SOUL_LANTERN, "Sacrifice altar flame");
             assertBlock(level, site, 1, 0, 1, Blocks.MAGMA_BLOCK, "Sacrifice inner ritual ring");

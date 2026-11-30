@@ -40,5 +40,16 @@
   "event.unwritten.dimension.unsafe": "Не удалось найти безопасное место для появления. Переход отменён.",
   "event.unwritten.dimension.failed": "Измерение отвергло переход. Ты остался на прежнем месте.",
   "event.unwritten.dimension.timeout": "Область перехода не загрузилась вовремя. Попробуй позже.",
-  "entity.unwritten.stalker": "Сталкер"
+  "entity.unwritten.stalker": "Сталкер",
+  "event.unwritten.trial.no_anchor": "Фонарь холоден. Он не помнит дороги домой.",
+  "event.unwritten.trial.interrupted": "Шёпот стихает. Фонарь можно пробудить снова.",
+  "event.unwritten.trial.help.start": "<Бог> Оставайся у фонаря. Я ещё помню дорогу назад.",
+  "event.unwritten.trial.help.1": "<Бог> Я помню твои шаги.",
+  "event.unwritten.trial.help.2": "<Бог> Не иди за другим светом.",
+  "event.unwritten.trial.help.complete": "<Бог> Сейчас. Пока он не заметил.",
+  "event.unwritten.trial.sacrifice.start": "Алтарь отвечает. Оставайся во дворе, пока голоса не стихнут.",
+  "event.unwritten.trial.sacrifice.1": "Тебя ждали.",
+  "event.unwritten.trial.sacrifice.2": "Одна из теней не твоя.",
+  "event.unwritten.trial.sacrifice.3": "Не принимай тишину за милосердие.",
+  "event.unwritten.trial.sacrifice.complete": "Алтарь отпускает тебя. Твоя дорога ещё существует."
 }

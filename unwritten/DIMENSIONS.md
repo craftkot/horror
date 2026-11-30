@@ -25,3 +25,6 @@ The mod contributes two data-pack dimensions and verifies both are available on 
 
 ## Structure implementation boundary
 The jigsaw pools currently contain one feature-pool element per landmark. Each custom feature builds a connected multi-room compound inside one chunk, with seeded material variants. They do not yet use hand-authored NBT structure templates or multi-piece jigsaw connections. The features place only into bounded, flat, air-clear sites and roll back partial placements if a block cannot be placed. Player-triggered Help corridors and Sacrifice altars use a disk-backed write-ahead journal; startup recovery removes only matching blocks from an interrupted placement and preserves unrelated edits.
+
+## Shrine trials
+Interact with the central marker or its lantern using an empty main hand. Help offers a 12-second sequence; Sacrifice a 20-second sequence with a threatening apparition opportunity. Stay within 14 blocks; moving away, breaking the shrine, dying or leaving cancels the trial, with no item loss or world writes. Successful completion requests safe return to the existing saved anchor; `/unwritten return` remains a fallback. Only generated-shrine geometry in the two custom dimensions qualifies. The trial is optional and per player.
