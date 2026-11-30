@@ -132,6 +132,44 @@ public final class DimensionReturnGameTests {
         });
     }
 
+    @GameTest(timeoutTicks = 200)
+    @EmptyTemplate("16x100x16")
+    @TestHolder(value = "return_manager_restores_mock_player", description = "Return manager rejects obstruction and restores the server-side player", enabledByDefault = true)
+    static void returnManagerRestoresMockPlayer(DynamicTest test) {
+        test.onGameTest(helper -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos origin = featureSite(prepareFlatFeatureSite(helper, level));
+            var player = helper.makeTickingMockServerPlayerInLevel(net.minecraft.world.level.GameType.SURVIVAL);
+            player.setPos(origin.getX()+6.5, origin.getY(), origin.getZ()+6.5);
+            var state = PlayerStateStore.fresh(97L);
+            var anchor = new PlayerHistory.ReturnAnchor(level.dimension().identifier().toString(),
+                    origin.getX()+.5, origin.getY(), origin.getZ()+.5, 37f, -12f);
+            helper.assertTrue(state.history().rememberReturnAnchor(anchor), "Test seeds a return anchor");
+            var manager = new DimensionReturnManager(p -> state, (id, value) -> {}, new StoryChunkTickets());
+            // Block every candidate in the return search without changing the saved anchor.
+            for (int dx=-4; dx<=4; dx++) for (int dz=-4; dz<=4; dz++) for (int dy=0; dy<=3; dy++)
+                level.setBlock(origin.offset(dx,dy,dz), Blocks.STONE.defaultBlockState(), 3);
+            try {
+                helper.assertTrue(manager.requestReturn(player,false)==0, "Entire obstructed landing must be rejected");
+                helper.assertTrue(state.history().returnAnchor().filter(anchor::equals).isPresent(),
+                        "Rejected return must preserve the exact anchor");
+                helper.assertTrue(player.distanceToSqr(origin.getX()+6.5,origin.getY(),origin.getZ()+6.5)<.01,
+                        "Rejected return must not move the player");
+                for (int dx=-4; dx<=4; dx++) for (int dz=-4; dz<=4; dz++) for (int dy=0; dy<=3; dy++)
+                    level.setBlock(origin.offset(dx,dy,dz), Blocks.AIR.defaultBlockState(), 3);
+                helper.assertTrue(manager.requestReturn(player,false)>0, "Unobstructed return must succeed");
+                helper.assertTrue(player.level()==level && player.distanceToSqr(anchor.x(),anchor.y(),anchor.z())<.01,
+                        "Server player must return to the exact saved position");
+                helper.assertTrue(Math.abs(player.getYRot()-anchor.yaw())<.01f
+                        && Math.abs(player.getXRot()-anchor.pitch())<.01f, "Saved rotation must be restored");
+                helper.assertTrue(state.history().returnAnchor().isEmpty(), "Successful return consumes only its anchor");
+            } finally {
+                manager.clear();
+            }
+            helper.succeed();
+        });
+    }
+
     private static BlockPos prepareFlatFeatureSite(GameTestHelper helper, ServerLevel level) {
         BlockPos origin = helper.absolutePos(new BlockPos(8, 80, 8));
         int chunkX = origin.getX() >> 4;

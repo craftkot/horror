@@ -129,12 +129,12 @@ jobs:
           mkdir -p unwritten/run/gameTestServer
           printf 'eula=true\n' > unwritten/run/gameTestServer/eula.txt
           gradle -p unwritten runGameTestServer --no-daemon 2>&1 | tee /tmp/unwritten-gametests.log
-          grep -Fq 'Found 5 tests:' /tmp/unwritten-gametests.log
-          for test_name in sacrifice_shrine_builds_ritual_court help_shrine_builds_connected_rooms shrine_refuses_to_replace_obstructed_terrain stalker_is_registered_and_transient story_landing_rejects_hazards; do
+          grep -Fq 'Found 6 tests:' /tmp/unwritten-gametests.log
+          for test_name in sacrifice_shrine_builds_ritual_court help_shrine_builds_connected_rooms shrine_refuses_to_replace_obstructed_terrain stalker_is_registered_and_transient story_landing_rejects_hazards return_manager_restores_mock_player; do
             grep -Fq "$test_name" /tmp/unwritten-gametests.log
           done
-          grep -Fq '========= 6 GAME TESTS COMPLETE' /tmp/unwritten-gametests.log
-          grep -Fq 'All 6 required tests passed' /tmp/unwritten-gametests.log
+          grep -Fq '========= 7 GAME TESTS COMPLETE' /tmp/unwritten-gametests.log
+          grep -Fq 'All 7 required tests passed' /tmp/unwritten-gametests.log
       - uses: actions/upload-artifact@v4
         with:
           name: the-unwritten-alpha
