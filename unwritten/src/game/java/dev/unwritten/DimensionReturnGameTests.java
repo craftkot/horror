@@ -75,6 +75,35 @@ public final class DimensionReturnGameTests {
         });
     }
 
+    @GameTest(timeoutTicks = 200)
+    @EmptyTemplate("16x100x16")
+    @TestHolder(value = "shrine_refuses_to_replace_obstructed_terrain", description = "Shrine refuses to replace obstructed terrain", enabledByDefault = true)
+    static void shrineRefusesToReplaceObstructedTerrain(DynamicTest test) {
+        test.onGameTest(helper -> {
+            ServerLevel level = helper.getLevel();
+            BlockPos origin = prepareFlatFeatureSite(helper, level);
+            int chunkX = origin.getX() >> 4;
+            int chunkZ = origin.getZ() >> 4;
+            // Obstruct every possible 9x9 candidate footprint with source water.
+            // A feature must fail closed instead of clearing or replacing the water.
+            for (int x = (chunkX << 4) + 2; x <= (chunkX << 4) + 14; x++) {
+                for (int z = (chunkZ << 4) + 2; z <= (chunkZ << 4) + 14; z++) {
+                    level.setBlock(new BlockPos(x, origin.getY(), z), Blocks.WATER.defaultBlockState(), 3);
+                }
+            }
+            boolean placed = new StoryShrineFeatures.Help().place(
+                    level, level.getChunkSource().getGenerator(), RandomSource.create(113L), origin);
+            helper.assertTrue(!placed, "Shrine must refuse an obstructed footprint");
+            for (int x = (chunkX << 4) + 2; x <= (chunkX << 4) + 14; x++) {
+                for (int z = (chunkZ << 4) + 2; z <= (chunkZ << 4) + 14; z++) {
+                    helper.assertTrue(level.getBlockState(new BlockPos(x, origin.getY(), z)).is(Blocks.WATER),
+                            "Shrine placement must preserve pre-existing water at " + x + "," + z);
+                }
+            }
+            helper.succeed();
+        });
+    }
+
     private static BlockPos prepareFlatFeatureSite(GameTestHelper helper, ServerLevel level) {
         BlockPos origin = helper.absolutePos(new BlockPos(8, 80, 8));
         int chunkX = origin.getX() >> 4;
