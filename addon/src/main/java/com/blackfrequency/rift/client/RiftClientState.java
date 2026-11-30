@@ -942,6 +942,9 @@ public final class RiftClientState {
         // Reused scratch buffers keep spatially stratified sampling allocation-free on the render thread.
         private static final int[] GROUND_CANOPY_ACCENT_SPATIAL_ORDER=
             new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
+        // Stable partition scratch: stacked-plant motes get first claim on the existing eight-particle budget.
+        private static final int[] GROUND_CANOPY_ACCENT_SPATIAL_PRIORITY_SCRATCH=
+            new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         private static final boolean[] GROUND_CANOPY_ACCENT_SPATIAL_SELECTED=
             new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         private static final double[] GROUND_CANOPY_ACCENT_SPATIAL_NEAREST_DISTANCE_SQUARED=
@@ -3486,6 +3489,28 @@ public final class RiftClientState {
             return candidatesVisited>0 ? gameTime : lastAttemptTick;
         }
 
+        private static int prioritizeStackedPlantCanopyAccentCandidates(
+                int[] order,int orderedCount,int[] skippedPlants,boolean[] leafTop,int[] scratch) {
+            if(order==null || skippedPlants==null || leafTop==null || scratch==null
+                || orderedCount<0 || orderedCount>order.length || orderedCount>scratch.length) return -1;
+            int write=0;
+            for(int i=0;i<orderedCount;i++) {
+                int candidate=order[i];
+                if(candidate<0 || candidate>=skippedPlants.length || candidate>=leafTop.length)
+                    return -1;
+                int skipped=skippedPlants[candidate];
+                if(skipped<0 || skipped>GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS) return -1;
+                if(!leafTop[candidate] && skipped>0) scratch[write++]=candidate;
+            }
+            int prioritized=write;
+            for(int i=0;i<orderedCount;i++) {
+                int candidate=order[i];
+                if(leafTop[candidate] || skippedPlants[candidate]==0) scratch[write++]=candidate;
+            }
+            System.arraycopy(scratch,0,order,0,orderedCount);
+            return prioritized;
+        }
+
         private static int emitCanopyAccentCandidates(Level level,List<GroundSegment> segments,
                 int worldAnchorX,int worldAnchorZ,Vec3 camera) {
             groundCanopyAccentParticlesEmitted=0;
@@ -3513,6 +3538,10 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_SPATIAL_ARM_COUNTS,GROUND_CANOPY_ACCENT_SPATIAL_ARM_SELECTED_COUNTS,
                 cameraX,cameraY,cameraZ,cameraLook.x,cameraLook.y,cameraLook.z);
             if(orderedCount<=0) return 0;
+            int prioritizedStackedPlants=prioritizeStackedPlantCanopyAccentCandidates(
+                GROUND_CANOPY_ACCENT_SPATIAL_ORDER,orderedCount,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS,
+                GROUND_CANOPY_ACCENT_LEAF_TOP,GROUND_CANOPY_ACCENT_SPATIAL_PRIORITY_SCRATCH);
+            if(prioritizedStackedPlants<0) return 0;
             int visited=0;
             int leafEdgeOffsetsApplied=0;
             int leafEdgeFallbackAttempts=0;
@@ -3963,6 +3992,23 @@ public final class RiftClientState {
                 && !canUpgradeLeafTopCanopyAccentCandidate(upgradeLeafIndex,
                     GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET+1,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET,
                     upgradeCandidateLeafTop);
+            int[] stackedPriorityOrder={0,1,2,3,4,5};
+            int[] stackedPrioritySkipped={0,1,0,2,1,0};
+            boolean[] stackedPriorityLeafTop={true,false,false,false,true,false};
+            int[] stackedPriorityScratch=new int[stackedPriorityOrder.length];
+            int stackedPriorityCount=prioritizeStackedPlantCanopyAccentCandidates(
+                stackedPriorityOrder,stackedPriorityOrder.length,stackedPrioritySkipped,
+                stackedPriorityLeafTop,stackedPriorityScratch);
+            boolean stackedPlantPriorityProfile=stackedPriorityCount==2
+                && stackedPriorityOrder[0]==1 && stackedPriorityOrder[1]==3
+                && stackedPriorityOrder[2]==0 && stackedPriorityOrder[3]==2
+                && stackedPriorityOrder[4]==4 && stackedPriorityOrder[5]==5;
+            int[] invalidPriorityOrder={0};
+            int[] invalidPrioritySkipped={-1};
+            boolean invalidStackedPriorityRejected=
+                prioritizeStackedPlantCanopyAccentCandidates(invalidPriorityOrder,1,
+                    invalidPrioritySkipped,new boolean[]{false},new int[1])==-1
+                && invalidPriorityOrder[0]==0;
             double plantTop=canopyAccentParticleY(70,.8D);
             double invalidHeight=canopyAccentParticleY(70,Double.NaN);
             double excessiveHeight=canopyAccentParticleY(70,2.0D);
@@ -4534,7 +4580,8 @@ public final class RiftClientState {
                 && neighborScanBudgetProfile && neighborScanPassProfile && neighborPassStateProfile
                 && neighborColumnDedupProfile && neighborRetryPolicyProfile
                 && neighborFallbackPrecedenceProfile
-                && candidateDedupProfile && leafTopUpgradeProfile && heightmapPrefilterProfile
+                && candidateDedupProfile && leafTopUpgradeProfile && stackedPlantPriorityProfile
+                && invalidStackedPriorityRejected && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
                 && leafTopMotionProfile && sourceAwareParticleLogProfile && particleLogEpochProfile
@@ -4571,6 +4618,8 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET,
                 GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE,
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED liftedBeforeLeafTop=true stableWithinClass=true budgetUnchanged=true invalidRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED passes=4 independent=true oppositeSideNotStarved=true loadedOnly=true radius=48");
             com.mojang.logging.LogUtils.getLogger().info(
