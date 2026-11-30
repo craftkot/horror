@@ -26,5 +26,14 @@ public class DirectorTest {
    sacrificePressure.tick(new HorrorDirector.Observation(true,true,true,false,0,HorrorDirector.Environment.SACRIFICE));
   }
   if(!(overworldPressure.pressure()<helpPressure.pressure()&&helpPressure.pressure()<sacrificePressure.pressure()))throw new AssertionError("dimension-specific horror pressure");
+  for(var env:HorrorDirector.Environment.values()){
+   var local=new HorrorDirector(101);
+   var events=java.util.EnumSet.noneOf(HorrorDirector.Event.class);
+   var obs=new HorrorDirector.Observation(true,true,true,false,-1,env);
+   for(int i=0;i<30000;i++)local.tick(obs).ifPresent(e->events.add(e.event()));
+   if(events.contains(HorrorDirector.Event.HELP_CALL)!=(env==HorrorDirector.Environment.HELP)
+     ||events.contains(HorrorDirector.Event.SACRIFICE_PROCESSION)!=(env==HorrorDirector.Environment.SACRIFICE))
+      throw new AssertionError("dimension-exclusive event selection "+env);
+  }
  }
 }

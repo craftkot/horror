@@ -4,7 +4,7 @@ import java.io.*;
 /** Server-side policy; game adapter supplies observations once per second. */
 public final class HorrorDirector {
  public enum Environment { OVERWORLD, HELP, SACRIFICE, OTHER }
- public enum Event { FOOTSTEPS, DISTANT_SILHOUETTE, ECHO, FALSE_PRESENCE, LOCAL_ANOMALY, BREATH, DOOR, TEXT, NULL_NEAR, NULL_WHISPER, MIMIC, NULL_TITLE, COORDS, FREEZE_SKY, FALSE_TIME, FALSE_JOIN, FALSE_KICK, FALSE_LEAVE, SACRIFICE, KNOCK, FALSE_MINING, BEHIND, PHANTOM_GATE, FALSE_BARRICADE }
+ public enum Event { FOOTSTEPS, DISTANT_SILHOUETTE, ECHO, FALSE_PRESENCE, LOCAL_ANOMALY, BREATH, DOOR, TEXT, NULL_NEAR, NULL_WHISPER, MIMIC, NULL_TITLE, COORDS, FREEZE_SKY, FALSE_TIME, FALSE_JOIN, FALSE_KICK, FALSE_LEAVE, SACRIFICE, KNOCK, FALSE_MINING, BEHIND, PHANTOM_GATE, FALSE_BARRICADE, HELP_CALL, SACRIFICE_PROCESSION, NULL_ECHO }
  public record Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta,Environment environment) {
   public Observation{Objects.requireNonNull(environment,"environment");}
   public Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta){this(dark,alone,underground,safe,moralDelta,Environment.OVERWORLD);}
@@ -42,6 +42,9 @@ public final class HorrorDirector {
   if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.KNOCK,o.underground(),o.alone(),nullPresent,stage))choices.add(Event.KNOCK);
   if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.FALSE_MINING,o.underground(),o.alone(),nullPresent,stage))choices.add(Event.FALSE_MINING);
   if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.BEHIND,o.underground(),o.alone(),nullPresent,stage))choices.add(Event.BEHIND);
+  if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.HELP_CALL,o.underground(),o.alone(),nullPresent,stage,o.environment()))choices.add(Event.HELP_CALL);
+  if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION,o.underground(),o.alone(),nullPresent,stage,o.environment()))choices.add(Event.SACRIFICE_PROCESSION);
+  if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.NULL_ECHO,o.underground(),o.alone(),nullPresent,stage,o.environment()))choices.add(Event.NULL_ECHO);
   if(stage>=3){choices.add(Event.FALSE_PRESENCE);choices.add(Event.TEXT);choices.add(Event.FALSE_TIME);}
   if(VisualAnomalyPolicy.allowed(VisualAnomalyPolicy.Kind.GATE,o.underground(),o.alone(),stage))choices.add(Event.PHANTOM_GATE);
   if(VisualAnomalyPolicy.allowed(VisualAnomalyPolicy.Kind.BARRICADE,o.underground(),o.alone(),stage))choices.add(Event.FALSE_BARRICADE);

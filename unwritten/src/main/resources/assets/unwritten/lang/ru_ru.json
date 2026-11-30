@@ -70,5 +70,10 @@
   "event.unwritten.lore.connection": "Мемориал и врата помнят одну и ту же утрату. Кто-то стёр дорогу, а не путника.",
   "event.unwritten.epilogue.1": "<Бог> Ты нашёл места, которые он пытался забыть.",
   "event.unwritten.epilogue.2": "<Null> И всё-таки ты принёс их имена обратно.",
-  "event.unwritten.epilogue.3": "Дорога домой никогда не была концом."
+  "event.unwritten.epilogue.3": "Дорога домой никогда не была концом.",
+  "event.unwritten.dimension.help.call": "Из-за деревьев доносится знакомый голос.",
+  "event.unwritten.dimension.help.answer": "Это не тот голос, который ты помнишь.",
+  "event.unwritten.dimension.sacrifice.procession": "Считай шаги. Не присоединяйся к ним.",
+  "event.unwritten.dimension.null.call": "<Null> Ты слушаешь не с той стороны.",
+  "event.unwritten.dimension.null.answer": "<Null> Меня там никогда не было."
 }

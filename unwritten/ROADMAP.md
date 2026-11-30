@@ -13,6 +13,7 @@ Active development branch: `the-unwritten-26.3`
 - Reversible fake join/leave and client-only TAB presentation, with linked whispers and mimics; dedicated integration passed on 0693a9d.
 - New contextual sound sequences: fixed-source knocks, false mining underground, approaching footsteps that react to a viewer turning around. Eight original ambient text variants. Private and bounded; no world writes. Core tests and dedicated-server integration passed on 6fe3200.
 - Targeted clock anomalies with restoration.
+- Staged dimension-specific atmospheric segment: Help's distant call responds to sustained gaze without attacking; Sacrifice's ash procession uses spatial cues and an optional existing stalk apparition; Null's echo redirects the sound and responds to gaze after Null is present. No new models or world changes. Dedicated test checks simultaneous dimension events and independent interruption; not yet run.
 - Private visual anomalies now include a phantom arch and a false underground barricade, with bounded geometry, no server block changes, proximity/real-edit cleanup and contextual director selection. Dedicated-server integration passed on e9481bc.
 - Help corridor placement and Sacrifice-inspired altar/dialogue.
 - Persisted player history, bed memory and atomic player-state files.

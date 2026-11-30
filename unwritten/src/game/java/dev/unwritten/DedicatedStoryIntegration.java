@@ -210,6 +210,24 @@ final class DedicatedStoryIntegration {
             BlockPos gate=landmarkFixture(sacrifice,false);
             position(first,memorial.offset(0,0,1),0,0);
             position(second,gate.offset(0,0,1),0,0);
+            var dimensionHaunts=new PresenceSequences();
+            var dimensionGhosts=new Apparitions();
+            var axis=new net.minecraft.world.phys.Vec3(0,0,1);
+            var helpSource=net.minecraft.world.phys.Vec3.atBottomCenterOf(memorial.offset(0,0,4));
+            var sacrificeSource=net.minecraft.world.phys.Vec3.atBottomCenterOf(gate.offset(0,0,4));
+            check(!dimensionHaunts.startAt(first,PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION,helpSource,axis),"wrong-world procession rejected");
+            check(!dimensionHaunts.startAt(second,PresenceSequencePolicy.Kind.HELP_CALL,sacrificeSource,axis),"wrong-world Help rejected");
+            check(dimensionHaunts.startAt(first,PresenceSequencePolicy.Kind.HELP_CALL,helpSource,axis),"Help call starts");
+            check(dimensionHaunts.startAt(second,PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION,sacrificeSource,axis),"Sacrifice procession starts independently");
+            for(int tick=0;tick<10;tick++)dimensionHaunts.tick(players,p->false,dimensionGhosts);
+            check(dimensionHaunts.busy(first)&&dimensionHaunts.busy(second),"both dimension events remain active");
+            dimensionHaunts.tick(players,p->p==first,dimensionGhosts);
+            check(!dimensionHaunts.busy(first)&&dimensionHaunts.busy(second),"only interrupted viewer is released");
+            for(int tick=0;tick<=PresenceSequencePolicy.duration(PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION);tick++)
+                dimensionHaunts.tick(players,p->false,dimensionGhosts);
+            check(!dimensionHaunts.busy(second),"procession is bounded");
+            dimensionGhosts.restoreAll();dimensionHaunts.clear();
+            LogUtils.getLogger().info("UNWRITTEN_DIMENSION_HAUNTS_OK: exclusive worlds, independent sequences and cancellation");
             check(lore.discover(first,memorial),"Help landmark discovery");
             check(lore.discover(first,memorial.above()),"Repeat interaction is harmless");
             check(lore.discover(second,gate),"Sacrifice landmark discovery");
