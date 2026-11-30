@@ -877,7 +877,7 @@ public final class RiftClientState {
         private static final int GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE=8;
         private static final int GROUND_CANOPY_ACCENT_LEAF_TOP_CANDIDATE_BUDGET=
             GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET-GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE;
-        // A rebuild inspects at most eighty unique neighboring canopy columns, in round-robin passes.
+        // A rebuild makes at most eighty neighbor attempts; only retryable ground/segment misses release their dedup slot.
         private static final int GROUND_CANOPY_ACCENT_NEIGHBOR_SCAN_BUDGET=80;
         private static final int GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET=ARM_COUNT*SEGMENTS_PER_ARM;
         private static final int[] GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_X=
@@ -984,6 +984,8 @@ public final class RiftClientState {
         private static int groundCanopyAccentNeighborSampleCount;
         private static int groundCanopyAccentNeighborSampleCursor;
         private static int groundCanopyAccentNeighborDuplicateScans;
+        private static int groundCanopyAccentNeighborRetryableMisses;
+        private static int groundCanopyAccentNeighborSegmentRetries;
         private static int groundCanopyAccentDiagonalHits;
         // Rotate the bounded emission window so later fissure arms are not starved by insertion order.
         private static int groundCanopyAccentCandidateCursor;
@@ -3910,6 +3912,12 @@ public final class RiftClientState {
                 && !hasScannedCanopyAccentNeighborColumn(7,-9,0,scannedNeighborX,scannedNeighborZ)
                 && !hasScannedCanopyAccentNeighborColumn(7,-9,2,null,scannedNeighborZ)
                 && GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_BUDGET==ARM_COUNT*SEGMENTS_PER_ARM;
+            boolean neighborRetryPolicyProfile=
+                shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_RETRYABLE,false,false)
+                && shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_QUEUED,true,false)
+                && !shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_QUEUED,true,true)
+                && !shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_REJECTED,false,false)
+                && !shouldReleaseCanopyAccentNeighborScan(CANOPY_ACCENT_NEIGHBOR_QUEUED,false,false);
             int[] duplicateCandidateX={-4,7};
             int[] duplicateCandidateZ={3,-9};
             boolean candidateDedupProfile=
@@ -4498,7 +4506,7 @@ public final class RiftClientState {
                 && leafSelected && leafSparse && nonAccentSurfacesRejected && leafHeightBounded
                 && adjacentScanProfile && oppositeSideScanProfile && secondRingScanProfile
                 && neighborScanBudgetProfile && neighborScanPassProfile && neighborPassStateProfile
-                && neighborColumnDedupProfile
+                && neighborColumnDedupProfile && neighborRetryPolicyProfile
                 && candidateDedupProfile && leafTopUpgradeProfile && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
@@ -4536,6 +4544,8 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED passes=4 independent=true oppositeSideNotStarved=true loadedOnly=true radius=48");
             com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_RETRY_POLICY_PROFILE_VERIFIED retryableGroundMismatch=true offSegmentCandidate=true validCandidateRetained=true terminalMissDeduped=true attemptsBounded=true");
+            com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_ACCENT_PROFILE_VERIFIED maxHeightAboveGround={} topLeafOnly=true exposedAirOrLiftedBush=true maxPlantLift={} loadedChunkOnly=true forceLoad=false heightmap=world_surface",
                 GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS);
             com.mojang.logging.LogUtils.getLogger().info(
@@ -4549,7 +4559,7 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_HEIGHTMAP_TOP_NORMALIZATION_PROFILE_VERIFIED exclusive=true inclusive=true longArithmetic=true boundedCorrection=true");
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_ADJACENT_SCAN_PROFILE_VERIFIED perSample=1..4 maxNeighborScans=80 scanOrder=roundRobinPasses alternatingSides=true perpendicular=true diagonalFallback=true tangentTowardArmCenter=true fallbackOnMiss=true loadedOnly=true radius=48 uniqueColumns=true duplicateColumnsSkipped=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_ADJACENT_SCAN_PROFILE_VERIFIED perSample=1..4 maxNeighborScans=80 scanOrder=roundRobinPasses alternatingSides=true perpendicular=true diagonalFallback=true tangentTowardArmCenter=true fallbackOnMiss=true loadedOnly=true radius=48 successfulColumnsDeduped=true terminalMissesDeduped=true retryableGroundMismatchRequeued=true offSegmentCandidateRequeued=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_DIAGONAL_SCAN_PROFILE_VERIFIED normalOffset=1 tangentOffset=1 towardArmCenter=true maxHorizontalDistance=1.6 diagonalNear=true straightDistanceTwoRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
@@ -4723,6 +4733,10 @@ public final class RiftClientState {
             return blockZ+delta;
         }
 
+        private static final int CANOPY_ACCENT_NEIGHBOR_REJECTED=0;
+        private static final int CANOPY_ACCENT_NEIGHBOR_QUEUED=1;
+        private static final int CANOPY_ACCENT_NEIGHBOR_RETRYABLE=2;
+
         private static boolean canAttemptCanopyAccentNeighborScan(int scans) {
             return scans>=0 && scans<GROUND_CANOPY_ACCENT_NEIGHBOR_SCAN_BUDGET;
         }
@@ -4748,6 +4762,20 @@ public final class RiftClientState {
             for(int i=0;i<count;i++)
                 if(scannedX[i]==blockX && scannedZ[i]==blockZ) return true;
             return false;
+        }
+
+        private static boolean shouldReleaseCanopyAccentNeighborScan(
+                int result,boolean newCandidate,boolean candidateTouchesMesh) {
+            return result==CANOPY_ACCENT_NEIGHBOR_RETRYABLE
+                || (result==CANOPY_ACCENT_NEIGHBOR_QUEUED && newCandidate && !candidateTouchesMesh);
+        }
+
+        private static void releaseCanopyAccentNeighborScan(int scan) {
+            if(scan<0 || scan>=GROUND_CANOPY_ACCENT_NEIGHBOR_SCAN_BUDGET
+                || scan>=groundCanopyAccentNeighborScans) return;
+            // Valid world coordinates are inside +/-30,000,000, so MIN_VALUE is a safe empty sentinel.
+            GROUND_CANOPY_ACCENT_SCANNED_X[scan]=Integer.MIN_VALUE;
+            GROUND_CANOPY_ACCENT_SCANNED_Z[scan]=Integer.MIN_VALUE;
         }
 
         private static void queueCanopyAccentNeighborScanSample(int blockX,int blockZ,double groundY,
@@ -5022,11 +5050,16 @@ public final class RiftClientState {
                     GROUND_CANOPY_ACCENT_SCANNED_X[scan]=neighborX;
                     GROUND_CANOPY_ACCENT_SCANNED_Z[scan]=neighborZ;
                     int candidatesBefore=groundCanopyAccentCandidateCount;
-                    boolean queued=queueAdjacentExposedLeafCanopyAccent(level,blockX,blockZ,
+                    int queueResult=queueAdjacentExposedLeafCanopyAccent(level,blockX,blockZ,
                         GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_GROUND_Y[sample],arm,segment,
                         worldAnchorX,worldAnchorZ,cursor,oppositeSide,distance);
+                    boolean queued=queueResult==CANOPY_ACCENT_NEIGHBOR_QUEUED;
                     if(pass>0) groundCanopyAccentFallbackScans++;
                     if(!queued) {
+                        if(shouldReleaseCanopyAccentNeighborScan(queueResult,false,false)) {
+                            groundCanopyAccentNeighborRetryableMisses++;
+                            releaseCanopyAccentNeighborScan(scan);
+                        }
                         // Publish only a still-pending sample. If a leaf/plant accent was
                         // already queued, FOUND will suppress future scans; seeding the CI
                         // fixture there would never exercise the stacked-plant path.
@@ -5055,15 +5088,21 @@ public final class RiftClientState {
                     }
                     int candidate=findCanopyAccentCandidateIndex(neighborX,neighborZ,
                         groundCanopyAccentCandidateCount,GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z);
-                    if(candidate>=0 && canopyAccentCandidateTouchesMesh(neighborX,
-                            neighborZ,GROUND_CANOPY_ACCENT_GROUND_Y[candidate],segments)) {
+                    boolean candidateTouchesMesh=candidate>=0 && canopyAccentCandidateTouchesMesh(
+                        neighborX,neighborZ,GROUND_CANOPY_ACCENT_GROUND_Y[candidate],segments);
+                    if(candidateTouchesMesh) {
                         GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[foundIndex]=true;
                         if(pass>0) groundCanopyAccentFallbackHits++;
                         if(distance==2) groundCanopyAccentDiagonalHits++;
                     } else if(candidate>=candidatesBefore) {
-                        // Do not let an off-segment canopy point starve a later valid side.
+                        // A queued point that does not touch this retained mesh is provisional:
+                        // release its column so a later sample with the matching ground height can retry.
                         if(VERIFY_GROUND_MESH_PROFILES) groundCanopyAccentQueueSegmentRejected++;
                         groundCanopyAccentCandidateCount=candidatesBefore;
+                        if(shouldReleaseCanopyAccentNeighborScan(queueResult,true,false)) {
+                            groundCanopyAccentNeighborSegmentRetries++;
+                            releaseCanopyAccentNeighborScan(scan);
+                        }
                     }
                 }
             }
@@ -5083,63 +5122,75 @@ public final class RiftClientState {
             return Double.isFinite(shapeHeight) && shapeHeight>0.0D ? shapeHeight : Double.NaN;
         }
 
-        private static boolean queueAdjacentPlantSurfaceCanopyAccent(
+        private static int queueAdjacentPlantSurfaceCanopyAccent(
                 net.minecraft.client.multiplayer.ClientLevel level,int blockX,int blockZ,double groundY,
                 int arm,BlockPos.MutableBlockPos cursor) {
             if(level==null || cursor==null || !Double.isFinite(groundY) || arm<0 || arm>=ARM_COUNT
                 || groundCanopyAccentCandidateCount<0
-                || groundCanopyAccentCandidateCount>=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET) return false;
+                || groundCanopyAccentCandidateCount>=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET)
+                return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             double surfaceYValue=Math.floor(groundY);
             if(!Double.isFinite(surfaceYValue)
                 || surfaceYValue<level.getMinBuildHeight()+1.0D
-                || surfaceYValue>level.getMaxBuildHeight()-3.0D) return false;
+                || surfaceYValue>level.getMaxBuildHeight()-3.0D) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             int surfaceY=(int)surfaceYValue;
             cursor.set(blockX,surfaceY,blockZ);
             if(!level.getWorldBorder().isWithinBounds(cursor)
-                || !level.hasChunk(blockX>>4,blockZ>>4)) return false;
+                || !level.hasChunk(blockX>>4,blockZ>>4)) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             BlockState surface=level.getBlockState(cursor);
             if(!isCanopyAccentPlantCandidate(surface)
-                || !isCanopyAccentSkippablePlant(surface,level,cursor)) return false;
+                || !isCanopyAccentSkippablePlant(surface,level,cursor)) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             cursor.set(blockX,surfaceY-1,blockZ);
             BlockState support=level.getBlockState(cursor);
-            if(!isGroundSupport(support) || !support.getFluidState().isEmpty()) return false;
+            if(!isGroundSupport(support) || !support.getFluidState().isEmpty())
+                return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             double supportHeight=groundSupportHeight(support,level,cursor);
-            if(!Double.isFinite(supportHeight)) return false;
+            if(!Double.isFinite(supportHeight)) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             double plantGroundY=surfaceY-1+groundSurfaceOffset(supportHeight,Double.NaN)
                 +GROUND_SURFACE_CLEARANCE;
-            if(!Double.isFinite(plantGroundY)
-                || Math.abs(plantGroundY-groundY)>GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA) return false;
+            if(!Double.isFinite(plantGroundY)) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
+            // Another mesh sample can map to this same column with a different height.
+            // Let the later, correctly aligned sample retry instead of poisoning column dedup.
+            if(Math.abs(plantGroundY-groundY)>GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA)
+                return CANOPY_ACCENT_NEIGHBOR_RETRYABLE;
             cursor.set(blockX,surfaceY+1,blockZ);
             BlockState head=level.getBlockState(cursor);
-            if(!isGroundHeadClear(head)) return false;
+            if(!isGroundHeadClear(head)) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             int skippedPlants=canopyAccentPlantSurfaceSkippedPlants(
                 level,blockX,surfaceY,blockZ,head,cursor);
-            if(skippedPlants<0) return false;
+            if(skippedPlants<0) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             double shapeHeight=canopyAccentPlantSurfaceShapeHeight(
                 level,surface,blockX,surfaceY,blockZ,skippedPlants,cursor);
-            if(!Double.isFinite(shapeHeight)) return false;
+            if(!Double.isFinite(shapeHeight)) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             double accentY=canopyAccentPlantSurfaceParticleY(surfaceY,shapeHeight,skippedPlants);
             return queuePlantSurfaceCanopyAccent(
-                level,surface,blockX,blockZ,plantGroundY,accentY,skippedPlants,arm,true);
+                level,surface,blockX,blockZ,plantGroundY,accentY,skippedPlants,arm,true)
+                ? CANOPY_ACCENT_NEIGHBOR_QUEUED : CANOPY_ACCENT_NEIGHBOR_REJECTED;
         }
 
-        private static boolean queueAdjacentExposedLeafCanopyAccent(
+        private static int queueAdjacentExposedLeafCanopyAccent(
                 net.minecraft.client.multiplayer.ClientLevel level,int blockX,int blockZ,double groundY,
                 int arm,int segment,int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor,
                 boolean oppositeSide,int distance) {
             if(level==null || cursor==null || !Double.isFinite(groundY) || arm<0 || arm>=ARM_COUNT
                 || groundCanopyAccentCandidateCount<0
-                || groundCanopyAccentCandidateCount>=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET) return false;
+                || groundCanopyAccentCandidateCount>=GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET)
+                return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             long adjacentX=canopyAccentAdjacentColumnX(blockX,arm,segment,oppositeSide,distance);
             long adjacentZ=canopyAccentAdjacentColumnZ(blockZ,arm,segment,oppositeSide,distance);
             if(adjacentX<Integer.MIN_VALUE || adjacentX>Integer.MAX_VALUE
-                || adjacentZ<Integer.MIN_VALUE || adjacentZ>Integer.MAX_VALUE) return false;
+                || adjacentZ<Integer.MIN_VALUE || adjacentZ>Integer.MAX_VALUE)
+                return CANOPY_ACCENT_NEIGHBOR_REJECTED;
             long dx=adjacentX-worldAnchorX,dz=adjacentZ-worldAnchorZ;
             if(Math.abs(dx)>RADIUS || Math.abs(dz)>RADIUS
-                || dx*dx+dz*dz>(long)RADIUS*RADIUS) return false;
-            if(queueAdjacentPlantSurfaceCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor))
-                return true;
-            return queueExposedLeafCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor);
+                || dx*dx+dz*dz>(long)RADIUS*RADIUS) return CANOPY_ACCENT_NEIGHBOR_REJECTED;
+            int plantResult=queueAdjacentPlantSurfaceCanopyAccent(
+                level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor);
+            if(plantResult==CANOPY_ACCENT_NEIGHBOR_QUEUED) return CANOPY_ACCENT_NEIGHBOR_QUEUED;
+            if(queueExposedLeafCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor))
+                return CANOPY_ACCENT_NEIGHBOR_QUEUED;
+            return plantResult==CANOPY_ACCENT_NEIGHBOR_RETRYABLE
+                ? CANOPY_ACCENT_NEIGHBOR_RETRYABLE : CANOPY_ACCENT_NEIGHBOR_REJECTED;
         }
 
         private static double sampleGroundY(net.minecraft.client.multiplayer.ClientLevel level,
@@ -5272,6 +5323,8 @@ public final class RiftClientState {
             groundCanopyAccentFallbackScans=0;
             groundCanopyAccentFallbackHits=0;
             groundCanopyAccentNeighborScans=0;
+            groundCanopyAccentNeighborRetryableMisses=0;
+            groundCanopyAccentNeighborSegmentRetries=0;
             groundCanopyAccentNeighborSampleCount=0;
             groundCanopyAccentNeighborDuplicateScans=0;
             groundCanopyAccentDiagonalHits=0;
@@ -5439,6 +5492,10 @@ public final class RiftClientState {
                     groundCanopyAccentFallbackScans,groundCanopyAccentFallbackHits,
                     groundCanopyAccentDiagonalHits,groundCanopyAccentNeighborDuplicateScans,
                     groundCanopyAccentNeighborSampleCount);
+                com.mojang.logging.LogUtils.getLogger().info(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_RETRY_COUNTS retryableGroundMismatch={} offSegmentCandidate={} attempts={} budget=80",
+                    groundCanopyAccentNeighborRetryableMisses,groundCanopyAccentNeighborSegmentRetries,
+                    groundCanopyAccentNeighborScans);
                 com.mojang.logging.LogUtils.getLogger().info(
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_REJECTION_PROFILE_VERIFIED attempts={} accepted={} invalid={} budget={} chunk={} heightmap={} heightmapTopAdjusted={} nonLeaf={} headroom={} height={} pattern={} duplicate={} segment={} plantLifted={}",
                     groundCanopyAccentQueueAttempts,groundCanopyAccentQueueAccepted,
@@ -5692,6 +5749,8 @@ public final class RiftClientState {
             groundCanopyAccentFallbackScans=0;
             groundCanopyAccentFallbackHits=0;
             groundCanopyAccentNeighborScans=0;
+            groundCanopyAccentNeighborRetryableMisses=0;
+            groundCanopyAccentNeighborSegmentRetries=0;
             groundCanopyAccentNeighborSampleCount=0;
             groundCanopyAccentNeighborDuplicateScans=0;
             groundCanopyAccentDiagonalHits=0;
@@ -5790,6 +5849,8 @@ public final class RiftClientState {
             groundCanopyAccentFallbackScans=0;
             groundCanopyAccentFallbackHits=0;
             groundCanopyAccentNeighborScans=0;
+            groundCanopyAccentNeighborRetryableMisses=0;
+            groundCanopyAccentNeighborSegmentRetries=0;
             groundCanopyAccentNeighborSampleCount=0;
             groundCanopyAccentNeighborDuplicateScans=0;
             groundCanopyAccentDiagonalHits=0;
