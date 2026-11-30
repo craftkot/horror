@@ -1526,6 +1526,11 @@ def verify_restoration_particle_source():
     adjacent_plant_end=client_source.find("\n        private static int queueAdjacentExposedLeafCanopyAccent",adjacent_plant_start+1)
     adjacent_plant_body=(client_source[adjacent_plant_start:adjacent_plant_end]
         if adjacent_plant_start>=0 and adjacent_plant_end>adjacent_plant_start else "")
+    neighbor_fallback_start=client_source.find("private static int canopyAccentNeighborFallbackResult(")
+    neighbor_fallback_end=client_source.find(
+        "\\n        private static int queueAdjacentExposedLeafCanopyAccent",neighbor_fallback_start+1)
+    neighbor_fallback_body=(client_source[neighbor_fallback_start:neighbor_fallback_end]
+        if neighbor_fallback_start>=0 and neighbor_fallback_end>neighbor_fallback_start else "")
     neighbor_scan_start=client_source.find("private static void scanCanopyAccentNeighborSamples(")
     neighbor_scan_end=client_source.find("\n        private static double sampleGroundY",neighbor_scan_start+1)
     neighbor_scan_body=client_source[neighbor_scan_start:neighbor_scan_end] if neighbor_scan_start>=0 and neighbor_scan_end>neighbor_scan_start else ""
@@ -1586,6 +1591,13 @@ def verify_restoration_particle_source():
             or "Math.abs(dz)>RADIUS" not in adjacent_accent_body
             or re.search(r"queueAdjacentPlantSurfaceCanopyAccent\s*\(\s*level\s*,\s*\(int\)adjacentX\s*,\s*\(int\)adjacentZ\s*,\s*groundY\s*,\s*arm\s*,\s*cursor\s*\)",adjacent_accent_body) is None
             or "queueExposedLeafCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor)" not in adjacent_accent_body
+            or "private static int canopyAccentNeighborFallbackResult(int plantResult,boolean leafQueued)" not in client_source
+            or "if(plantResult==CANOPY_ACCENT_NEIGHBOR_RETRYABLE)" not in neighbor_fallback_body
+            or "return CANOPY_ACCENT_NEIGHBOR_RETRYABLE;" not in neighbor_fallback_body
+            or "boolean leafQueued=plantResult==CANOPY_ACCENT_NEIGHBOR_REJECTED" not in adjacent_accent_body
+            or "canopyAccentNeighborFallbackResult(plantResult,leafQueued)" not in adjacent_accent_body
+            or adjacent_accent_body.find("boolean leafQueued=")>adjacent_accent_body.find("canopyAccentNeighborFallbackResult(")
+            or "GROUND_CANOPY_ACCENT_PLANT_RETRY_PRECEDES_LEAF_FALLBACK_PROFILE_VERIFIED" not in client_source
             or "Math.floor(groundY)" not in adjacent_plant_body
             or "level.hasChunk(blockX>>4,blockZ>>4)" not in adjacent_plant_body
             or "isGroundSupport(support)" not in adjacent_plant_body
@@ -7034,6 +7046,13 @@ def capture_test_world():
             )
             if canopy_neighbor_retry_marker not in log_after:
                 print("WORLD_CAPTURE_FAIL: retryable canopy scan misses were not covered by the runtime profile",flush=True)
+                return False
+            canopy_neighbor_precedence_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PLANT_RETRY_PRECEDES_LEAF_FALLBACK_PROFILE_VERIFIED "
+                "retryablePlantMissPreserved=true leafFallbackAfterTerminalMiss=true queuedPlantWins=true bounded=true"
+            )
+            if canopy_neighbor_precedence_marker not in log_after:
+                print("WORLD_CAPTURE_FAIL: retryable plant misses were hidden by the leaf fallback",flush=True)
                 return False
             canopy_neighbor_pass_state_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED "
