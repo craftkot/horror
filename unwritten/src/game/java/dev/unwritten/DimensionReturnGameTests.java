@@ -207,6 +207,30 @@ public final class DimensionReturnGameTests {
         });
     }
 
+    @GameTest(timeoutTicks = 200)
+    @EmptyTemplate("16x100x16")
+    @TestHolder(value = "shrine_adapts_to_shallow_terraces", description = "Shrine foundations preserve and bridge shallow natural terrain", enabledByDefault = true)
+    static void shrineAdaptsToShallowTerraces(DynamicTest test) {
+        test.onGameTest(helper -> {
+            ServerLevel level=helper.getLevel();
+            BlockPos origin=prepareFlatFeatureSite(helper,level),site=featureSite(origin);
+            // A two-block step across half the footprint. Existing lower stone must survive.
+            for(int dx=-4;dx<=-1;dx++)for(int dz=-4;dz<=4;dz++){
+                level.setBlock(site.offset(dx,-3,dz),Blocks.STONE.defaultBlockState(),3);
+                level.setBlock(site.offset(dx,-2,dz),Blocks.AIR.defaultBlockState(),3);
+                level.setBlock(site.offset(dx,-1,dz),Blocks.AIR.defaultBlockState(),3);
+            }
+            helper.assertTrue(new StoryShrineFeatures.Help().place(level,level.getChunkSource().getGenerator(),RandomSource.create(71L),origin),"Shrine must adapt to a shallow terrace");
+            helper.assertTrue(ShrineTrials.intact(level,site.above(),ShrineTrialPolicy.Kind.HELP),"Terraced shrine remains usable");
+            for(int dx=-4;dx<=-1;dx++)for(int dz=-4;dz<=4;dz++){
+                assertBlock(level,site,dx,-3,dz,Blocks.STONE,"Original terrace");
+                assertBlock(level,site,dx,-2,dz,Blocks.COBBLED_DEEPSLATE,"Lower support");
+                assertBlock(level,site,dx,-1,dz,Blocks.COBBLED_DEEPSLATE,"Upper support");
+            }
+            helper.succeed();
+        });
+    }
+
     private static BlockPos prepareFlatFeatureSite(GameTestHelper helper, ServerLevel level) {
         BlockPos origin = helper.absolutePos(new BlockPos(8, 80, 8));
         int chunkX = origin.getX() >> 4;

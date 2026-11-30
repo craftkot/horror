@@ -18,29 +18,47 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 final class StoryShrineFeatures {
  private static final Logger LOGGER=LogUtils.getLogger();
  private record Placement(BlockPos pos,BlockState state){}
- private static BlockPos findFlatSite(WorldGenLevel level,BlockPos origin,int radius){
-  int chunkX=origin.getX()>>4,chunkZ=origin.getZ()>>4;
-  int minX=(chunkX<<4)+6,minZ=(chunkZ<<4)+6;
-  for(int x=minX;x<=minX+4;x++)for(int z=minZ;z<=minZ+4;z++){
-   int surfaceY=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(x,level.getMinY(),z)).getY();
-   if(level.isOutsideBuildHeight(surfaceY)||level.isOutsideBuildHeight(surfaceY+4))continue;
-   boolean flat=true;
-   for(int dx=-radius;dx<=radius&&flat;dx++)for(int dz=-radius;dz<=radius;dz++){
-    BlockPos floor=new BlockPos(x+dx,surfaceY-1,z+dz);
-    if(level.isOutsideBuildHeight(floor)||!level.getBlockState(floor).isSolidRender()||!level.getFluidState(floor).isEmpty()){flat=false;break;}
-    for(int dy=0;dy<=4;dy++){
-     BlockPos clear=floor.above(dy+1);
-     if(!level.getBlockState(clear).isAir()||!level.getFluidState(clear).isEmpty()){flat=false;break;}
-    }
-    if(!flat)break;
-    int otherY=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(x+dx,level.getMinY(),z+dz)).getY();
-    if(otherY!=surfaceY){flat=false;break;}
+ private record Site(BlockPos center,int radius,int[][] heights){}
+ /** Search a bounded chunk-local footprint, allowing only shallow terraces above solid land. */
+ private static Site findSite(WorldGenLevel level,BlockPos origin,int radius){
+  int chunkX=(origin.getX()>>4)<<4,chunkZ=(origin.getZ()>>4)<<4;
+  for(int x=chunkX+6;x<=chunkX+10;x++)for(int z=chunkZ+6;z<=chunkZ+10;z++){
+   int width=radius*2+1;
+   int[][] heights=new int[width][width];
+   int min=Integer.MAX_VALUE,max=Integer.MIN_VALUE;
+   boolean valid=true;
+   for(int dx=-radius;dx<=radius&&valid;dx++)for(int dz=-radius;dz<=radius;dz++){
+    int y=level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,new BlockPos(x+dx,level.getMinY(),z+dz)).getY();
+    BlockPos floor=new BlockPos(x+dx,y-1,z+dz);
+    if(level.isOutsideBuildHeight(floor)||level.isOutsideBuildHeight(y+4)||!level.getBlockState(floor).isSolidRender()||!level.getFluidState(floor).isEmpty()){valid=false;break;}
+    heights[dx+radius][dz+radius]=y;
+    min=Math.min(min,y);max=Math.max(max,y);
+    if(max-min>2){valid=false;break;}
    }
-   if(flat)return new BlockPos(x,surfaceY,z);
+   if(!valid||level.isOutsideBuildHeight(max+4))continue;
+   for(int dx=-radius;dx<=radius&&valid;dx++)for(int dz=-radius;dz<=radius;dz++){
+    int y=heights[dx+radius][dz+radius];
+    for(int h=y;h<=max+4;h++){
+     BlockPos clear=new BlockPos(x+dx,h,z+dz);
+     if(!level.getBlockState(clear).isAir()||!level.getFluidState(clear).isEmpty()){valid=false;break;}
+    }
+    if(!valid)break;
+   }
+   if(valid)return new Site(new BlockPos(x,max,z),radius,heights);
   }
   return null;
  }
+ private static ArrayList<Placement> foundation(Site site,BlockState support){
+  var plan=new ArrayList<Placement>();
+  int r=site.radius();
+  for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++)
+   for(int y=site.heights()[dx+r][dz+r];y<site.center().getY();y++)
+    plan.add(new Placement(new BlockPos(site.center().getX()+dx,y,site.center().getZ()+dz),support));
+  return plan;
+ }
  private static boolean placePlan(WorldGenLevel level,List<Placement> plan){
+  var positions=new java.util.HashSet<BlockPos>();
+  for(Placement p:plan)if(!positions.add(p.pos())||!level.getBlockState(p.pos()).isAir()||!level.getFluidState(p.pos()).isEmpty())return false;
   var placed=new ArrayList<Placement>();
   for(Placement p:plan){
    var existing=level.getBlockState(p.pos());
@@ -68,9 +86,10 @@ final class StoryShrineFeatures {
   static final MapCodec<Help> CODEC=MapCodec.unit(new Help());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
-   BlockPos site=findFlatSite(level,origin,4);
-   if(site==null)return false;
-   var plan=new ArrayList<Placement>();
+   Site terrain=findSite(level,origin,4);
+   if(terrain==null)return false;
+   BlockPos site=terrain.center();
+   var plan=foundation(terrain,Blocks.COBBLED_DEEPSLATE.defaultBlockState());
    int variant=random.nextInt(3);
    BlockState floor=variant==0?Blocks.POLISHED_DEEPSLATE.defaultBlockState():variant==1?Blocks.DEEPSLATE_BRICKS.defaultBlockState():Blocks.COBBLED_DEEPSLATE.defaultBlockState();
    BlockState wall=variant==2?Blocks.POLISHED_DEEPSLATE.defaultBlockState():Blocks.DEEPSLATE_BRICKS.defaultBlockState();
@@ -116,9 +135,10 @@ final class StoryShrineFeatures {
   static final MapCodec<Sacrifice> CODEC=MapCodec.unit(new Sacrifice());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
-   BlockPos site=findFlatSite(level,origin,4);
-   if(site==null)return false;
-   var plan=new ArrayList<Placement>();
+   Site terrain=findSite(level,origin,4);
+   if(terrain==null)return false;
+   BlockPos site=terrain.center();
+   var plan=foundation(terrain,Blocks.BLACKSTONE.defaultBlockState());
    int variant=random.nextInt(3);
 
    // A ritual court: broken blackstone perimeter, ash floor, four basalt pylons and side altars.
@@ -157,9 +177,10 @@ final class StoryShrineFeatures {
   static final MapCodec<HelpMemorial> CODEC=MapCodec.unit(new HelpMemorial());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
-   BlockPos site=findFlatSite(level,origin,2);
-   if(site==null)return false;
-   var plan=new ArrayList<Placement>();
+   Site terrain=findSite(level,origin,2);
+   if(terrain==null)return false;
+   BlockPos site=terrain.center();
+   var plan=foundation(terrain,Blocks.COBBLED_DEEPSLATE.defaultBlockState());
    boolean rotate=random.nextBoolean();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
     add(plan,site,x,0,z,Math.abs(x)==2||Math.abs(z)==2?Blocks.COBBLED_DEEPSLATE.defaultBlockState():Blocks.MOSSY_COBBLESTONE.defaultBlockState());
@@ -179,9 +200,10 @@ final class StoryShrineFeatures {
   static final MapCodec<SacrificeGate> CODEC=MapCodec.unit(new SacrificeGate());
   @Override public MapCodec<? extends Feature> codec(){return CODEC;}
   @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
-   BlockPos site=findFlatSite(level,origin,2);
-   if(site==null)return false;
-   var plan=new ArrayList<Placement>();
+   Site terrain=findSite(level,origin,2);
+   if(terrain==null)return false;
+   BlockPos site=terrain.center();
+   var plan=foundation(terrain,Blocks.BLACKSTONE.defaultBlockState());
    boolean rotate=random.nextBoolean();
    for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
     add(plan,site,x,0,z,Math.abs(x)==2||Math.abs(z)==2?Blocks.BLACKSTONE.defaultBlockState():Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
