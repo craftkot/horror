@@ -8,6 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 /** Real server-side chase using the registered, owner-bound Stalker mob. */
 final class ChaseEncounter {
@@ -16,6 +17,7 @@ final class ChaseEncounter {
  private final Map<UUID,Chase> active=new HashMap<>();
  private final Map<UUID,UUID> owners=new HashMap<>();
  boolean hasChase(ServerPlayer p){return active.containsKey(p.getUUID());}
+ Mob mobFor(ServerPlayer p){var c=active.get(p.getUUID());return c==null?null:c.mob();}
  boolean start(ServerPlayer p,Vec3 point){
   if(hasChase(p)||!p.isAlive()||p.isCreative()||p.isSpectator())return false;
   var level=p.level();var pos=BlockPos.containing(point);
@@ -73,6 +75,13 @@ final class ChaseEncounter {
   var owner=owners.get(event.getEntity().getUUID());var next=event.getNewAboutToBeSetTarget();
   if(next!=null&&(owner==null||!owner.equals(next.getUUID())
     ||event.getEntity() instanceof Mob mob&&!mob.getSensing().hasLineOfSight(next)))event.setNewAboutToBeSetTarget(null);
+ }
+ void onDamage(LivingIncomingDamageEvent event){
+  var source=event.getSource().getEntity();
+  if(source==null||!source.getPersistentData().contains(MARK))source=event.getSource().getDirectEntity();
+  if(source==null||!source.getPersistentData().contains(MARK))return;
+  UUID owner=owners.get(source.getUUID());
+  if(owner==null||!owner.equals(event.getEntity().getUUID()))event.setCanceled(true);
  }
  void onDrops(LivingDropsEvent event){if(event.getEntity().getPersistentData().contains(MARK))event.setCanceled(true);}
  private void remove(Chase c){owners.remove(c.mob().getUUID());c.mob().discard();}

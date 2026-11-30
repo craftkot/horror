@@ -11,6 +11,13 @@ public class WatcherPolicyTest {
   check(EXPIRE,100,400,12,true,false,true);
   check(EXPIRE,100,400,12,true,true,false);
   check(EXPIRE,100,Double.NaN,0,false,false,true);
+  if(!WatcherPolicy.canApproach(true,false,20,144)||WatcherPolicy.canApproach(true,true,20,144)
+      ||WatcherPolicy.canApproach(false,false,20,144)||WatcherPolicy.canApproach(true,false,21,144)
+      ||WatcherPolicy.canApproach(true,false,20,100))throw new AssertionError("unobserved stalk movement");
+  if(!WatcherPolicy.startsFlee(true,SPOTTED)||WatcherPolicy.startsFlee(false,SPOTTED)
+      ||WatcherPolicy.startsFlee(true,CLOSE))throw new AssertionError("mine retreat");
+  if(WatcherPolicy.fleeEnds(39,4,899)||!WatcherPolicy.fleeEnds(40,0,100)
+      ||!WatcherPolicy.fleeEnds(0,5,100)||!WatcherPolicy.fleeEnds(0,0,900))throw new AssertionError("bounded retreat");
  }
  static void check(WatcherPolicy.Action expected,int age,double distance,int seen,boolean visible,boolean stalk,boolean eligible){
   if(WatcherPolicy.decide(age,distance,seen,visible,stalk,eligible)!=expected)throw new AssertionError(expected);

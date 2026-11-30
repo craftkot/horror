@@ -259,8 +259,32 @@ final class DedicatedStoryIntegration {
             check(mimics.phase(first)==MimicPolicy.Phase.MIRROR,"projection reaches its mirror position");
             for(int tick=MimicPolicy.APPROACH_LIMIT;tick<401;tick++)mimics.tick(players,chases);
             check(!mimics.active(first)&&chases.hasChase(first)&&!chases.hasChase(second),"only viewer receives real Stalker reveal");
+            var stalker=chases.mobFor(first);
+            check(stalker!=null,"real chase entity");
+            var hit=stalker.damageSources().mobAttack(stalker);
+            var otherDamage=new net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent(second,
+                new net.neoforged.neoforge.common.damagesource.DamageContainer(hit,4));
+            var ownerDamage=new net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent(first,
+                new net.neoforged.neoforge.common.damagesource.DamageContainer(hit,4));
+            chases.onDamage(otherDamage);chases.onDamage(ownerDamage);
+            check(otherDamage.isCanceled()&&!ownerDamage.isCanceled(),"chase damage is isolated to its selected viewer");
             chases.clear();mimics.restoreAll();
             LogUtils.getLogger().info("UNWRITTEN_MIMIC_PHASES_OK: observe, approach, mirror, owner-bound reveal");
+
+            var watcher=new Apparitions();
+            position(first,firstOrigin,0,0);
+            var start=net.minecraft.world.phys.Vec3.atBottomCenterOf(firstOrigin.offset(0,0,-13));
+            check(watcher.startAt(first,start,true,false)&&!watcher.hasWatcher(second),"private stalk starts");
+            for(int tick=0;tick<36;tick++)watcher.tick(players,chases);
+            var approached=watcher.point(first);
+            check(approached!=null&&approached.distanceToSqr(first.position())<start.distanceToSqr(first.position()),"stalk approaches while unseen");
+            first.setYRot(180);
+            for(int tick=0;tick<8;tick++)watcher.tick(players,chases);
+            check(approached.equals(watcher.point(first)),"observed stalk stops moving");
+            for(int tick=0;tick<8;tick++)watcher.tick(players,chases);
+            check(!watcher.hasWatcher(first),"sustained gaze ends normal stalk");
+            watcher.restoreAll();chases.clear();
+            LogUtils.getLogger().info("UNWRITTEN_STALK_BEHAVIOR_OK: concealed approach, gaze response and owner-only damage");
 
             // The atmospheric double is a different encounter: no attack or chase.
             var memory=new MemoryHaunts();
