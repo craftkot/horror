@@ -739,6 +739,21 @@ FINALE_ANCHOR_RE=re.compile(
     r"BLACK_FREQUENCY_TEST FINALE_ANCHOR_VALID x=(-?\d+) z=(-?\d+)")
 FIRST_BLOCK_REMOVED_RE=re.compile(
     r"BLACK_FREQUENCY_TEST FIRST_BLOCK_REMOVED x=(-?\d+) y=(-?\d+) z=(-?\d+) surfaceY=(-?\d+) scanOrder=surface-first-center-out")
+
+def has_first_block_removed_marker(log_text):
+    return isinstance(log_text,str) and FIRST_BLOCK_REMOVED_RE.search(log_text) is not None
+
+
+def verify_first_block_removed_marker_profile():
+    valid="BLACK_FREQUENCY_TEST FIRST_BLOCK_REMOVED x=1 y=2 z=3 surfaceY=4 scanOrder=surface-first-center-out"
+    malformed="BLACK_FREQUENCY_TEST FIRST_BLOCK_REMOVED x=1 y=2"
+    if not has_first_block_removed_marker(valid) or has_first_block_removed_marker(malformed) or has_first_block_removed_marker(None):
+        raise RuntimeError("BLACK FREQUENCY first fracture marker parser regression")
+    print("FIRST_BLOCK_REMOVED_MARKER_PROFILE_VERIFIED parsed=true malformedRejected=true",flush=True)
+
+
+verify_first_block_removed_marker_profile()
+
 CANOPY_FIXTURE_SAMPLE_RE=re.compile(
     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     r"sampleX=(-?\d+) sampleZ=(-?\d+) groundY=([-+0-9.eE]+) "
@@ -1778,6 +1793,11 @@ def verify_restoration_particle_source():
             or "if(isFissureCanopyOccluder(surface)) {" not in ground_sampler
             or "canopyCovered=true;" not in ground_sampler
             or "result.canopyCovered=canopyCovered;" not in ground_sampler
+            or "private int canopyTopY=Integer.MIN_VALUE;" not in source
+            or "result.canopyTopY=canopyCovered?canopyTopY:Integer.MIN_VALUE;" not in ground_sampler
+            or "private static double fissureEdgeParticleY(" not in source
+            or "fissureEdgeParticleY(particleY,groundSample.canopyCovered," not in source
+            or "SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true" not in source
             or "SURFACE_FISSURE_WORLD_BORDER_GUARD_VERIFIED inside=true outsideRejected=true nullRejected=true resultCleared=true" not in source):
         raise RuntimeError("BLACK FREQUENCY canopy traversal must skip only vertical trunks/leaves within the bounded surface scan and reject out-of-border columns before chunk reads")
     print("WORLD_CAPTURE: leaf-inclusive heightmap feeds bounded canopy traversal while preserving roof occlusion",flush=True)
@@ -5168,6 +5188,10 @@ def capture_test_world():
             sparse_test=os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
             while time.time()<fracture_deadline and p.poll() is None:
                 current=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else ""
+                # Record the authoritative edit before a camera/visibility probe can abort the loop.
+                if has_first_block_removed_marker(current) and not fracture_seen:
+                    fracture_seen=True
+                    print("WORLD_CAPTURE: first physical terrain fracture confirmed",flush=True)
                 if (deferred_chunk_probe and not deferred_shared_spawn_relocated
                         and "BLACK_FREQUENCY_TEST BEACON_READY_FOR_PLAYER" in current):
                     if not send_isolated_chat_command(
@@ -5206,7 +5230,7 @@ def capture_test_world():
                 try_beacon_click(current)
                 capture_sky_before_beacon()
                 current=latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else current
-                if "BLACK_FREQUENCY_TEST FIRST_BLOCK_REMOVED" in current and not fracture_seen:
+                if has_first_block_removed_marker(current) and not fracture_seen:
                     fracture_seen=True
                     print("WORLD_CAPTURE: first physical terrain fracture confirmed",flush=True)
                 beacon_test_required=os.environ.get("BF_TEST_PLAYER_BEACON")=="1"
@@ -7551,6 +7575,9 @@ def capture_test_world():
                 return False
             if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_SAMPLE_STATE_REUSE_VERIFIED surfaceReads=1 particleRereads=0 scratchReusable=true canopyStateCleared=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: reused fissure sample retained stale canopy state",flush=True)
+                return False
+            if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true" not in log_after:
+                print("WORLD_CAPTURE_FAIL: canopy-covered edge accent did not verify its bounded lift",flush=True)
                 return False
             if not valid_fissure_particle_emission(fissure):
                 print("WORLD_CAPTURE_FAIL: deep-violet dust/accent composition or loaded sample count is invalid",
