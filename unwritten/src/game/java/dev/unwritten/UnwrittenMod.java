@@ -57,6 +57,12 @@ public final class UnwrittenMod {
     public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus, ModContainer modContainer) {
         if (ModList.get().isLoaded("testframework")) {
             GameTestBootstrap.init(modBus, modContainer);
+            if (!net.neoforged.fml.loading.FMLEnvironment.isProduction()
+                    && Boolean.getBoolean("unwritten.storyIntegrationTest")) {
+                NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
+                    DedicatedStoryIntegration.register(event, returns, dimensions, this::session));
+                LogUtils.getLogger().info("Unwritten: dedicated story integration command enabled.");
+            }
         } else {
             LogUtils.getLogger().info("Unwritten: test framework absent; normal gameplay mode.");
         }

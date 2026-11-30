@@ -11,7 +11,12 @@ neoForge {
     version = '26.3.0.118'
     runs {
         client { client() }
-        server { server(); gameDirectory = project.file('run/server'); programArgument '--nogui' }
+        server {
+            server(); gameDirectory = project.file('run/server'); programArgument '--nogui'
+            if (providers.gradleProperty('unwrittenStoryIntegration').isPresent()) {
+                systemProperty 'unwritten.storyIntegrationTest', 'true'
+            }
+        }
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.file('run/gameTestServer')

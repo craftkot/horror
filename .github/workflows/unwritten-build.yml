@@ -27,7 +27,11 @@ jobs:
           run_server() {
             local log_file="$1"
             shift
-            gradle -p unwritten -PunwrittenWithoutTestFramework runServer --no-daemon </dev/null >"$log_file" 2>&1 &
+            local gradle_args=(-PunwrittenWithoutTestFramework)
+            if [[ "${UNWRITTEN_STORY_TEST:-0}" == 1 ]]; then
+              gradle_args=(-PunwrittenStoryIntegration)
+            fi
+            gradle -p unwritten "${gradle_args[@]}" runServer --no-daemon </dev/null >"$log_file" 2>&1 &
             local server_pid=$!
             local ready=0
             for _ in $(seq 1 240); do
@@ -46,7 +50,11 @@ jobs:
               kill "$server_pid" 2>/dev/null || true
               return 1
             fi
-            grep -Fq 'Unwritten: test framework absent; normal gameplay mode.' "$log_file"
+            if [[ "${UNWRITTEN_STORY_TEST:-0}" == 1 ]]; then
+              grep -Fq 'Unwritten: dedicated story integration command enabled.' "$log_file"
+            else
+              grep -Fq 'Unwritten: test framework absent; normal gameplay mode.' "$log_file"
+            fi
             for dimension in unwritten:help unwritten:sacrifice; do
               grep -Fq "Generated story dimension and verified safe arrival: $dimension" "$log_file"
             done
@@ -79,7 +87,7 @@ jobs:
                       raise
                   time.sleep(1)
           with connection:
-              connection.settimeout(10)
+              connection.settimeout(90)
               send_packet(connection, 1, 3, "unwritten-ci")
               request_id, packet_type, _ = receive_packet(connection)
               if request_id != 1 or packet_type == -1:
@@ -122,6 +130,13 @@ jobs:
           test "$(grep -Fc 'rolled back interrupted structure placement in minecraft:overworld' /tmp/unwritten-server-recovery.log)" -eq 2
           grep -Fq 'UNWRITTEN_JOURNAL_RECOVERY_OK' /tmp/unwritten-server-recovery.log
           grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:|rolled back interrupted structure placement' /tmp/unwritten-server-recovery.log
+          # A third disposable world runs real custom-dimension transitions with two memory-connected ServerPlayers.
+          sed -i 's/^level-name=world$/level-name=story-ci-world/' unwritten/run/server/server.properties
+          UNWRITTEN_STORY_TEST=1 run_server /tmp/unwritten-story-ci.log 'unwritten_ci_roundtrip'
+          if ! grep -Fq 'UNWRITTEN_STORY_ROUNDTRIP_OK: two server players' /tmp/unwritten-story-ci.log; then
+            cat /tmp/unwritten-story-ci.log
+            exit 1
+          fi
       - name: Run registered entity and shrine GameTests
         shell: bash
         run: |

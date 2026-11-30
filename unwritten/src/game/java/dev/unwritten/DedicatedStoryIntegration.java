@@ -1,0 +1,185 @@
+package dev.unwritten;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
+import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Opt-in development-only integration test using actual ServerPlayer instances
+ * on a normal dedicated server. The memory connection follows NeoForge's
+ * ExtendedGameTestHelper pattern; no external client or account is required.
+ */
+final class DedicatedStoryIntegration {
+    static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
+                         DimensionTravelManager travel,
+                         Function<ServerPlayer,PlayerStateStore.State> state) {
+        event.getDispatcher().register(Commands.literal("unwritten_ci_roundtrip")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                run(ctx.getSource().getServer(), returns, travel, state);
+                ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
+                return 1;
+            }));
+    }
+
+    private static void run(MinecraftServer server, DimensionReturnManager returns,
+                            DimensionTravelManager travel,
+                            Function<ServerPlayer,PlayerStateStore.State> state) {
+        ServerLevel overworld = server.overworld();
+        ServerLevel nether = server.getLevel(Level.NETHER);
+        ServerLevel help = server.getLevel(ResourceKey.create(Registries.DIMENSION,
+                Identifier.fromNamespaceAndPath("unwritten","help")));
+        ServerLevel sacrifice = server.getLevel(ResourceKey.create(Registries.DIMENSION,
+                Identifier.fromNamespaceAndPath("unwritten","sacrifice")));
+        check(nether!=null && help!=null && sacrifice!=null, "All real dimensions must be loaded");
+        for (ServerLevel level : List.of(help,sacrifice)) {
+            for (int x=-1; x<=0; x++) for (int z=-1; z<=0; z++) level.getChunk(x,z);
+        }
+
+        // Dedicated CI uses a disposable world. These fixtures never run in a normal installation.
+        BlockPos firstOrigin = fixture(overworld);
+        BlockPos secondOrigin = fixture(nether);
+        List<ServerPlayer> players = new ArrayList<>();
+        try {
+            var first = connect(server,overworld,"unwritten-ci-a"); players.add(first);
+            var second = connect(server,nether,"unwritten-ci-b"); players.add(second);
+            // Connecting initially loads the normal spawn; place the second player in
+            // the Nether explicitly if vanilla restored a different default dimension.
+            if (second.level()!=nether) {
+                check(second.teleportTo(nether,secondOrigin.getX()+.5,secondOrigin.getY(),
+                    secondOrigin.getZ()+.5,java.util.Set.of(),-45f,15f,true),"Move second player to Nether");
+            }
+            if (first.level()!=overworld) {
+                check(first.teleportTo(overworld,firstOrigin.getX()+.5,firstOrigin.getY(),
+                    firstOrigin.getZ()+.5,java.util.Set.of(),37f,-12f,true),"Move first player to Overworld");
+            }
+            position(first,firstOrigin,37f,-12f);
+            position(second,secondOrigin,-45f,15f);
+
+            var firstAnchor = anchor(first);
+            var secondAnchor = anchor(second);
+            enter(travel,first,"help",help);
+            check(state.apply(first).history().returnAnchor().filter(firstAnchor::equals).isPresent(),
+                "Help entry captures exact Overworld origin");
+            assertPersisted(server,first,firstAnchor);
+            enter(travel,first,"sacrifice",sacrifice);
+            check(state.apply(first).history().returnAnchor().filter(firstAnchor::equals).isPresent(),
+                "Help to Sacrifice keeps first origin");
+            enter(travel,second,"sacrifice",sacrifice);
+            check(state.apply(second).history().returnAnchor().filter(secondAnchor::equals).isPresent(),
+                "Second player captures independent Nether origin");
+            assertPersisted(server,second,secondAnchor);
+            check(!first.getBoundingBox().intersects(second.getBoundingBox()),"Story arrivals must not overlap");
+
+            check(returns.requestReturn(second,false)>0 && second.level()==nether,
+                "Second player returns to Nether");
+            verifyReturn(second,secondAnchor,state);
+            check(state.apply(first).history().returnAnchor().filter(firstAnchor::equals).isPresent(),
+                "Second player's return must not consume first player's anchor");
+            check(returns.requestReturn(first,false)>0 && first.level()==overworld,
+                "First player returns to Overworld");
+            verifyReturn(first,firstAnchor,state);
+            LogUtils.getLogger().info("UNWRITTEN_STORY_ROUNDTRIP_OK: two server players, Help/Sacrifice, independent persisted origins, exact positions and rotations");
+        } finally {
+            for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));
+        }
+    }
+
+    private static ServerPlayer connect(MinecraftServer server,ServerLevel level,String name) {
+        var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(),name),false);
+        var player = new ServerPlayer(server,level,cookie.gameProfile(),cookie.clientInformation());
+        var connection = new Connection(PacketFlow.SERVERBOUND) {
+            @Override public boolean isMemoryConnection() { return true; }
+            @Override public void tick() { super.tick(); player.resetLastActionTime(); }
+            @Override public void send(Packet<?> packet,@Nullable ChannelFutureListener listeners,boolean flush) {
+                super.send(packet,listeners,flush);
+                if (packet instanceof ClientboundKeepAlivePacket keepalive)
+                    player.connection.handleKeepAlive(new ServerboundKeepAlivePacket(keepalive.getId()));
+            }
+        };
+        new EmbeddedChannel(connection);
+        NetworkRegistry.configureMockConnection(connection);
+        server.getPlayerList().placeNewPlayer(connection,player,cookie);
+        server.getConnection().getConnections().add(connection);
+        player.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
+        player.connection.chunkSender.sendNextChunks(player);
+        player.connection.chunkSender.onChunkBatchReceivedByClient(64f);
+        player.connection.markClientLoaded();
+        return player;
+    }
+
+    private static BlockPos fixture(ServerLevel level) {
+        level.getChunk(0,0);
+        int y=level.getMaxY()-16;
+        BlockPos origin=new BlockPos(8,y,8);
+        for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++){
+            level.setBlock(origin.offset(dx,-1,dz),Blocks.STONE.defaultBlockState(),3);
+            for(int dy=0;dy<=3;dy++)level.setBlock(origin.offset(dx,dy,dz),Blocks.AIR.defaultBlockState(),3);
+        }
+        return origin;
+    }
+
+    private static void position(ServerPlayer player,BlockPos origin,float yaw,float pitch) {
+        player.setPos(origin.getX()+.5,origin.getY(),origin.getZ()+.5);
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+    }
+
+    private static PlayerHistory.ReturnAnchor anchor(ServerPlayer player) {
+        return new PlayerHistory.ReturnAnchor(player.level().dimension().identifier().toString(),
+            player.getX(),player.getY(),player.getZ(),player.getYRot(),player.getXRot());
+    }
+
+    private static void enter(DimensionTravelManager travel,ServerPlayer player,String name,ServerLevel target) {
+        boolean[] completed={false};
+        boolean accepted=travel.enterFromStory(player,name,success -> completed[0]=success);
+        check(accepted && completed[0] && player.level()==target,"Expected immediate confirmed entry into "+name);
+    }
+
+    private static void verifyReturn(ServerPlayer player,PlayerHistory.ReturnAnchor expected,
+                                     Function<ServerPlayer,PlayerStateStore.State> state) {
+        check(player.distanceToSqr(expected.x(),expected.y(),expected.z())<.01,"Exact origin position restored");
+        check(Math.abs(player.getYRot()-expected.yaw())<.01f && Math.abs(player.getXRot()-expected.pitch())<.01f,
+                "Exact origin rotation restored");
+        check(state.apply(player).history().returnAnchor().isEmpty(),"Successful return consumes anchor");
+    }
+
+    private static void assertPersisted(MinecraftServer server,ServerPlayer player,PlayerHistory.ReturnAnchor expected) {
+        try {
+            var stored=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),player.getUUID(),1L);
+            check(stored.history().returnAnchor().filter(expected::equals).isPresent(),"Origin must already be on disk");
+        } catch(java.io.IOException e) { throw new IllegalStateException("Origin persistence failed",e); }
+    }
+
+    private static void check(boolean value,String label) {
+        if(!value)throw new IllegalStateException("Dedicated story integration: "+label);
+    }
+    private DedicatedStoryIntegration() {}
+}

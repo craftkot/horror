@@ -15,6 +15,10 @@
 
 The Sacrifice story completion flag is set only by a successful dimension-transfer callback; a failed/unsafe/timeout arrival does not permanently consume the ritual.
 
+## Dedicated-server integration
+
+The development-only command `unwritten_ci_roundtrip` is registered only with TestFramework present, non-production mode and the explicit `unwritten.storyIntegrationTest` JVM flag. CI runs it in a separate disposable world using two real ServerPlayer objects and memory connections, exercising both custom dimensions, first-origin persistence on disk, independent Nether/Overworld returns, nonoverlapping arrival positions and restored position/rotation. A passing run is required before counting these scenarios as verified. This is a server-side integration test, not a real graphical-client test.
+
 ## In-game integration checklist
 
 These scenarios cannot be truthfully marked verified by the isolated GameTestServer because it has no real player and only creates its test Overworld. Run them on a disposable dedicated-server world with the built mod installed:
