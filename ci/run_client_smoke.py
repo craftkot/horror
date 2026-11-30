@@ -1584,7 +1584,7 @@ def verify_restoration_particle_source():
             or "canopyAccentAdjacentColumnZ(blockZ,arm,segment,oppositeSide,distance)" not in adjacent_accent_body
             or "Math.abs(dx)>RADIUS" not in adjacent_accent_body
             or "Math.abs(dz)>RADIUS" not in adjacent_accent_body
-            or "queueAdjacentPlantSurfaceCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor)" not in adjacent_accent_body
+            or re.search(r"queueAdjacentPlantSurfaceCanopyAccent\\s*\\(\\s*level\\s*,\\s*\\(int\\)adjacentX\\s*,\\s*\\(int\\)adjacentZ\\s*,\\s*groundY\\s*,\\s*arm\\s*,\\s*cursor\\s*\\)",adjacent_accent_body) is None
             or "queueExposedLeafCanopyAccent(level,(int)adjacentX,(int)adjacentZ,groundY,arm,cursor)" not in adjacent_accent_body
             or "Math.floor(groundY)" not in adjacent_plant_body
             or "level.hasChunk(blockX>>4,blockZ>>4)" not in adjacent_plant_body
