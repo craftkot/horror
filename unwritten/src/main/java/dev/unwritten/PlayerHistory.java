@@ -28,6 +28,8 @@ public final class PlayerHistory {
  private final LinkedHashMap<Area,Integer> visits=new LinkedHashMap<>(16,.75f,true);
  private Bed bed;
  private ReturnAnchor returnAnchor;
+ private MemoryTrail trail=new MemoryTrail();
+ MemoryTrail trail(){return trail;}
  public void rememberBed(Bed value){bed=Objects.requireNonNull(value);}
  public Optional<Bed> bed(){return Optional.ofNullable(bed);}
  /** Keeps the first origin until a successful return explicitly clears it. */
@@ -54,7 +56,7 @@ public final class PlayerHistory {
  public int familiarity(Area area){return visits.getOrDefault(area,0);}
  public int dwell(){return dwell;}
  public void write(DataOutput out)throws IOException{
-  out.writeInt(3);out.writeInt(visits.size());
+  out.writeInt(4);out.writeInt(visits.size());
   for(var e:visits.entrySet()){out.writeUTF(e.getKey().dimension());out.writeInt(e.getKey().x());out.writeInt(e.getKey().z());out.writeInt(e.getValue());}
   out.writeBoolean(bed!=null);
   if(bed!=null){out.writeUTF(bed.dimension());out.writeInt(bed.x());out.writeInt(bed.y());out.writeInt(bed.z());}
@@ -63,9 +65,10 @@ public final class PlayerHistory {
    out.writeUTF(returnAnchor.dimension());out.writeDouble(returnAnchor.x());out.writeDouble(returnAnchor.y());out.writeDouble(returnAnchor.z());
    out.writeFloat(returnAnchor.yaw());out.writeFloat(returnAnchor.pitch());
   }
+  trail.write(out);
  }
  public static PlayerHistory read(DataInput in)throws IOException{
-  int version=in.readInt();if(version<1||version>3)throw new IOException("Unknown history version");
+  int version=in.readInt();if(version<1||version>4)throw new IOException("Unknown history version");
   int count=in.readInt();if(count<0||count>256)throw new IOException("Invalid history size");
   var h=new PlayerHistory();
   for(int i=0;i<count;i++){var a=new Area(in.readUTF(),in.readInt(),in.readInt());int v=in.readInt();if(v<1||v>10000)throw new IOException("Invalid visits");h.visits.put(a,v);}
@@ -75,6 +78,7 @@ public final class PlayerHistory {
     h.returnAnchor=new ReturnAnchor(in.readUTF(),in.readDouble(),in.readDouble(),in.readDouble(),in.readFloat(),in.readFloat());
    }catch(IllegalArgumentException ex){throw new IOException("Invalid return anchor",ex);}
   }
+  if(version>=4)h.trail=MemoryTrail.read(in);
   return h;
  }
 }

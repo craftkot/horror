@@ -94,4 +94,5 @@ jobs:
           java -cp /tmp/unwritten-classes dev.unwritten.DimensionReturnPolicyTest
           java -cp /tmp/unwritten-classes dev.unwritten.DimensionTravelPolicyTest
           java -cp /tmp/unwritten-classes dev.unwritten.ShrineTrialPolicyTest
+          java -cp /tmp/unwritten-classes dev.unwritten.MemoryTrailTest
           java -cp /tmp/unwritten-classes dev.unwritten.StructurePlacementJournalPolicyTest

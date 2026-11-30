@@ -6,6 +6,7 @@ Active development branch: `the-unwritten-26.3`
 ## Implemented (verification varies)
 
 - Per-player horror director, karma, progression and bounded persistent state, with lower tension scaling in Help and stronger pressure in Sacrifice.
+- Independent atmospheric layer records a bounded local route memory per player and replays old footsteps along previously visited paths, with a separate persisted cooldown and no world modifications. It yields to active direct encounters; initial implementation and migration tests await CI.
 - Watcher apparitions, Null presence/whispers and a registered Stalker chase mob with owner-bound targeting and bounded last-seen pursuit.
 - Mineshaft and ore-triggered encounter conditions.
 - Fake-player mimic movement and a synthetic player-profile rendering path.

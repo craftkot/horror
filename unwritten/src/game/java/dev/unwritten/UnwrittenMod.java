@@ -52,6 +52,7 @@ public final class UnwrittenMod {
     private final DimensionTravelManager dimensions = new DimensionTravelManager(returns,storyTickets);
     private final NarrativeEvents narrative = new NarrativeEvents(dimensions);
     private final ShrineTrials shrineTrials = new ShrineTrials(returns,this::session);
+    private final MemoryHaunts memoryHaunts = new MemoryHaunts();
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
     private final SocialAnomalies social = new SocialAnomalies();
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
@@ -99,7 +100,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDrops);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
+    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); memoryHaunts.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
     private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
@@ -165,6 +166,7 @@ public final class UnwrittenMod {
         apparitions.tick(event.getServer().getPlayerList().getPlayers(),chases);
         anomalies.tick(event.getServer().getPlayerList().getPlayers());
         ores.tick(event.getServer().getPlayerList().getPlayers(),apparitions);
+        memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat);
         if (ticks % 20 != 0) return;
         var players = event.getServer().getPlayerList().getPlayers();
         var online = new HashSet<UUID>();
@@ -188,7 +190,10 @@ public final class UnwrittenMod {
                 default -> HorrorDirector.Environment.OTHER;
             };
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
-            session.director().tick(obs,!chases.hasChase(p)&&!mimics.active(p)&&!narrative.busy(p)&&!shrineTrials.busy(p)&&!social.busy(p)).ifPresent(decision -> play(p, decision));
+            memoryHaunts.observe(p,session.history());
+            var decision=session.director().tick(obs,!directThreat(p)&&!memoryHaunts.busy(p));
+            if(decision.isPresent())play(p,decision.orElseThrow());
+            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,directThreat(p));
         }
         var it=sessions.entrySet().iterator();
         while(it.hasNext()){
@@ -196,6 +201,9 @@ public final class UnwrittenMod {
             if(!online.contains(entry.getKey())){save(entry.getKey(),entry.getValue());it.remove();}
             else if(ticks%1200==0)save(entry.getKey(),entry.getValue());
         }
+    }
+    private boolean directThreat(ServerPlayer p){
+        return chases.hasChase(p)||mimics.active(p)||narrative.busy(p)||shrineTrials.busy(p)||social.busy(p)||apparitions.hasWatcher(p);
     }
     private void play(ServerPlayer p, HorrorDirector.Decision decision) {
         switch(decision.event()) {
