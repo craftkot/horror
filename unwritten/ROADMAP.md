@@ -22,6 +22,7 @@ Active development branch: `the-unwritten-26.3`
 - Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Dedicated-server CI generates arrival chunks, verifies each dimension's fixed biome and confirms a safe landing surface at startup.
 - Sacrifice's ritual completion flag is committed only after a successful dimension transfer.
+- Stalker pursuit now distinguishes direct sight, nearby audible movement, last-known-position tracking and a bounded search pattern. Sneaking and staying still do not reveal an occluded player. Native navigation remains authoritative; no teleporting through walls. Policy and server compilation verification pending.
 - Optional Help/Sacrifice shrine trials activate via an empty-hand interaction with a central marker or lantern. They provide distinct escalating encounters and use the existing return manager for a command-free exit. New tests are pending CI.
 
 ## In progress / not yet integrated

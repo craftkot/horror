@@ -12,7 +12,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 /** Real server-side chase using the registered, owner-bound Stalker mob. */
 final class ChaseEncounter {
  private static final String MARK="unwritten_chase_proxy";
- private record Chase(ServerPlayer player,Mob mob,int age,int lost,Vec3 lastSeen){}
+ private record Chase(ServerPlayer player,Mob mob,int age,int lost,Vec3 lastSeen,Vec3 previousPlayer,ChasePolicy.Mode mode){}
  private final Map<UUID,Chase> active=new HashMap<>();
  private final Map<UUID,UUID> owners=new HashMap<>();
  boolean hasChase(ServerPlayer p){return active.containsKey(p.getUUID());}
@@ -27,8 +27,8 @@ final class ChaseEncounter {
   mob.getPersistentData().putBoolean(MARK,true);mob.setCanPickUpLoot(false);
   owners.put(mob.getUUID(),p.getUUID());
   if(!level.addFreshEntity(mob)){owners.remove(mob.getUUID());return false;}
-  active.put(p.getUUID(),new Chase(p,mob,0,0,p.position()));
-  mob.setTarget(p);
+  active.put(p.getUUID(),new Chase(p,mob,0,0,p.position(),p.position(),ChasePolicy.Mode.LAST_KNOWN));
+  if(mob.getSensing().hasLineOfSight(p))mob.setTarget(p);
   return true;
  }
  void tick(List<ServerPlayer> players){
@@ -39,14 +39,27 @@ final class ChaseEncounter {
    boolean eligible=players.contains(p)&&p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&mob.isAlive()&&!mob.isRemoved();
    if(!eligible||!same){remove(c);it.remove();continue;}
    boolean visible=mob.getSensing().hasLineOfSight(p);
-   int lost=visible?0:c.lost()+1;
-   var last=visible?p.position():c.lastSeen();
-   if(ChasePolicy.ends(c.age(),lost,mob.distanceToSqr(p),eligible,same)){remove(c);it.remove();continue;}
-   if(c.age()%10==0){
-    if(visible){mob.setTarget(p);mob.getNavigation().moveTo(p,1.2);}
-    else {mob.setTarget(null);mob.getNavigation().moveTo(last.x,last.y,last.z,1.2);}
+   double distance=mob.distanceToSqr(p);
+   boolean heard=!visible&&ChasePolicy.hears(p.isShiftKeyDown(),p.isSprinting(),p.position().distanceToSqr(c.previousPlayer()),distance);
+   int lost=visible||heard?0:c.lost()+1;
+   var last=visible||heard?p.position():c.lastSeen();
+   var mode=ChasePolicy.mode(visible,heard,lost);
+   if(ChasePolicy.ends(c.age(),lost,distance,eligible,same)){remove(c);it.remove();continue;}
+   if(c.age()%10==0||mode!=c.mode()){
+    if(mode==ChasePolicy.Mode.PURSUIT){
+     mob.setTarget(p);mob.getNavigation().moveTo(p,1.2);
+    }else{
+     mob.setTarget(null);
+     if(mode==ChasePolicy.Mode.SEARCH){
+      var offset=ChasePolicy.searchOffset(lost,mob.getUUID().hashCode());
+      var destination=last.add(offset.x(),0,offset.z());
+      var block=BlockPos.containing(destination);
+      if(!mob.level().hasChunkAt(block.getX(),block.getZ())||!mob.getNavigation().moveTo(destination.x,destination.y,destination.z,.95))
+       mob.getNavigation().moveTo(last.x,last.y,last.z,.95);
+     }else mob.getNavigation().moveTo(last.x,last.y,last.z,mode==ChasePolicy.Mode.TRACK_SOUND?1.15:1.0);
+    }
    }
-   entry.setValue(new Chase(p,mob,c.age()+1,lost,last));
+   entry.setValue(new Chase(p,mob,c.age()+1,lost,last,p.position(),mode));
   }
  }
  void onJoin(EntityJoinLevelEvent event){
@@ -55,7 +68,8 @@ final class ChaseEncounter {
  void onTarget(LivingChangeTargetEvent event){
   if(!event.getEntity().getPersistentData().contains(MARK))return;
   var owner=owners.get(event.getEntity().getUUID());var next=event.getNewAboutToBeSetTarget();
-  if(next!=null&&(owner==null||!owner.equals(next.getUUID())))event.setNewAboutToBeSetTarget(null);
+  if(next!=null&&(owner==null||!owner.equals(next.getUUID())
+    ||event.getEntity() instanceof Mob mob&&!mob.getSensing().hasLineOfSight(next)))event.setNewAboutToBeSetTarget(null);
  }
  void onDrops(LivingDropsEvent event){if(event.getEntity().getPersistentData().contains(MARK))event.setCanceled(true);}
  private void remove(Chase c){owners.remove(c.mob().getUUID());c.mob().discard();}
