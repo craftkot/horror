@@ -15,4 +15,18 @@
 
 The Sacrifice story completion flag is set only by a successful dimension-transfer callback; a failed/unsafe/timeout arrival does not permanently consume the ritual.
 
+## In-game integration checklist
+
+These scenarios cannot be truthfully marked verified by the isolated GameTestServer because it has no real player and only creates its test Overworld. Run them on a disposable dedicated-server world with the built mod installed:
+
+1. Player A starts in the Overworld, records coordinates and view rotation, then enters Help with the story transition or operator command.
+2. Player A moves around in Help, enters Sacrifice, then uses `/unwritten return`; the first Overworld origin and rotation must be restored.
+3. Player B starts in the Nether, enters Sacrifice, and returns; Player B must return to the Nether without affecting Player A's anchor.
+4. Player A enters Help, logs out while inside, restarts the server, and logs back in; recovery must return them to the saved origin.
+5. Repeat with death/respawn inside Help and Sacrifice, including a bed placed inside a story dimension.
+6. Block the saved landing area with solid blocks or fluids; return must choose a nearby safe position or fail without consuming the anchor.
+7. Disconnect during a pending chunk load; the ticket must be released and the anchor must remain available after reconnect.
+
+Record server logs and exact source/destination coordinates for each run before declaring full player-level integration complete.
+
 No blocks, items or player inventory are modified during return. The companion dimension manager registers `unwritten:help` and `unwritten:sacrifice`; `/unwritten enter help` and `/unwritten enter sacrifice` are operator-only test commands, while story sequences also initiate their respective transitions. The current isolated GameTestServer suite does not exercise a player dimension round-trip: it registers the Stalker and shrine layout tests only. A dedicated-server boot checks dimension availability and safe arrival surfaces. Core tests verify per-player UUID persistence, independent anchor lifecycles and pending-origin retention across ticks. Real-player round-trip, simultaneous two-player server travel and death/respawn recovery still require an in-game integration test.
