@@ -44,7 +44,7 @@ jobs:
           assert final_density["left"]["type"] == "minecraft:max"
           assert final_density["left"]["right"]["input"]["input"] == "unwritten:sacrifice/low_islands"
           assert "minecraft:void_start_platform" in sacrifice["features"][10]
-          for name in ("help_shrine", "sacrifice_shrine"):
+          for name, spacing in (("help_shrine", 20), ("sacrifice_shrine", 24), ("help_memorial", 12), ("sacrifice_gate", 14)):
               feature = json.loads((root / "worldgen" / "feature" / f"{name}.json").read_text())
               pool = json.loads((root / "worldgen" / "template_pool" / f"{name}.json").read_text())
               placed = json.loads((root / "worldgen" / "placed_feature" / f"{name}.json").read_text())
@@ -62,7 +62,7 @@ jobs:
               assert structure["step"] == "surface_structures"
               assert structure["start_height"]["type"] == "minecraft:uniform"
               assert structure_set["placement"]["separation"] < structure_set["placement"]["spacing"]
-              assert structure_set["placement"]["spacing"] == (20 if name.startswith("help") else 24)
+              assert structure_set["placement"]["spacing"] == spacing
               assert tag["values"] == [f"unwritten:{'help' if name.startswith('help') else 'sacrifice'}"]
               biome_name = "help" if name.startswith("help") else "sacrifice"
               biome = json.loads((root / "worldgen" / "biome" / f"{biome_name}.json").read_text())

@@ -152,5 +152,50 @@ final class StoryShrineFeatures {
    return placePlan(level,plan);
   }
  }
+ /** Smaller landmarks deliberately fit more natural sites than the main shrines. */
+ static final class HelpMemorial implements Feature {
+  static final MapCodec<HelpMemorial> CODEC=MapCodec.unit(new HelpMemorial());
+  @Override public MapCodec<? extends Feature> codec(){return CODEC;}
+  @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
+   BlockPos site=findFlatSite(level,origin,2);
+   if(site==null)return false;
+   var plan=new ArrayList<Placement>();
+   boolean rotate=random.nextBoolean();
+   for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
+    add(plan,site,x,0,z,Math.abs(x)==2||Math.abs(z)==2?Blocks.COBBLED_DEEPSLATE.defaultBlockState():Blocks.MOSSY_COBBLESTONE.defaultBlockState());
+   // A sealed memorial stone and two lamps, with a broken shelter on one side.
+   add(plan,site,0,1,0,Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
+   add(plan,site,0,2,0,Blocks.SOUL_LANTERN.defaultBlockState());
+   for(int side:new int[]{-2,2}){
+    add(plan,site,rotate?0:side,1,rotate?side:0,Blocks.STONE_BRICKS.defaultBlockState());
+    add(plan,site,rotate?0:side,2,rotate?side:0,Blocks.SOUL_LANTERN.defaultBlockState());
+   }
+   for(int side:new int[]{-2,-1,1,2})for(int y=1;y<=(Math.abs(side)==2?3:2);y++)
+    add(plan,site,rotate?-2:side,y,rotate?side:-2,Blocks.MOSSY_STONE_BRICKS.defaultBlockState());
+   return placePlan(level,plan);
+  }
+ }
+ static final class SacrificeGate implements Feature {
+  static final MapCodec<SacrificeGate> CODEC=MapCodec.unit(new SacrificeGate());
+  @Override public MapCodec<? extends Feature> codec(){return CODEC;}
+  @Override public boolean place(WorldGenLevel level,ChunkGenerator generator,RandomSource random,BlockPos origin){
+   BlockPos site=findFlatSite(level,origin,2);
+   if(site==null)return false;
+   var plan=new ArrayList<Placement>();
+   boolean rotate=random.nextBoolean();
+   for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)
+    add(plan,site,x,0,z,Math.abs(x)==2||Math.abs(z)==2?Blocks.BLACKSTONE.defaultBlockState():Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState());
+   for(int side:new int[]{-2,2})for(int y=1;y<=4;y++)
+    add(plan,site,rotate?0:side,y,rotate?side:0,Blocks.BASALT.defaultBlockState());
+   for(int side:new int[]{-1,0,1})
+    add(plan,site,rotate?0:side,4,rotate?side:0,Blocks.CRYING_OBSIDIAN.defaultBlockState());
+   // This is a ruined gate, not a functional portal. The center stays traversable.
+   add(plan,site,rotate?2:0,1,rotate?0:2,Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState());
+   add(plan,site,rotate?2:0,2,rotate?0:2,Blocks.SOUL_LANTERN.defaultBlockState());
+   add(plan,site,rotate?-2:0,1,rotate?0:-2,Blocks.CRYING_OBSIDIAN.defaultBlockState());
+   add(plan,site,rotate?-2:0,2,rotate?0:-2,Blocks.SOUL_LANTERN.defaultBlockState());
+   return placePlan(level,plan);
+  }
+ }
  private StoryShrineFeatures(){}
 }

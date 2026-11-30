@@ -12,6 +12,8 @@ final class WorldgenFeatureRegistry {
  static{
   FEATURE_TYPES.register("help_shrine",()->StoryShrineFeatures.Help.CODEC);
   FEATURE_TYPES.register("sacrifice_shrine",()->StoryShrineFeatures.Sacrifice.CODEC);
+  FEATURE_TYPES.register("help_memorial",()->StoryShrineFeatures.HelpMemorial.CODEC);
+  FEATURE_TYPES.register("sacrifice_gate",()->StoryShrineFeatures.SacrificeGate.CODEC);
  }
  static void register(IEventBus modBus){FEATURE_TYPES.register(modBus);}
  private WorldgenFeatureRegistry(){}

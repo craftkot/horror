@@ -20,6 +20,7 @@ Active development branch: `the-unwritten-26.3`
 - Custom 26.3 Help biome and amplified terrain with a podzol/dirt material rule, dark forest vegetation, cave ambience and a dedicated Help shrine structure set.
 - Custom 26.3 Sacrifice biome and floating-islands terrain with soul-soil/blackstone/basalt material rules, ash ambience, a void-start platform and procedural altar landmarks.
 - Procedural, seeded-variant three-room deepslate shrines in Help and multi-chamber basalt/blackstone ritual courts in Sacrifice, generated through biome-specific jigsaw structure sets; generation is chunk-local, flat-surface-only and never carves or replaces terrain.
+- New Help memorial and Sacrifice ruined gate landmarks with independent seeded placements and two orientations. Both share safe chunk-local placement and preserve existing shrines. Tests pending.
 - Safe asynchronous spawn search, temporary chunk tickets, admin entry commands, and story transitions after Help and Sacrifice sequences.
 - Dedicated-server CI generates arrival chunks, verifies each dimension's fixed biome and confirms a safe landing surface at startup.
 - Sacrifice's ritual completion flag is committed only after a successful dimension transfer.

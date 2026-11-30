@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "unwritten:help_memorial",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 12,
+    "separation": 5,
+    "salt": 72194381,
+    "spread_type": "linear"
+  }
+}

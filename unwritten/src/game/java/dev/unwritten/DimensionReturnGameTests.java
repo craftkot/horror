@@ -173,6 +173,38 @@ public final class DimensionReturnGameTests {
         });
     }
 
+    @GameTest(timeoutTicks = 200)
+    @EmptyTemplate("16x100x16")
+    @TestHolder(value = "help_memorial_builds_landmark", description = "Help memorial builds a distinct landmark", enabledByDefault = true)
+    static void helpMemorialBuildsLandmark(DynamicTest test) {
+        test.onGameTest(helper -> {
+            ServerLevel level=helper.getLevel();
+            BlockPos origin=prepareFlatFeatureSite(helper,level),site=featureSite(origin);
+            helper.assertTrue(new StoryShrineFeatures.HelpMemorial().place(level,level.getChunkSource().getGenerator(),RandomSource.create(71L),origin),"Memorial places");
+            assertBlock(level,site,0,1,0,Blocks.CHISELED_STONE_BRICKS,"Memorial marker");
+            assertBlock(level,site,0,2,0,Blocks.SOUL_LANTERN,"Memorial lantern");
+            helper.assertTrue(countFeatureBlocks(level,origin)>=35,"Distinct memorial geometry");
+            helper.assertTrue(!ShrineTrials.intact(level,site.above(),ShrineTrialPolicy.Kind.HELP),"Memorial is not a shrine");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(timeoutTicks = 200)
+    @EmptyTemplate("16x100x16")
+    @TestHolder(value = "sacrifice_gate_builds_landmark", description = "Sacrifice gate builds an open ruined arch", enabledByDefault = true)
+    static void sacrificeGateBuildsLandmark(DynamicTest test) {
+        test.onGameTest(helper -> {
+            ServerLevel level=helper.getLevel();
+            BlockPos origin=prepareFlatFeatureSite(helper,level),site=featureSite(origin);
+            helper.assertTrue(new StoryShrineFeatures.SacrificeGate().place(level,level.getChunkSource().getGenerator(),RandomSource.create(97L),origin),"Gate places");
+            assertBlock(level,site,0,4,0,Blocks.CRYING_OBSIDIAN,"Gate lintel");
+            assertAir(level,site,0,1,0,"Gate passage");
+            assertAir(level,site,0,2,0,"Gate headroom");
+            helper.assertTrue(countFeatureBlocks(level,origin)>=35,"Distinct gate geometry");
+            helper.succeed();
+        });
+    }
+
     private static BlockPos prepareFlatFeatureSite(GameTestHelper helper, ServerLevel level) {
         BlockPos origin = helper.absolutePos(new BlockPos(8, 80, 8));
         int chunkX = origin.getX() >> 4;

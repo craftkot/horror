@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "unwritten:sacrifice_gate",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 14,
+    "separation": 6,
+    "salt": 72194397,
+    "spread_type": "linear"
+  }
+}

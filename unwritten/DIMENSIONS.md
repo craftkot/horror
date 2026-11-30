@@ -30,3 +30,6 @@ The jigsaw pools currently contain one feature-pool element per landmark. Each c
 Interact with the central marker or its lantern using an empty main hand. Help offers a 12-second sequence; Sacrifice a 20-second sequence with a threatening apparition opportunity. Stay within 14 blocks; moving away, breaking the shrine, dying or leaving cancels the trial, with no item loss or world writes. Successful completion requests safe return to the existing saved anchor; `/unwritten return` remains a fallback. Only generated-shrine geometry in the two custom dimensions qualifies. The trial is optional and per player.
 
 Dedicated CI exercises both shrine types using the actual feature generator, server players, cancellation and staggered completion. It advances trial ticks synchronously to verify the server behavior; this is not a visual client test.
+
+## Additional landmarks
+Help memorials are smaller ruined shelters with a stone marker and three soul lanterns. Sacrifice gates are traversable basalt arches with a crying-obsidian lintel and two side markers. Each has two seeded orientations and an independent biome-specific structure set. Their five-by-five footprint fits sites that cannot hold a full shrine. Existing shrines and their return mechanics are unchanged. These remain procedural feature-pool landmarks, not NBT-based multi-piece jigsaws.
