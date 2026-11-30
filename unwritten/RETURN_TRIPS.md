@@ -5,12 +5,12 @@
 - Pending external-origin captures survive server ticks but expire after 200 ticks; canceled attempts, logout and shutdown cannot leave an indefinite stale capture. Mod-initiated entries discard prior uncommitted attempts and clean up on failure.
 - The tracker has standalone tests for 200 simulated server ticks, exact event matching, mismatched destinations, duplicate event notifications, stale-capture cleanup, nested story travel, logout cleanup, shutdown cleanup and two-player isolation.
 - First origin wins; Help-to-Sacrifice transitions do not overwrite the original world.
-- `/unwritten return` returns to the saved origin. `/unwritten return mark` is a self-only manual marker for testing and recovery; it never replaces an existing anchor.
+- `/unwritten return` returns to the saved origin. `/unwritten return mark` is an operator-only, self-only manual marker for testing and recovery; it never replaces an existing anchor.
 - A temporary PORTAL chunk ticket loads the origin area. The manager waits up to 100 server ticks. Entry and return share a reference-counted lease pool so finishing one player's request does not release another player's request for the same dimension and chunk. The underlying vanilla ticket type remains PORTAL; interactions with external portal-ticket users have not been independently verified.
 - Landing search checks a four-block radius and vertical offsets, loaded chunks, world border, build height, sturdy floor, standing-player clearance, fluids, hazardous blocks and other players. The same validator is used for story entry, return and startup. Pending transfers stop on death, and every waiting branch is bounded by the 100-tick timeout.
 - The original yaw and pitch are restored. The anchor is consumed only after a successful teleport.
 - The durable anchor survives logout and restart. In-flight chunk tickets are recreated on login.
-- Logging in or respawning inside an `unwritten:` dimension triggers automatic recovery. Missing dimensions and unsafe positions preserve the anchor.
+- Logging in or respawning inside an `unwritten:` dimension triggers deferred recovery after the player is alive and registered. Death inside a story dimension is tracked via the clone event: even if vanilla respawns the player in the original dimension, the manager attempts to restore their saved coordinates rather than silently discarding the anchor. Ordinary login in the anchor dimension does not consume an anchor or trigger teleportation. Missing dimensions and unsafe positions preserve the anchor.
 - Logout saves the player's state and cancels temporary tickets. Server stop releases all tickets.
 
 The Sacrifice story completion flag is set only by a successful dimension-transfer callback; a failed/unsafe/timeout arrival does not permanently consume the ritual.

@@ -10,6 +10,8 @@ public class ReturnAnchorPolicyTest {
   if(!anchor.equals(history.returnAnchor().orElseThrow()))throw new AssertionError("anchor read");
   if(ReturnAnchorPolicy.evaluate(null,"unwritten:help",true,true)!=ReturnAnchorPolicy.Result.NO_ANCHOR)throw new AssertionError("missing");
   if(ReturnAnchorPolicy.evaluate(anchor,"minecraft:overworld",true,true)!=ReturnAnchorPolicy.Result.SAME_DIMENSION)throw new AssertionError("same dimension");
+  if(ReturnAnchorPolicy.evaluate(anchor,"minecraft:overworld",true,false)!=ReturnAnchorPolicy.Result.POSITION_UNSAFE)throw new AssertionError("same dimension unsafe position");
+  if(ReturnAnchorPolicy.evaluate(anchor,"minecraft:overworld",false,true)!=ReturnAnchorPolicy.Result.DIMENSION_UNAVAILABLE)throw new AssertionError("same dimension unavailable target");
   if(ReturnAnchorPolicy.evaluate(anchor,"unwritten:help",false,true)!=ReturnAnchorPolicy.Result.DIMENSION_UNAVAILABLE)throw new AssertionError("missing dimension");
   if(ReturnAnchorPolicy.evaluate(anchor,"unwritten:help",true,false)!=ReturnAnchorPolicy.Result.POSITION_UNSAFE)throw new AssertionError("unsafe spawn");
   if(!ReturnAnchorPolicy.shouldContinuePendingReturn(true,true,true))throw new AssertionError("valid pending return");

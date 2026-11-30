@@ -74,6 +74,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,returns::onTravel);
         NeoForge.EVENT_BUS.addListener(returns::onChangedDimension);
         NeoForge.EVENT_BUS.addListener(returns::onLogin);
+        NeoForge.EVENT_BUS.addListener(returns::onClone);
         NeoForge.EVENT_BUS.addListener(returns::onRespawn);
         NeoForge.EVENT_BUS.addListener(returns::onLogout);
         NeoForge.EVENT_BUS.addListener(this::logout);

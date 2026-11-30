@@ -28,6 +28,9 @@ final class DimensionReturnManager {
  private final ReturnOriginTracker origins=new ReturnOriginTracker();
  private final StoryChunkTickets tickets;
  private final Map<UUID,PendingReturn> returns=new HashMap<>();
+ private final Set<UUID> storyDeaths=new HashSet<>();
+ private final Map<UUID,Recovery> recoveries=new HashMap<>();
+ private record Recovery(ServerPlayer player,boolean fromStoryDeath,int age){}
  private record PendingReturn(ServerPlayer player,ServerLevel source,ServerLevel target,ChunkPos chunk,
                                PlayerHistory.ReturnAnchor anchor,int age,boolean sendMessage){}
  private record Search(Vec3 position,boolean anyLoaded){}
@@ -86,35 +89,61 @@ final class DimensionReturnManager {
  }
 
  void onLogin(PlayerEvent.PlayerLoggedInEvent event){
-  if(event.getEntity() instanceof ServerPlayer player)recover(player);
+  if(event.getEntity() instanceof ServerPlayer player)scheduleRecovery(player,false);
+ }
+ void onClone(PlayerEvent.Clone event){
+  if(!(event.getEntity() instanceof ServerPlayer player))return;
+  UUID id=player.getUUID();
+  storyDeaths.remove(id);
+  if(event.isWasDeath()&&ReturnAnchorPolicy.isOwnedDimension(event.getOriginal().level().dimension().identifier().toString()))
+   storyDeaths.add(id);
  }
  void onRespawn(PlayerEvent.PlayerRespawnEvent event){
-  if(event.getEntity() instanceof ServerPlayer player)recover(player);
+  if(event.getEntity() instanceof ServerPlayer player){
+   UUID id=player.getUUID();
+   cancelReturn(id);
+   origins.discard(id);
+   scheduleRecovery(player,storyDeaths.remove(id));
+  }
  }
  void onLogout(PlayerEvent.PlayerLoggedOutEvent event){
   UUID id=event.getEntity().getUUID();
   origins.discard(id);
+  storyDeaths.remove(id);
+  recoveries.remove(id);
   cancelReturn(id);
  }
- private void recover(ServerPlayer player){
-  var playerState=state.apply(player);
-  var history=playerState.history();
-  var anchor=history.returnAnchor().orElse(null);
-  if(anchor==null)return;
+ private void scheduleRecovery(ServerPlayer player,boolean fromStoryDeath){
+  UUID id=player.getUUID();
+  recoveries.remove(id);
+  var anchor=state.apply(player).history().returnAnchor().orElse(null);
   String current=player.level().dimension().identifier().toString();
-  if(anchor.dimension().equals(current)){
-   history.clearReturnAnchor();
-   save.accept(player.getUUID(),playerState);
-   return;
+  if(ReturnAnchorPolicy.shouldRecover(anchor,current,fromStoryDeath))
+   recoveries.put(id,new Recovery(player,fromStoryDeath,0));
+ }
+ private void tickRecoveries(MinecraftServer server){
+  var it=recoveries.entrySet().iterator();
+  while(it.hasNext()){
+   var entry=it.next();
+   var recovery=entry.getValue();
+   var player=recovery.player();
+   if(player.isRemoved()||recovery.age()>=CHUNK_WAIT_TICKS){it.remove();continue;}
+   if(server.getPlayerList().getPlayer(entry.getKey())!=player||!player.isAlive()){
+    entry.setValue(new Recovery(player,recovery.fromStoryDeath(),recovery.age()+1));
+    continue;
+   }
+   it.remove();
+   var anchor=state.apply(player).history().returnAnchor().orElse(null);
+   if(ReturnAnchorPolicy.shouldRecover(anchor,player.level().dimension().identifier().toString(),recovery.fromStoryDeath()))
+    requestReturn(player,true);
   }
-  if(ReturnAnchorPolicy.shouldRecover(anchor,current))requestReturn(player,true);
  }
 
  void registerCommands(RegisterCommandsEvent event){
   event.getDispatcher().register(Commands.literal("unwritten")
    .then(Commands.literal("return")
     .executes(ctx->ctx.getSource().getEntity() instanceof ServerPlayer player?requestReturn(player,true):0)
-    .then(Commands.literal("mark").executes(ctx->ctx.getSource().getEntity() instanceof ServerPlayer player?mark(player):0))));
+    .then(Commands.literal("mark").requires(Commands.hasPermission(Commands.LEVEL_ADMINS)).executes(ctx->ctx.getSource().getEntity() instanceof ServerPlayer player?mark(player):0))));
  }
 
  private int mark(ServerPlayer player){
@@ -162,6 +191,7 @@ final class DimensionReturnManager {
 
  void tick(MinecraftServer server){
   origins.tick();
+  tickRecoveries(server);
   var iterator=returns.entrySet().iterator();
   while(iterator.hasNext()){
    var entry=iterator.next();
@@ -253,5 +283,5 @@ final class DimensionReturnManager {
   var pending=returns.remove(id);
   if(pending!=null)removeTicket(pending);
  }
- void clear(){origins.clear();for(var pending:returns.values())removeTicket(pending);returns.clear();}
+ void clear(){origins.clear();storyDeaths.clear();recoveries.clear();for(var pending:returns.values())removeTicket(pending);returns.clear();}
 }

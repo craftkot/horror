@@ -11,7 +11,11 @@ public final class DimensionReturnPolicyTest {
   check(ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,true),"same-dimension return consumes only after success");
   check(!ReturnAnchorPolicy.shouldClear(ReturnAnchorPolicy.Result.SAME_DIMENSION,false),"failed same-dimension return preserves anchor");
   check(ReturnAnchorPolicy.shouldRecover(origin,"unwritten:help"),"recover from mod dimension");
-  check(!ReturnAnchorPolicy.shouldRecover(origin,"minecraft:overworld"),"no recovery in vanilla world");
+  check(!ReturnAnchorPolicy.shouldRecover(origin,"minecraft:overworld"),"ordinary vanilla login does not teleport");
+  check(ReturnAnchorPolicy.shouldRecover(origin,"minecraft:overworld",true),"story death restores exact origin even after vanilla respawn");
+  check(ReturnAnchorPolicy.shouldRecover(origin,"minecraft:the_nether",true),"story death restores origin from another vanilla dimension");
+  check(!ReturnAnchorPolicy.shouldRecover(null,"unwritten:help",true),"missing anchor is not recovered");
+  check(!ReturnAnchorPolicy.shouldRecover(origin,null,true),"invalid current dimension is not recovered");
   var local=new PlayerHistory.ReturnAnchor("unwritten:help",0,64,0,0,0);
   check(!ReturnAnchorPolicy.shouldRecover(local,"unwritten:help"),"do not loop in saved dimension");
 
