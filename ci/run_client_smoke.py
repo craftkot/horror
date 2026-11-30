@@ -1519,11 +1519,11 @@ def verify_restoration_particle_source():
             or "DoubleBlockHalf.UPPER" not in client_source
             or any(block not in client_source for block in double_plant_blocks)):
         raise RuntimeError("BLACK FREQUENCY vanilla double-plant lower/upper states must pass the bounded canopy allowlist")
-    adjacent_accent_start=client_source.find("private static boolean queueAdjacentExposedLeafCanopyAccent(")
+    adjacent_accent_start=client_source.find("private static int queueAdjacentExposedLeafCanopyAccent(")
     adjacent_accent_end=client_source.find("\n        private static double sampleGroundY",adjacent_accent_start+1)
     adjacent_accent_body=client_source[adjacent_accent_start:adjacent_accent_end] if adjacent_accent_start>=0 and adjacent_accent_end>adjacent_accent_start else ""
-    adjacent_plant_start=client_source.find("private static boolean queueAdjacentPlantSurfaceCanopyAccent(")
-    adjacent_plant_end=client_source.find("\n        private static boolean queueAdjacentExposedLeafCanopyAccent",adjacent_plant_start+1)
+    adjacent_plant_start=client_source.find("private static int queueAdjacentPlantSurfaceCanopyAccent(")
+    adjacent_plant_end=client_source.find("\n        private static int queueAdjacentExposedLeafCanopyAccent",adjacent_plant_start+1)
     adjacent_plant_body=(client_source[adjacent_plant_start:adjacent_plant_end]
         if adjacent_plant_start>=0 and adjacent_plant_end>adjacent_plant_start else "")
     neighbor_scan_start=client_source.find("private static void scanCanopyAccentNeighborSamples(")
@@ -1567,7 +1567,7 @@ def verify_restoration_particle_source():
             or "canopyAccentFixtureSampleAnchorX=" in geometry_cache_clear_body
             or "canopyAccentFixtureSampleAnchorZ=" in geometry_cache_clear_body):
         raise RuntimeError("BLACK FREQUENCY geometry cache invalidation must reset per-mesh canopy probe state")
-    fixture_queue_call=neighbor_scan_body.find("boolean queued=queueAdjacentExposedLeafCanopyAccent")
+    fixture_queue_call=neighbor_scan_body.find("int queueResult=queueAdjacentExposedLeafCanopyAccent")
     fixture_retry_branch=neighbor_scan_body.find("if(!queued) {",fixture_queue_call)
     fixture_marker=neighbor_scan_body.find("GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED",fixture_queue_call)
     fixture_retry_continue=neighbor_scan_body.find("continue;",fixture_retry_branch)
@@ -1618,10 +1618,12 @@ def verify_restoration_particle_source():
             or "arm==1?tangentSign:arm==3?-tangentSign:0L" not in client_source
             or "queueCanopyAccentNeighborScanSample(blockX,blockZ,sampledY,arm,segment)" not in client_source
             or "scanCanopyAccentNeighborSamples(level,result,worldAnchorX,worldAnchorZ,SURFACE_CURSOR)" not in client_source
-            or "perSample=1..4 maxNeighborScans=80 scanOrder=roundRobinPasses alternatingSides=true perpendicular=true diagonalFallback=true tangentTowardArmCenter=true fallbackOnMiss=true loadedOnly=true radius=48 uniqueColumns=true duplicateColumnsSkipped=true" not in client_source
+            or "perSample=1..4 maxNeighborScans=80 scanOrder=roundRobinPasses alternatingSides=true perpendicular=true diagonalFallback=true tangentTowardArmCenter=true fallbackOnMiss=true loadedOnly=true radius=48 successfulColumnsDeduped=true terminalMissesDeduped=true retryableGroundMismatchRequeued=true offSegmentCandidateRequeued=true" not in client_source
+            or "GROUND_CANOPY_ACCENT_NEIGHBOR_RETRY_POLICY_PROFILE_VERIFIED" not in client_source
+            or "releaseCanopyAccentNeighborScan(scan)" not in neighbor_scan_body
             or "GROUND_CANOPY_DIAGONAL_SCAN_PROFILE_VERIFIED normalOffset=1 tangentOffset=1 towardArmCenter=true maxHorizontalDistance=1.6 diagonalNear=true straightDistanceTwoRejected=true" not in client_source
             or "GROUND_CANOPY_LEAF_ADJACENT_SCAN_PROFILE_VERIFIED" not in client_source):
-        raise RuntimeError("BLACK FREQUENCY adjacent canopy scan must be round-robin, unique-column, radius-bounded, and loaded-only")
+        raise RuntimeError("BLACK FREQUENCY adjacent canopy scan must be round-robin, retry-aware, radius-bounded, and loaded-only")
     fissure_start=source.find("private static FissureEmission emitSurfaceFissure(")
     fissure_end=source.find("\n    private static",fissure_start+1)
     fissure_emitter=source[fissure_start:fissure_end] if fissure_start>=0 and fissure_end>fissure_start else ""
@@ -7021,10 +7023,17 @@ def capture_test_world():
             canopy_neighbor_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_LEAF_ADJACENT_SCAN_PROFILE_VERIFIED "
                 "perSample=1..4 maxNeighborScans=80 scanOrder=roundRobinPasses alternatingSides=true perpendicular=true "
-                "diagonalFallback=true tangentTowardArmCenter=true fallbackOnMiss=true loadedOnly=true radius=48 uniqueColumns=true duplicateColumnsSkipped=true"
+                "diagonalFallback=true tangentTowardArmCenter=true fallbackOnMiss=true loadedOnly=true radius=48 successfulColumnsDeduped=true terminalMissesDeduped=true retryableGroundMismatchRequeued=true offSegmentCandidateRequeued=true"
             )
             if canopy_neighbor_marker not in log_after:
-                print("WORLD_CAPTURE_FAIL: bounded diagonal canopy scan profile was not exercised",flush=True)
+                print("WORLD_CAPTURE_FAIL: bounded retry-aware canopy scan profile was not exercised",flush=True)
+                return False
+            canopy_neighbor_retry_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_RETRY_POLICY_PROFILE_VERIFIED "
+                "retryableGroundMismatch=true offSegmentCandidate=true validCandidateRetained=true terminalMissDeduped=true attemptsBounded=true"
+            )
+            if canopy_neighbor_retry_marker not in log_after:
+                print("WORLD_CAPTURE_FAIL: retryable canopy scan misses were not covered by the runtime profile",flush=True)
                 return False
             canopy_neighbor_pass_state_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED "
