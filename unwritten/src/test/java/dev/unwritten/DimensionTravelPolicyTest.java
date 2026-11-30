@@ -12,6 +12,24 @@ public final class DimensionTravelPolicyTest {
   check(DimensionTravelPolicy.isOwnedDimension("unwritten:help")&&DimensionTravelPolicy.isOwnedDimension("unwritten:sacrifice"),"both dimensions are mod-owned");
   check(ReturnAnchorPolicy.shouldCapture("minecraft:overworld",DimensionTravelPolicy.HELP_ID),"first entry captures origin");
   check(!ReturnAnchorPolicy.shouldCapture(DimensionTravelPolicy.HELP_ID,DimensionTravelPolicy.SACRIFICE_ID),"story transition preserves first origin");
+
+  var adds=new java.util.ArrayList<String>();
+  var removes=new java.util.ArrayList<String>();
+  var tickets=new TicketLeaseCounter<String>(adds::add,removes::add);
+  tickets.acquire("help:0:0");
+  tickets.acquire("help:0:0");
+  tickets.acquire("sacrifice:0:0");
+  check(tickets.count("help:0:0")==2,"two players share one destination");
+  check(adds.size()==3,"every acquisition refreshes the underlying timed ticket");
+  tickets.release("help:0:0");
+  check(removes.isEmpty(),"first player cannot release the second player's ticket");
+  tickets.release("sacrifice:0:0");
+  check(removes.equals(java.util.List.of("sacrifice:0:0")),"different dimensions are independent");
+  tickets.release("help:0:0");
+  check(removes.equals(java.util.List.of("sacrifice:0:0","help:0:0")),"last player releases destination");
+  check(tickets.count("help:0:0")==0,"all references released");
+  tickets.release("help:0:0");
+  check(removes.size()==2,"duplicate release does not remove another ticket");
  }
  private static void check(boolean value,String label){if(!value)throw new AssertionError(label);}
 }

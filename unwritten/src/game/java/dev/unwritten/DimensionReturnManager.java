@@ -5,16 +5,13 @@ import java.util.function.*;
 import com.mojang.brigadier.Command;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
@@ -29,6 +26,7 @@ final class DimensionReturnManager {
  private final Function<ServerPlayer,PlayerStateStore.State> state;
  private final BiConsumer<UUID,PlayerStateStore.State> save;
  private final ReturnOriginTracker origins=new ReturnOriginTracker();
+ private final StoryChunkTickets tickets;
  private final Map<UUID,PendingReturn> returns=new HashMap<>();
  private record PendingReturn(ServerPlayer player,ServerLevel source,ServerLevel target,ChunkPos chunk,
                                PlayerHistory.ReturnAnchor anchor,int age,boolean sendMessage){}
@@ -36,8 +34,8 @@ final class DimensionReturnManager {
  private enum Attempt { SUCCESS, WAITING, UNSAFE, FAILED }
 
  DimensionReturnManager(Function<ServerPlayer,PlayerStateStore.State> state,
-                        BiConsumer<UUID,PlayerStateStore.State> save){
-  this.state=state;this.save=save;
+                        BiConsumer<UUID,PlayerStateStore.State> save,StoryChunkTickets tickets){
+  this.state=state;this.save=save;this.tickets=Objects.requireNonNull(tickets);
  }
 
  void onTravel(EntityTravelToDimensionEvent event){
@@ -149,7 +147,7 @@ final class DimensionReturnManager {
   cancelReturn(player.getUUID());
   var block=BlockPos.containing(anchor.x(),anchor.y(),anchor.z());
   var chunk=new ChunkPos(block.getX() >> 4,block.getZ() >> 4);
-  target.getChunkSource().addTicketWithRadius(TicketType.PORTAL,chunk,1);
+  tickets.acquire(target,chunk);
   var pending=new PendingReturn(player,player.level(),target,chunk,anchor,0,notify);
   returns.put(player.getUUID(),pending);
   Attempt attempt=attempt(pending);
@@ -216,7 +214,9 @@ final class DimensionReturnManager {
      BlockPos feet=BlockPos.containing(x,y,z),head=feet.above(),floor=feet.below();
      if(!target.getChunkSource().hasChunk(feet.getX()>>4,feet.getZ()>>4))continue;
      anyLoaded=true;
-     AABB box=new AABB(x-.3,y,z-.3,x+.3,y+1.8,z+.3);
+     AABB actual=player.getBoundingBox().move(x-player.getX(),y-player.getY(),z-player.getZ());
+     AABB box=new AABB(Math.min(x-.3,actual.minX),Math.min(y,actual.minY),Math.min(z-.3,actual.minZ),
+       Math.max(x+.3,actual.maxX),Math.max(y+1.8,actual.maxY),Math.max(z+.3,actual.maxZ));
      if(!StoryLandingSafety.safe(target,x,y,z,box))continue;
      if(target.players().stream().anyMatch(other->other!=player&&box.intersects(other.getBoundingBox())))continue;
      return new Search(new Vec3(x,y,z),true);
@@ -247,7 +247,7 @@ final class DimensionReturnManager {
   }
  }
  private void removeTicket(PendingReturn pending){
-  pending.target().getChunkSource().removeTicketWithRadius(TicketType.PORTAL,pending.chunk(),1);
+  tickets.release(pending.target(),pending.chunk());
  }
  private void cancelReturn(UUID id){
   var pending=returns.remove(id);

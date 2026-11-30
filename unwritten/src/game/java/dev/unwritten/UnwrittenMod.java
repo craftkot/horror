@@ -47,8 +47,9 @@ public final class UnwrittenMod {
     private final OreEncounter ores = new OreEncounter();
     private final ChaseEncounter chases = new ChaseEncounter();
     private final MimicEncounter mimics = new MimicEncounter();
-    private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save);
-    private final DimensionTravelManager dimensions = new DimensionTravelManager(returns);
+    private final StoryChunkTickets storyTickets = new StoryChunkTickets();
+    private final DimensionReturnManager returns = new DimensionReturnManager(this::session,this::save,storyTickets);
+    private final DimensionTravelManager dimensions = new DimensionTravelManager(returns,storyTickets);
     private final NarrativeEvents narrative = new NarrativeEvents(dimensions);
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
     private final SocialAnomalies social = new SocialAnomalies();

@@ -5,7 +5,6 @@ import com.mojang.brigadier.Command;
 import com.mojang.logging.LogUtils;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -14,10 +13,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.AABB;
@@ -35,7 +32,10 @@ final class DimensionTravelManager {
  private enum Attempt { SUCCESS, WAITING, UNSAFE, FAILED }
  private final Map<UUID,Pending> pending=new HashMap<>();
  private final DimensionReturnManager returns;
- DimensionTravelManager(DimensionReturnManager returns){this.returns=Objects.requireNonNull(returns);}
+ private final StoryChunkTickets tickets;
+ DimensionTravelManager(DimensionReturnManager returns,StoryChunkTickets tickets){
+  this.returns=Objects.requireNonNull(returns);this.tickets=Objects.requireNonNull(tickets);
+ }
  void onServerStarted(ServerStartedEvent event){
   var server=event.getServer();
   // Mojang's isolated GameTestServer deliberately creates only its test Overworld;
@@ -118,7 +118,7 @@ final class DimensionTravelManager {
    return false;
   }
   cancel(player.getUUID());
-  target.getChunkSource().addTicketWithRadius(TicketType.PORTAL,SPAWN_CHUNK,1);
+  tickets.acquire(target,SPAWN_CHUNK);
   Pending request=new Pending(player,player.level(),target,SPAWN_CHUNK,id,0,sendMessage,onComplete);
   pending.put(player.getUUID(),request);
   Attempt attempt=attempt(request);
@@ -166,7 +166,10 @@ final class DimensionTravelManager {
     BlockPos surface=target.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,column);
     for(int dy:HEIGHT_OFFSETS){
      int y=surface.getY()+dy;BlockPos feet=BlockPos.containing(x,y,z),head=feet.above(),floor=feet.below();
-     double px=x+.5,pz=z+.5;AABB box=new AABB(px-.3,y,pz-.3,px+.3,y+1.8,pz+.3);
+     double px=x+.5,pz=z+.5;
+     AABB actual=player.getBoundingBox().move(px-player.getX(),y-player.getY(),pz-player.getZ());
+     AABB box=new AABB(Math.min(px-.3,actual.minX),Math.min(y,actual.minY),Math.min(pz-.3,actual.minZ),
+       Math.max(px+.3,actual.maxX),Math.max(y+1.8,actual.maxY),Math.max(pz+.3,actual.maxZ));
      if(!StoryLandingSafety.safe(target,px,y,pz,box)||target.players().stream().anyMatch(other->other!=player&&box.intersects(other.getBoundingBox())))continue;
      return new Search(new Vec3(px,y,pz),true);
     }
@@ -200,7 +203,7 @@ final class DimensionTravelManager {
   try{request.onComplete().accept(success);}
   catch(RuntimeException error){LogUtils.getLogger().error("Story travel completion callback failed for {}",request.dimension(),error);}
  }
- private void removeTicket(Pending request){request.target().getChunkSource().removeTicketWithRadius(TicketType.PORTAL,request.chunk(),1);}
+ private void removeTicket(Pending request){tickets.release(request.target(),request.chunk());}
  private void cancel(UUID id){Pending request=pending.remove(id);if(request!=null){removeTicket(request);complete(request,false);}}
  void onLogout(PlayerEvent.PlayerLoggedOutEvent event){cancel(event.getEntity().getUUID());}
  void clear(){for(Pending request:pending.values()){removeTicket(request);complete(request,false);}pending.clear();}

@@ -6,7 +6,7 @@
 - The tracker has standalone tests for 200 simulated server ticks, exact event matching, mismatched destinations, duplicate event notifications, stale-capture cleanup, nested story travel, logout cleanup, shutdown cleanup and two-player isolation.
 - First origin wins; Help-to-Sacrifice transitions do not overwrite the original world.
 - `/unwritten return` returns to the saved origin. `/unwritten return mark` is a self-only manual marker for testing and recovery; it never replaces an existing anchor.
-- A temporary PORTAL chunk ticket loads the origin area. The manager waits up to 100 server ticks and then releases the ticket.
+- A temporary PORTAL chunk ticket loads the origin area. The manager waits up to 100 server ticks. Entry and return share a reference-counted lease pool so finishing one player's request does not release another player's request for the same dimension and chunk. The underlying vanilla ticket type remains PORTAL; interactions with external portal-ticket users have not been independently verified.
 - Landing search checks a four-block radius and vertical offsets, loaded chunks, world border, build height, sturdy floor, standing-player clearance, fluids, hazardous blocks and other players. The same validator is used for story entry, return and startup. Pending transfers stop on death, and every waiting branch is bounded by the 100-tick timeout.
 - The original yaw and pitch are restored. The anchor is consumed only after a successful teleport.
 - The durable anchor survives logout and restart. In-flight chunk tickets are recreated on login.
