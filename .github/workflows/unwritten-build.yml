@@ -1,8 +1,8 @@
 name: Unwritten Minecraft build
 on:
   push:
-    branches: [the-unwritten-26.3]
-    paths: ['unwritten/**', '.github/workflows/unwritten-build.yml']
+    branches: [the-unwritten-26.3, unwritten-dimension-events]
+    paths: ['unwritten/**', '.github/workflows/unwritten-*.yml']
   workflow_dispatch:
 jobs:
   build:
