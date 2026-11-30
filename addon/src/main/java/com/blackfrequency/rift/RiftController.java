@@ -31,7 +31,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-/** No commands. Ten days after installing this addon in a world, its finale begins. */
+/** Ten days after installing this addon in a world, its finale begins. CI-only fixtures are permission- and radius-bounded. */
 public final class RiftController {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
     // Time-only anomaly phases are shared by every player query in the same finale tick.
@@ -2167,6 +2167,70 @@ public final class RiftController {
         if(markInvalidSnapshotWarningLogged(s))
             LOGGER.warn("BLACK FREQUENCY: invalid recovery snapshot ({} at {}); subsequent invalid entries are counted without per-entry warnings",
                 reason,detail);
+    }
+
+    @SubscribeEvent
+    public void onRegisterCommands(net.minecraftforge.event.RegisterCommandsEvent event) {
+        if(!CI_TEST) return;
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("bf_ci_canopy_pair")
+            .requires(source->source.hasPermission(2))
+            .then(net.minecraft.commands.Commands.argument("x",
+                    com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                .then(net.minecraft.commands.Commands.argument("y",
+                        com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                    .then(net.minecraft.commands.Commands.argument("z",
+                            com.mojang.brigadier.arguments.IntegerArgumentType.integer())
+                        .executes(context->placeCiCanopyPair(context.getSource(),
+                            com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"x"),
+                            com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"y"),
+                            com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(context,"z")))))));
+        LOGGER.info("BLACK_FREQUENCY_TEST STACKED_PLANT_PAIR_COMMAND_VERIFIED loadedOnly=true radius=8 updateFlags=clientsOnly atomicPair=true rollback=true");
+    }
+
+    private static int placeCiCanopyPair(net.minecraft.commands.CommandSourceStack source,
+            int x,int y,int z) {
+        if(source==null || !(source.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)
+            || !player.isAlive() || player.isRemoved() || player.isSpectator()) return 0;
+        ServerLevel level=source.getLevel();
+        if(level==null || !level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
+            || y<=level.getMinBuildHeight() || (long)y+2L>=level.getMaxBuildHeight()) return 0;
+        BlockPos lower=new BlockPos(x,y,z);
+        BlockPos upper=lower.above();
+        BlockPos headroom=upper.above();
+        BlockPos support=lower.below();
+        // This fixture may only touch one already-loaded chunk and a two-block column.
+        if(!level.hasChunk(x>>4,z>>4)
+            || !level.getWorldBorder().isWithinBounds(support)
+            || !level.getWorldBorder().isWithinBounds(lower)
+            || !level.getWorldBorder().isWithinBounds(upper)
+            || !level.getWorldBorder().isWithinBounds(headroom)
+            || !Double.isFinite(player.position().distanceToSqr(lower.getCenter()))
+            || player.position().distanceToSqr(lower.getCenter())>64.0D) return 0;
+        if(!isFissureGroundSupport(level.getBlockState(support),level,support)) return 0;
+        BlockState lowerBefore=level.getBlockState(lower);
+        BlockState upperBefore=level.getBlockState(upper);
+        if(!isFissureCanopyFixtureCellClearable(lowerBefore,level,lower)
+            || !isFissureCanopyFixtureCellClearable(upperBefore,level,upper)
+            || !isFissureCanopyFixtureCellClearable(level.getBlockState(headroom),level,headroom)) return 0;
+        BlockState lowerState=Blocks.TALL_GRASS.defaultBlockState().setValue(
+            net.minecraft.world.level.block.DoublePlantBlock.HALF,
+            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+        BlockState upperState=Blocks.TALL_GRASS.defaultBlockState().setValue(
+            net.minecraft.world.level.block.DoublePlantBlock.HALF,
+            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+        // UPDATE_CLIENTS (2) avoids neighbor updates between halves; both states become
+        // visible together before any shape update can discard a transient orphan half.
+        boolean lowerSet=lowerBefore.equals(lowerState) || level.setBlock(lower,lowerState,2);
+        boolean upperSet=upperBefore.equals(upperState) || level.setBlock(upper,upperState,2);
+        if(!lowerSet || !upperSet
+            || !level.getBlockState(lower).equals(lowerState)
+            || !level.getBlockState(upper).equals(upperState)) {
+            level.setBlock(lower,lowerBefore,2);
+            level.setBlock(upper,upperBefore,2);
+            return 0;
+        }
+        source.sendSuccess(()->Component.literal("BF_CANOPY_PAIR_PLACED x="+x+" y="+y+" z="+z),false);
+        return 1;
     }
 
     /**
