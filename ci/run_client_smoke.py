@@ -1571,7 +1571,7 @@ def verify_restoration_particle_source():
     fixture_retry_branch=neighbor_scan_body.find("if(!queued) {",fixture_queue_call)
     fixture_marker=neighbor_scan_body.find("GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED",fixture_queue_call)
     fixture_retry_continue=neighbor_scan_body.find("continue;",fixture_retry_branch)
-    fixture_found=neighbor_scan_body.find("GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[sample]=true",fixture_queue_call)
+    fixture_found=neighbor_scan_body.find("GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[foundIndex]=true",fixture_queue_call)
     if not (fixture_queue_call>=0 and fixture_retry_branch>fixture_queue_call
             and fixture_marker>fixture_retry_branch
             and fixture_retry_continue>fixture_marker
