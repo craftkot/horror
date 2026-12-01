@@ -7463,6 +7463,38 @@ public final class RiftController {
         ciPendingNaturalBeaconBreakVerificationDistanceSquared=Double.NaN;
     }
 
+    /** Center only the empty-server restoration CI fixture inside its already-loaded spawn chunk. */
+    private static int centerOfChunkCoordinate(int coordinate) {
+        return (coordinate & ~15) + 8;
+    }
+
+    private static void verifyEmptyServerRestoreAnchorChunkCentering() {
+        if(centerOfChunkCoordinate(-17)!=-24 || centerOfChunkCoordinate(-16)!=-8
+            || centerOfChunkCoordinate(-1)!=-8 || centerOfChunkCoordinate(0)!=8
+            || centerOfChunkCoordinate(15)!=8 || centerOfChunkCoordinate(16)!=24)
+            throw new IllegalStateException("CI empty-server restoration chunk-centering regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST EMPTY_SERVER_RESTORE_ANCHOR_CHUNK_CENTER_PROFILE_VERIFIED negativeBoundary=true positiveBoundary=true noOverflow=true");
+    }
+
+    private static void centerEmptyServerRestoreAnchorInLoadedChunk(ServerLevel level,State s) {
+        int originalX=s.x,originalZ=s.z;
+        int chunkX=originalX>>4,chunkZ=originalZ>>4;
+        int centeredX=centerOfChunkCoordinate(originalX);
+        int centeredZ=centerOfChunkCoordinate(originalZ);
+        long dx=(long)centeredX-originalX,dz=(long)centeredZ-originalZ;
+        BlockPos center=new BlockPos(centeredX,level.getMinBuildHeight(),centeredZ);
+        // This is a test-fixture placement inside the existing spawn chunk, not a chunk ticket:
+        // hasChunk is a non-loading query and the fracture radius remains unchanged.
+        if(dx*dx+dz*dz>128L || !level.hasChunk(chunkX,chunkZ)
+            || !level.getWorldBorder().isWithinBounds(center))
+            throw new IllegalStateException("CI empty-server restoration anchor cannot be centered inside the already-loaded spawn chunk");
+        s.x=centeredX;
+        s.z=centeredZ;
+        s.setDirty();
+        LOGGER.info("BLACK_FREQUENCY_TEST EMPTY_SERVER_RESTORE_ANCHOR_CENTERED originalX={} originalZ={} anchorX={} anchorZ={} chunkX={} chunkZ={} loadedOnly=true",
+            originalX,originalZ,centeredX,centeredZ,chunkX,chunkZ);
+    }
+
     @SubscribeEvent
     public void onTick(TickEvent.LevelTickEvent event) {
         if(event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)
@@ -7568,6 +7600,12 @@ public final class RiftController {
                 }
             }
             if(s.elapsed >= DAY*10) {
+                if(CI_TEST && Boolean.getBoolean("blackfrequency.ciAllowEmptyServer")
+                    && Boolean.getBoolean("blackfrequency.ciRestoreWriteFailureTest")
+                    && level.players().isEmpty()) {
+                    verifyEmptyServerRestoreAnchorChunkCentering();
+                    centerEmptyServerRestoreAnchorInLoadedChunk(level,s);
+                }
                 s.started=true;s.setDirty();
                 if(CI_TEST) LOGGER.info("BLACK_FREQUENCY_TEST FINALE_STARTED");
                 // Spectators and dead/disconnecting players must not choose
