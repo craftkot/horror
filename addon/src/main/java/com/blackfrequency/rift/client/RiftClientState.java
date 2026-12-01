@@ -1121,6 +1121,8 @@ public final class RiftClientState {
         // Keep the halo readable against grass and stone without another draw call or mesh layer.
         // Keep the broadened violet halo readable against grass and stone without another draw call.
         private static final float GROUND_GLOW_ALPHA=.74F;
+        // Keep the violet crack lips readable through the full pulse cycle without adding draw calls.
+        private static final float GROUND_EDGE_ALPHA_BOOST=1.16F;
         // GROUND_GLOW_ALPHA is binary32; allow its widened representation's rounding error.
         private static final double GROUND_GLOW_ALPHA_TOLERANCE=1.0E-7D;
         // A restrained violet filament pulses inside the dark core without another trig call.
@@ -1160,6 +1162,7 @@ public final class RiftClientState {
         private static boolean packedColorProfileLogged;
         private static boolean ribbonColorCacheProfileLogged;
         private static boolean edgeInterpolationProfileLogged;
+        private static boolean edgeAlphaProfileLogged;
         private static boolean samplingProfileLogged;
         private static boolean rangeRejectLogged;
         private static boolean rangeProfileLogged;
@@ -1331,6 +1334,38 @@ public final class RiftClientState {
             double edgeHalfWidth=GROUND_EDGE_HALF_WIDTH*scale;
             return Double.isFinite(edgeHalfWidth)
                 ? Math.max(0.0D,Math.min(GROUND_EDGE_HALF_WIDTH,edgeHalfWidth)) : 0.0D;
+        }
+
+        private static float groundEdgeAlpha(float segmentStrength,float pulse) {
+            if(!Float.isFinite(segmentStrength) || !Float.isFinite(pulse)) return 0.0F;
+            float strength=Math.max(0.0F,Math.min(1.0F,segmentStrength));
+            float boundedPulse=Math.max(0.0F,Math.min(1.0F,pulse));
+            return Math.min(1.0F,strength*(.94F*boundedPulse+.06F)*GROUND_EDGE_ALPHA_BOOST);
+        }
+
+        private static void verifyGroundEdgeAlphaProfile() {
+            if(edgeAlphaProfileLogged) return;
+            float lowPulse=groundEdgeAlpha(1.0F,.78F);
+            float peakPulse=groundEdgeAlpha(1.0F,1.0F);
+            float halfStrength=groundEdgeAlpha(.5F,.78F);
+            boolean bounded=true;
+            float previous=0.0F;
+            for(int sample=0;sample<=100;sample++) {
+                float strength=sample/100.0F;
+                float alpha=groundEdgeAlpha(strength,.78F);
+                bounded &= Float.isFinite(alpha) && alpha>=previous && alpha>=0.0F && alpha<=1.0F;
+                previous=alpha;
+            }
+            boolean invalidFallback=groundEdgeAlpha(Float.NaN,.8F)==0.0F
+                && groundEdgeAlpha(1.0F,Float.POSITIVE_INFINITY)==0.0F
+                && groundEdgeAlpha(Float.NEGATIVE_INFINITY,.8F)==0.0F;
+            if(Math.abs(lowPulse-.920112F)>1.0E-5F || peakPulse!=1.0F
+                || Math.abs(halfStrength-.460056F)>1.0E-5F || !bounded || !invalidFallback)
+                throw new IllegalStateException("BLACK FREQUENCY ground edge alpha visibility regression");
+            edgeAlphaProfileLogged=true;
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_EDGE_ALPHA_VISIBILITY_VERIFIED boost={} lowPulse={} peakPulse={} halfStrength={} bounded=true monotonic=true invalidFallback=true",
+                GROUND_EDGE_ALPHA_BOOST,lowPulse,peakPulse,halfStrength);
         }
 
         private static void verifyGroundEdgeInterpolationProfile() {
@@ -5545,6 +5580,7 @@ public final class RiftClientState {
                 verifyGroundSurfaceReliefProfile();
                 verifyGroundSlopeWidthProfile();
                 verifyGroundEdgeInterpolationProfile();
+                verifyGroundEdgeAlphaProfile();
                 verifyGroundEdgeMaskProfile();
                 verifyGroundContinuityProfile();
                 verifyGroundRebuildProfile();
@@ -6460,8 +6496,8 @@ public final class RiftClientState {
                     float corePulse=(float)boundedCorePulse(wave);
                     int filamentAlphaChannelA=colorChannel(alphaA*corePulse);
                     int filamentAlphaChannelB=colorChannel(alphaB*corePulse);
-                    float edgeAlphaA=Math.min(1.0F,segmentStrengthA*(.94F*pulse+.06F));
-                    float edgeAlphaB=Math.min(1.0F,segmentStrengthB*(.94F*pulse+.06F));
+                    float edgeAlphaA=groundEdgeAlpha(segmentStrengthA,pulse);
+                    float edgeAlphaB=groundEdgeAlpha(segmentStrengthB,pulse);
                     int edgeAlphaChannelA=colorChannel(edgeAlphaA);
                     int edgeAlphaChannelB=colorChannel(edgeAlphaB);
                     ribbon(builder,matrix,camera,segment,0.0D,halfWidth*GROUND_GLOW_WIDTH_SCALE,0.0D,

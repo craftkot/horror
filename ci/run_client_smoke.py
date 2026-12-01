@@ -1149,15 +1149,16 @@ def verify_deferred_restore_chunk_bounds_profile():
     vertical_ack_end=client_source.find('                print("WORLD_CAPTURE: starting real vertical camera cull probe',vertical_ack_start)
     vertical_ack_body=(client_source[vertical_ack_start:vertical_ack_end]
         if vertical_ack_start>=0 and vertical_ack_end>vertical_ack_start else "")
-    vertical_ack_offset_index=vertical_ack_body.find("log_offset=latest.stat().st_size if latest.exists() else 0")
-    vertical_retry_index=vertical_ack_body.find("for attempt in range(2)")
+    vertical_delegate_index=vertical_ack_body.find("send_isolated_chat_command(")
     if (isolated_ack_offset_index<0 or isolated_retry_index<0
             or isolated_ack_offset_index>isolated_retry_index
             or isolated_command_body.count("log_offset=latest.stat().st_size if latest.exists() else 0")!=1
-            or vertical_ack_offset_index<0 or vertical_retry_index<0
-            or vertical_ack_offset_index>vertical_retry_index
-            or vertical_ack_body.count("log_offset=latest.stat().st_size if latest.exists() else 0")!=1):
-        raise RuntimeError("BLACK FREQUENCY command acknowledgement cursor must persist across retries")
+            or vertical_delegate_index<0
+            or "timeout=max(timeout,15.0)" not in vertical_ack_body
+            or "required=True" not in vertical_ack_body
+            or "if not acknowledged:" not in vertical_ack_body):
+        raise RuntimeError("BLACK FREQUENCY vertical cull must reuse the isolated clipboard-backed command path and shared acknowledgement cursor")
+    print("VERTICAL_CULL_COMMAND_REUSE_PROFILE_VERIFIED isolatedInput=true clipboardFallback=true timeoutAtLeast=15 sharedAckCursor=true",flush=True)
     if (not input_ready_body or "DEFERRED_CLIENT_INPUT_READY_MARKER" not in input_ready_body
             or DEFERRED_CLIENT_INPUT_READY_MARKER not in client_source
             or "wait_for_isolated_client_input_ready()" not in isolated_command_body
@@ -5274,48 +5275,14 @@ def capture_test_world():
                         return ""
 
                 def send_chat_command(command,confirmation,description,timeout=8.0):
-                    # Chat input can be delayed while the integrated server is busy.
-                    # Do not send the next command until the server's own response is in latest.log.
-                    # Retain the first-attempt cursor so a delayed server response survives retry.
-                    log_offset=latest.stat().st_size if latest.exists() else 0
-                    for attempt in range(2):
-                        if not focus_game():
-                            print("WORLD_CAPTURE: Minecraft window focus was not confirmed; retrying",
-                                  description,"attempt",attempt+1,flush=True)
-                            continue
-                        print("WORLD_CAPTURE_INPUT: Minecraft window focus confirmed for",description,flush=True)
-                        opened=key("t",focus=False)
-                        # Let the chat screen consume the opening key before typing.
-                        time.sleep(0.35)
-                        typed=subprocess.run(
-                            ["xdotool","type","--clearmodifiers","--delay","5",command],
-                            check=False)
-                        # Flush the final characters before Enter; the game may be busy rendering.
-                        time.sleep(0.12)
-                        submitted=key("Return",focus=False)
-                        if opened.returncode!=0 or typed.returncode!=0 or submitted.returncode!=0:
-                            raise RuntimeError("BLACK FREQUENCY vertical cull probe could not submit a Minecraft command")
-                        deadline=time.monotonic()+timeout
-                        while time.monotonic()<deadline and p.poll() is None:
-                            try:
-                                with latest.open("rb") as stream:
-                                    size=stream.seek(0,os.SEEK_END)
-                                    if size<log_offset:
-                                        fresh=""
-                                    else:
-                                        stream.seek(log_offset)
-                                        fresh=stream.read().decode("utf-8",errors="replace")
-                            except OSError:
-                                fresh=""
-                            if re.search(confirmation,fresh):
-                                print("WORLD_CAPTURE: server acknowledged command",
-                                      description,"attempt",attempt+1,flush=True)
-                                return True
-                            time.sleep(0.1)
-                        if attempt==0 and p.poll() is None:
-                            print("WORLD_CAPTURE: command acknowledgement delayed; retrying",
-                                  description,flush=True)
-                    raise RuntimeError("BLACK FREQUENCY vertical cull probe did not receive server acknowledgement for "+description)
+                    # Reuse the isolated world's slash-safe input path. It keeps one
+                    # acknowledgement cursor across retries and falls back to clipboard
+                    # paste when XTest typing is delayed by integrated-server load.
+                    acknowledged=send_isolated_chat_command(
+                        command,confirmation,description,timeout=max(timeout,15.0),required=True)
+                    if not acknowledged:
+                        raise RuntimeError("BLACK FREQUENCY vertical cull probe did not receive server acknowledgement for "+description)
+                    return True
 
                 print("WORLD_CAPTURE: starting real vertical camera cull probe from the verified safe pad",
                       (x,y,z),flush=True)
