@@ -77,7 +77,8 @@ final class DedicatedStoryIntegration {
                 var helpAnchor=fixture.state().apply(helpPlayer).history().returnAnchor().orElse(null);
                 String helpDiag="alive="+helpPlayer.isAlive()+", removed="+helpPlayer.isRemoved()
                     +", registered="+(fixture.server().getPlayerList().getPlayer(helpPlayer.getUUID())==helpPlayer)
-                    +", pending="+fixture.returns().hasPendingRecovery(helpPlayer.getUUID())
+                    +", pendingRecovery="+fixture.returns().hasPendingRecovery(helpPlayer.getUUID())
+                    +", pendingReturn="+fixture.returns().hasPendingReturn(helpPlayer.getUUID())
                     +", grace="+fixture.returns().hasRespawnArrivalGrace(helpPlayer.getUUID())
                     +", anchor="+helpAnchor+", position="+helpPlayer.position();
                 LogUtils.getLogger().info("UNWRITTEN_DEATH_DIAG: {}",helpDiag);
@@ -738,6 +739,8 @@ final class DedicatedStoryIntegration {
                 "Help death must schedule recovery from Clone and PlayerRespawnEvent");
             check(returns.hasRespawnArrivalGrace(respawnA.getUUID()),
                 "Help death must mark a story respawn before the vanilla dimension-change event");
+            check(state.apply(respawnA).history().returnAnchor().filter(anchorA::equals).isPresent(),
+                "Help origin anchor must survive the initial respawn event sequence");
 
             var deadB=b.player();
             forceDeath(deadB,"Sacrifice player");
@@ -750,6 +753,8 @@ final class DedicatedStoryIntegration {
                 "Sacrifice death must schedule recovery from Clone and PlayerRespawnEvent");
             check(returns.hasRespawnArrivalGrace(respawnB.getUUID()),
                 "Sacrifice death must mark a story respawn before the vanilla dimension-change event");
+            check(state.apply(respawnB).history().returnAnchor().filter(anchorB::equals).isPresent(),
+                "Sacrifice origin anchor must survive the initial respawn event sequence");
 
             var deadControl=control.player();
             forceDeath(deadControl,"Vanilla control player");

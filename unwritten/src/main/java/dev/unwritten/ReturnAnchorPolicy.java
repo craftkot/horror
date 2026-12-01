@@ -16,8 +16,8 @@ public final class ReturnAnchorPolicy {
  public static boolean shouldClear(Result result,boolean transferSucceeded){
   return (result==Result.READY||result==Result.SAME_DIMENSION)&&transferSucceeded;
  }
- public static boolean shouldContinuePendingReturn(boolean samePlayer,boolean sameSourceDimension,boolean anchorUnchanged){
-  return samePlayer&&sameSourceDimension&&anchorUnchanged;
+ public static boolean shouldContinuePendingReturn(boolean samePlayer,boolean sameTransferDimension,boolean anchorUnchanged){
+  return samePlayer&&sameTransferDimension&&anchorUnchanged;
  }
  public static boolean isOwnedDimension(String id){return id!=null&&id.startsWith("unwritten:");}
  public static boolean shouldCapture(String from,String to){

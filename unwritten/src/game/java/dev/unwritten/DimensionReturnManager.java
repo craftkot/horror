@@ -123,6 +123,7 @@ final class DimensionReturnManager {
   cancelReturn(id);
  }
  boolean hasPendingRecovery(UUID id){return recoveries.containsKey(id);}
+ boolean hasPendingReturn(UUID id){return returns.containsKey(id);}
  boolean hasRespawnArrivalGrace(UUID id){return respawnArrivalGrace.containsKey(id);}
  private void scheduleRecovery(ServerPlayer player,boolean fromStoryDeath){
   UUID id=player.getUUID();
@@ -213,7 +214,7 @@ final class DimensionReturnManager {
    var pending=entry.getValue();
    var player=pending.player();
    boolean samePlayer=server.getPlayerList().getPlayer(entry.getKey())==player&&!player.isRemoved()&&player.isAlive();
-   boolean sameSource=samePlayer&&player.level()==pending.source();
+   boolean sameSource=samePlayer&&(player.level()==pending.source()||player.level()==pending.target());
    boolean anchorUnchanged=samePlayer&&state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent();
    if(!ReturnAnchorPolicy.shouldContinuePendingReturn(samePlayer,sameSource,anchorUnchanged)){
     removeTicket(pending);iterator.remove();respawnArrivalGrace.remove(entry.getKey());continue;
@@ -239,8 +240,19 @@ final class DimensionReturnManager {
   var result=ReturnAnchorPolicy.evaluate(anchor,player.level().dimension().identifier().toString(),true,true);
   if(result!=ReturnAnchorPolicy.Result.READY&&result!=ReturnAnchorPolicy.Result.SAME_DIMENSION)return Attempt.FAILED;
   Vec3 pos=search.position();
-  boolean moved=player.teleportTo(target,pos.x,pos.y,pos.z,Set.of(),anchor.yaw(),anchor.pitch(),true);
+  boolean moved;
+  if(target==player.level()){
+   // Same-dimension teleports use the connection path directly. This also
+   // works during the first ticks after PlayerList.respawn.
+   player.connection.teleport(pos.x,pos.y,pos.z,anchor.yaw(),anchor.pitch());
+   moved=true;
+  }else{
+   moved=player.teleportTo(target,pos.x,pos.y,pos.z,Set.of(),anchor.yaw(),anchor.pitch(),true);
+  }
   if(!moved)return Attempt.FAILED;
+  // Never consume an anchor just because the teleport API accepted a request.
+  // Verify the authoritative server-side level and coordinates first.
+  if(player.level()!=target||player.distanceToSqr(pos.x,pos.y,pos.z)>.01)return Attempt.WAITING;
   var playerState=state.apply(player);
   if(playerState.history().returnAnchor().filter(anchor::equals).isPresent()&&ReturnAnchorPolicy.shouldClear(result,true)){
    playerState.history().clearReturnAnchor();
