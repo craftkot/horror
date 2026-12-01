@@ -693,6 +693,9 @@ final class DedicatedStoryIntegration {
             live.set(0,new Connected(respawnA,a.connection()));
             check(respawnA!=deadA&&server.getPlayerList().getPlayer(deadA.getUUID())==respawnA,
                 "Help death must create and register a fresh ServerPlayer");
+            check(respawnA.isAlive(),"Help respawned ServerPlayer must be alive");
+            check(returns.hasPendingRecovery(respawnA.getUUID()),
+                "Help death must schedule recovery from Clone and PlayerRespawnEvent");
 
             var deadB=b.player();
             forceDeath(deadB,"Sacrifice player");
@@ -700,6 +703,9 @@ final class DedicatedStoryIntegration {
             live.set(1,new Connected(respawnB,b.connection()));
             check(respawnB!=deadB&&server.getPlayerList().getPlayer(deadB.getUUID())==respawnB,
                 "Sacrifice death must create and register a fresh ServerPlayer");
+            check(respawnB.isAlive(),"Sacrifice respawned ServerPlayer must be alive");
+            check(returns.hasPendingRecovery(respawnB.getUUID()),
+                "Sacrifice death must schedule recovery from Clone and PlayerRespawnEvent");
 
             var deadControl=control.player();
             forceDeath(deadControl,"Vanilla control player");
@@ -707,6 +713,9 @@ final class DedicatedStoryIntegration {
             live.set(2,new Connected(respawnControl,control.connection()));
             check(respawnControl!=deadControl&&server.getPlayerList().getPlayer(deadControl.getUUID())==respawnControl,
                 "Vanilla death must use the normal server respawn path");
+            check(respawnControl.isAlive(),"Vanilla respawned ServerPlayer must be alive");
+            check(!returns.hasPendingRecovery(respawnControl.getUUID()),
+                "Vanilla death outside a story dimension must not schedule story recovery");
 
             for(int i=0;i<101;i++)returns.tick(server);
             verifyReturn(respawnA,anchorA,state);
@@ -808,10 +817,15 @@ final class DedicatedStoryIntegration {
 
     private static void verifyReturn(ServerPlayer player,PlayerHistory.ReturnAnchor expected,
                                      Function<ServerPlayer,PlayerStateStore.State> state) {
-        check(player.distanceToSqr(expected.x(),expected.y(),expected.z())<.01,"Exact origin position restored");
+        String identity=player.getGameProfile().name()+" at "+player.level().dimension().identifier()+" "+player.position();
+        check(player.level().dimension().identifier().toString().equals(expected.dimension()),
+                "Return dimension restored for "+identity+", expected "+expected.dimension());
+        check(player.distanceToSqr(expected.x(),expected.y(),expected.z())<.01,
+                "Exact origin position restored for "+identity+", expected ("+expected.x()+", "+expected.y()+", "+expected.z()+")");
         check(Math.abs(player.getYRot()-expected.yaw())<.01f && Math.abs(player.getXRot()-expected.pitch())<.01f,
-                "Exact origin rotation restored");
-        check(state.apply(player).history().returnAnchor().isEmpty(),"Successful return consumes anchor");
+                "Exact origin rotation restored for "+identity+", expected ("+expected.yaw()+", "+expected.pitch()+")");
+        check(state.apply(player).history().returnAnchor().isEmpty(),
+                "Successful return consumes anchor for "+identity);
     }
 
     private static void assertPersisted(MinecraftServer server,ServerPlayer player,PlayerHistory.ReturnAnchor expected) {

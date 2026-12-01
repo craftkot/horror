@@ -113,6 +113,7 @@ final class DimensionReturnManager {
   recoveries.remove(id);
   cancelReturn(id);
  }
+ boolean hasPendingRecovery(UUID id){return recoveries.containsKey(id);}
  private void scheduleRecovery(ServerPlayer player,boolean fromStoryDeath){
   UUID id=player.getUUID();
   recoveries.remove(id);
