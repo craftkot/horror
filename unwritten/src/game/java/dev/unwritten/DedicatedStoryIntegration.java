@@ -588,7 +588,6 @@ final class DedicatedStoryIntegration {
 
     private static Connected dieAndRespawn(MinecraftServer server,Connected connected){
         var old=connected.player();
-        old.setInvulnerable(false);
         old.getAbilities().invulnerable=false;
         boolean accepted=old.hurtServer(old.level(),old.damageSources().fellOutOfWorld(),Float.MAX_VALUE);
         check(!old.isAlive(),"actual survival-player death (damageAccepted="+accepted+", health="+old.getHealth()+")");
