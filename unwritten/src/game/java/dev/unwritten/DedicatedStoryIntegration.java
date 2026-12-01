@@ -424,6 +424,23 @@ final class DedicatedStoryIntegration {
             check(!illusions.busy(first)&&overworld.getBlockState(illusionCenter).is(Blocks.STONE),"real edits supersede illusion");
             overworld.setBlock(illusionCenter,Blocks.AIR.defaultBlockState(),3);
             LogUtils.getLogger().info("UNWRITTEN_VISUAL_ANOMALIES_OK: private geometry, proximity cleanup and preserved world edits");
+            var coop=new CoopHaunts();
+            check(!coop.start(first,players,p->false),"different dimensions cannot share a scare");
+            check(second.teleportTo(overworld,firstOrigin.getX()+3.5,firstOrigin.getY(),firstOrigin.getZ()+.5,java.util.Set.of(),0,0,true),"bring second player to co-op fixture");
+            position(first,firstOrigin,0,0);
+            check(!coop.start(first,players,p->p==second),"busy teammate excluded");
+            check(coop.start(first,players,p->false)&&coop.busy(first)&&coop.busy(second),"paired private scare");
+            check(!coop.start(second,players,p->false),"no duplicate paired scare");
+            for(int i=0;i<60;i++)coop.tick(players,p->false);
+            check(coop.busy(first)&&coop.busy(second),"both active after first cues");
+            coop.tick(players,p->p==second);
+            check(!coop.busy(first)&&!coop.busy(second),"interruption cancels pair");
+            check(!coop.start(first,players,p->false),"pair cooldown");
+            for(int i=0;i<PresenceSequencePolicy.COOP_COOLDOWN;i++)coop.tick(players,p->false);
+            check(coop.start(second,players,p->false),"pair can retry after cooldown");
+            for(int i=0;i<=PresenceSequencePolicy.COOP_DURATION;i++)coop.tick(players,p->false);
+            check(!coop.busy(first)&&!coop.busy(second),"pair expires");
+            LogUtils.getLogger().info("UNWRITTEN_COOP_OK: nearby pair, independent presentation, interruption and cooldown");
         } finally {
             chases.clear();
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));

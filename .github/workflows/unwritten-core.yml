@@ -1,7 +1,7 @@
 name: Unwritten core tests
 on:
   push:
-    branches: [the-unwritten-26.3, unwritten-dimension-events, unwritten-recovery-integration]
+    branches: [the-unwritten-26.3, unwritten-dimension-events, unwritten-recovery-integration, unwritten-coop]
     paths: ['unwritten/**', '.github/workflows/unwritten-*.yml']
   workflow_dispatch:
 jobs:
