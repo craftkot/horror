@@ -1460,13 +1460,13 @@ def verify_green_corruption_shader_source():
     print("WORLD_CAPTURE: green-phase preview is gated behind the disposable client profile")
     required=(
         "float greenOutsideCore=1.0-clamp(fractureCoverage,0.0,1.0);",
-        "float greenCorruptionGlow=clamp(rimLight*.88+majorGlow*.14+filaments*.05,0.0,1.0)*greenOutsideCore;",
-        "float greenBlueMix=clamp(greenCorruptionGlow*green,0.0,1.0);",
+        "float greenCorruptionGlow=clamp(rimLight*.62+majorGlow*.10+filaments*.03,0.0,1.0)*greenOutsideCore;",
+        "float greenBlueMix=clamp(greenCorruptionGlow*green*.72,0.0,1.0);",
         "float greenBlueTarget=min(color.b,color.g*.42);",
         "color.b=mix(color.b,greenBlueTarget,greenBlueMix);",
-        "color=mix(color,vec3(.002,.011,.009),green*.18*greenOutsideCore);",
-        "color+=vec3(.035,1.25,.035)*greenCorruptionGlow*green*(.72+.28*rimPulse);",
-        "color+=vec3(.025,1.35,.035)*lightningFlash*majorGlow*green*greenOutsideCore*.42;",
+        "color=mix(color,vec3(.002,.011,.009),green*.10*greenOutsideCore);",
+        "color+=vec3(.028,.82,.045)*greenCorruptionGlow*green*(.72+.28*rimPulse);",
+        "color+=vec3(.020,.88,.045)*lightningFlash*majorGlow*green*greenOutsideCore*.42;",
     )
     if (shader.count("float fractureCoverage=")!=1
             or any(token not in shader for token in required)
@@ -1478,7 +1478,7 @@ def verify_green_corruption_shader_source():
     if not (shader.index("float greenCorruptionGlow=")<shader.index("float greenBlueMix=")
             <shader.index("float greenBlueTarget=")
             <shader.index("color.b=mix(color.b,greenBlueTarget,greenBlueMix);")
-            <shader.index("color+=vec3(.035,1.25,.035)")):
+            <shader.index("color+=vec3(.028,.82,.045)")):
         raise RuntimeError("BLACK FREQUENCY green chroma correction must bound blue on masked rims before green emission")
     def corrected_blue(blue,green,glow,phase):
         amount=max(0.0,min(1.0,glow*phase))
