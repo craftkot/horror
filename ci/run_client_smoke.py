@@ -2574,13 +2574,13 @@ verify_forge_download_retry_policy()
 
 print("Installing Minecraft 1.20.1...",flush=True)
 minecraft_launcher_lib.install.install_minecraft_version("1.20.1",str(MC),callback=cb)
-forge="1.20.1-47.4.15"
+forge="1.20.1-47.4.28"
 print("Installing Forge",forge,flush=True)
 install_forge_with_retries(minecraft_launcher_lib.forge.install_forge_version,forge,str(MC),cb)
 
 versions=minecraft_launcher_lib.utils.get_installed_versions(str(MC))
 ids=[v["id"] for v in versions]
-cands=[x for x in ids if "47.4.15" in x and "1.20.1" in x]
+cands=[x for x in ids if "47.4.28" in x and "1.20.1" in x]
 if not cands:
     print("Installed versions:",ids,file=sys.stderr)
     raise SystemExit("Could not find installed Forge client version id")

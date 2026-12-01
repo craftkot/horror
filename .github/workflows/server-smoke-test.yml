@@ -37,7 +37,7 @@ jobs:
           mkdir -p server/mods
           curl --fail --location --retry 3 \
             -o forge-installer.jar \
-            https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.15/forge-1.20.1-47.4.15-installer.jar
+            https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar
           cd server
           java -jar ../forge-installer.jar --installServer
 
