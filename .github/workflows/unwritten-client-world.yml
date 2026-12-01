@@ -40,11 +40,10 @@ jobs:
           chmod 700 "$XDG_RUNTIME_DIR"
           setsid gradle -p unwritten -PunwrittenStoryIntegration runServer --no-daemon </dev/null >/tmp/unwritten-world-server.log 2>&1 &
           server_pid=$!
-          client1_pid=""
-          client2_pid=""
+          clients_pid=""
           fixture_pid=""
           cleanup() {
-            for pid in "$fixture_pid" "$client2_pid" "$client1_pid" "$server_pid"; do
+            for pid in "$fixture_pid" "$clients_pid" "$server_pid"; do
               if [[ -n "$pid" ]]; then kill -- -"$pid" 2>/dev/null || true; fi
             done
           }
@@ -60,10 +59,19 @@ jobs:
           # so both long-running runClient tasks start independently and get separate game dirs.
           mkdir -p /tmp/unwritten-client2
           tar -C unwritten --exclude='./run' --exclude='./build' --exclude='./.gradle' -cf - . | tar -C /tmp/unwritten-client2 -xf -
-          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
-          client1_pid=$!
-          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p /tmp/unwritten-client2 -PunwrittenClientWorldSmokeSecond runClient2 --no-daemon >/tmp/unwritten-world-client2.log 2>&1 &
-          client2_pid=$!
+          # One Xvfb server provides a single working GLX screen for both real clients.
+          # Separate Gradle processes are still required because runClient tasks are long-lived.
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' bash -c '
+            glxinfo -B >/tmp/unwritten-world-glxinfo.log 2>&1 || true
+            gradle -p unwritten -PunwrittenClientWorldSmoke runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
+            client1=$!
+            gradle -p /tmp/unwritten-client2 -PunwrittenClientWorldSmokeSecond runClient2 --no-daemon >/tmp/unwritten-world-client2.log 2>&1 &
+            client2=$!
+            wait "$client1"; status1=$?
+            wait "$client2"; status2=$?
+            if [[ "$status1" -ne 0 || "$status2" -ne 0 ]]; then exit 1; fi
+          ' >/tmp/unwritten-world-launcher.log 2>&1 &
+          clients_pid=$!
           setsid python3 unwritten/tools/client-world-fixture.py >/tmp/unwritten-world-fixture.log 2>&1 &
           fixture_pid=$!
           for _ in $(seq 1 600); do
@@ -76,7 +84,7 @@ jobs:
               echo 'Two actual Minecraft clients joined the same server, rendered Stalker, and received their distinct co-op cues.'
               exit 0
             fi
-            if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$client1_pid" 2>/dev/null || ! kill -0 "$client2_pid" 2>/dev/null; then break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$clients_pid" 2>/dev/null; then break; fi
             if ! kill -0 "$fixture_pid" 2>/dev/null && ! grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log; then break; fi
             sleep 1
           done
@@ -89,6 +97,8 @@ jobs:
           path: |
             /tmp/unwritten-world-client1.log
             /tmp/unwritten-world-client2.log
+            /tmp/unwritten-world-launcher.log
+            /tmp/unwritten-world-glxinfo.log
             /tmp/unwritten-world-server.log
             /tmp/unwritten-world-fixture.log
             unwritten/run/client/crash-reports
