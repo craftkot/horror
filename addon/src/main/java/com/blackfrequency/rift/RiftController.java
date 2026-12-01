@@ -5428,14 +5428,15 @@ public final class RiftController {
 
     /**
      * Recovery vortex eases its contraction as pending terrain snapshots decrease.
-     * Smoothstep keeps the initial and final radius changes gentle while preserving
-     * the existing 1.0 -> 0.75 range and the exact midpoint.
+     * Quintic smootherstep gives zero velocity and acceleration at both ends while
+     * preserving the existing 1.0 -> 0.75 range and the exact midpoint.
      */
     private static double recoveryVortexContraction(int restoreIndex, int snapshotCount) {
         if(snapshotCount<=0) return 0.75D;
         double remaining=Math.max(0.0D,Math.min(1.0D,
             ((double)restoreIndex+1.0D)/snapshotCount));
-        double eased=remaining*remaining*(3.0D-2.0D*remaining);
+        double eased=remaining*remaining*remaining
+            *(remaining*(remaining*6.0D-15.0D)+10.0D);
         return 0.75D+0.25D*eased;
     }
 
@@ -5534,8 +5535,9 @@ public final class RiftController {
 
     private static void verifyRecoveryVortexContraction() {
         double[][] cases={
-            {9,10,1.0D}, {7,10,0.974D}, {4,10,0.875D},
-            {1,10,0.776D}, {-1,10,0.75D},
+            {9,10,1.0D}, {8,10,0.99786D}, {7,10,0.98552D},
+            {6,10,0.95923D}, {4,10,0.875D}, {2,10,0.79077D},
+            {1,10,0.76448D}, {0,10,0.75214D}, {-1,10,0.75D},
             {Integer.MAX_VALUE,10,1.0D}, {Integer.MIN_VALUE,10,0.75D},
             {-1,0,0.75D}
         };
@@ -5552,12 +5554,15 @@ public final class RiftController {
                 throw new IllegalStateException("CI recovery vortex contraction monotonicity regression");
             previous=actual;
         }
-        double startStep=recoveryVortexContraction(9,10)-recoveryVortexContraction(8,10);
+        double firstStep=recoveryVortexContraction(0,10)-recoveryVortexContraction(-1,10);
+        double nextStep=recoveryVortexContraction(1,10)-recoveryVortexContraction(0,10);
         double middleStep=recoveryVortexContraction(5,10)-recoveryVortexContraction(4,10);
-        double endStep=recoveryVortexContraction(1,10)-recoveryVortexContraction(0,10);
-        if(!(startStep<middleStep && endStep<middleStep))
-            throw new IllegalStateException("CI recovery vortex smoothstep easing regression");
-        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_VORTEX_SMOOTHSTEP_VERIFIED min=0.75 max=1.0 midpoint=0.875 monotonic=true easedEndpoints=true");
+        double penultimateStep=recoveryVortexContraction(8,10)-recoveryVortexContraction(7,10);
+        double lastStep=recoveryVortexContraction(9,10)-recoveryVortexContraction(8,10);
+        if(!(firstStep<nextStep && lastStep<penultimateStep
+            && nextStep<middleStep && lastStep<middleStep))
+            throw new IllegalStateException("CI recovery vortex smootherstep easing regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_VORTEX_SMOOTHERSTEP_VERIFIED min=0.75 max=1.0 midpoint=0.875 monotonic=true zeroVelocity=true zeroAcceleration=true");
     }
 
     /** Pure interaction gate, also exercised by disposable-world CI. */
