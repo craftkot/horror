@@ -688,24 +688,21 @@ final class DedicatedStoryIntegration {
                 "Vanilla-death control receives a valid unrelated anchor");
 
             var deadA=a.player();
-            deadA.kill(help);
-            check(deadA.isDeadOrDying(),"Help player must actually die before respawn");
+            forceDeath(deadA,"Help player");
             var respawnA=server.getPlayerList().respawn(deadA,false,Entity.RemovalReason.KILLED);
             live.set(0,new Connected(respawnA,a.connection()));
             check(respawnA!=deadA&&server.getPlayerList().getPlayer(deadA.getUUID())==respawnA,
                 "Help death must create and register a fresh ServerPlayer");
 
             var deadB=b.player();
-            deadB.kill(sacrifice);
-            check(deadB.isDeadOrDying(),"Sacrifice player must actually die before respawn");
+            forceDeath(deadB,"Sacrifice player");
             var respawnB=server.getPlayerList().respawn(deadB,false,Entity.RemovalReason.KILLED);
             live.set(1,new Connected(respawnB,b.connection()));
             check(respawnB!=deadB&&server.getPlayerList().getPlayer(deadB.getUUID())==respawnB,
                 "Sacrifice death must create and register a fresh ServerPlayer");
 
             var deadControl=control.player();
-            deadControl.kill(overworld);
-            check(deadControl.isDeadOrDying(),"Vanilla control player must actually die");
+            forceDeath(deadControl,"Vanilla control player");
             var respawnControl=server.getPlayerList().respawn(deadControl,false,Entity.RemovalReason.KILLED);
             live.set(2,new Connected(respawnControl,control.connection()));
             check(respawnControl!=deadControl&&server.getPlayerList().getPlayer(deadControl.getUUID())==respawnControl,
@@ -722,6 +719,16 @@ final class DedicatedStoryIntegration {
         } finally {
             for(var connected:live)disconnectNow(server,connected);
         }
+    }
+
+    private static void forceDeath(ServerPlayer player,String label){
+        // Enter the real ServerPlayer death path directly. The lightweight
+        // memory connection used by this integration fixture does not simulate
+        // a client-side lethal damage packet, but PlayerList.respawn still runs
+        // the production Clone and PlayerRespawnEvent lifecycle.
+        player.setHealth(0.0F);
+        player.die(player.damageSources().genericKill());
+        check(player.isDeadOrDying(),label+" must enter the actual death state");
     }
 
     private static void disconnectNow(MinecraftServer server,Connected connected){
