@@ -28,11 +28,18 @@ final class PresenceSequences {
   Vec3 origin=p.position().add(axis.scale(9));
   if(!loaded(p,origin))return false;
   // Mining and knocks are anchored at a nearby solid surface, if one is available.
-  if(kind!=PresenceSequencePolicy.Kind.BEHIND){
+  if(kind==PresenceSequencePolicy.Kind.KNOCK||kind==PresenceSequencePolicy.Kind.FALSE_MINING){
    Vec3 wall=findWall(p,origin);
    if(wall!=null)origin=wall;
   }
-  active.put(p.getUUID(),new Sequence(p,p.level(),kind,origin,axis,0,0));
+  return startAt(p,kind,origin,axis);
+ }
+ boolean startAt(ServerPlayer p,PresenceSequencePolicy.Kind kind,Vec3 origin,Vec3 axis){
+  if(busy(p)||!eligible(p)||!loaded(p,origin)||p.position().distanceToSqr(origin)>576
+    ||!PresenceSequencePolicy.validWorld(kind,p.level().dimension().identifier().toString()))return false;
+  Vec3 horizontal=new Vec3(axis.x,0,axis.z);
+  if(!Double.isFinite(horizontal.lengthSqr())||horizontal.lengthSqr()<.01)return false;
+  active.put(p.getUUID(),new Sequence(p,p.level(),kind,origin,horizontal.normalize(),0,0));
   return true;
  }
  private Vec3 findWall(ServerPlayer p,Vec3 near){
@@ -68,11 +75,35 @@ final class PresenceSequences {
     }
     if(s.age()==60&&!apparitions.hasWatcher(p))apparitions.show(p,true);
    }
+   if(s.kind()==PresenceSequencePolicy.Kind.HELP_CALL||s.kind()==PresenceSequencePolicy.Kind.NULL_ECHO){
+    boolean help=s.kind()==PresenceSequencePolicy.Kind.HELP_CALL;
+    Vec3 focus=s.origin().add(s.axis().scale(help?2:0)).add(0,1.3,0);
+    Vec3 delta=focus.subtract(p.getEyePosition());
+    boolean looking=loaded(p,focus)&&delta.lengthSqr()>0&&p.getLookAngle().dot(delta.normalize())>.88
+      &&p.level().clip(new ClipContext(p.getEyePosition(),focus,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p)).getType()==HitResult.Type.MISS;
+    seen=looking?seen+1:0;
+    if(help&&s.age()==24)message(p,"event.unwritten.dimension.help.call");
+    if(PresenceSequencePolicy.reactsToLook(s.kind(),s.age(),seen)||(help&&delta.lengthSqr()<9)){
+     if(help){send(p,focus,PresenceSequencePolicy.Sound.CHIME,.45f,.65f);message(p,"event.unwritten.dimension.help.answer");}
+     else{Vec3 opposite=s.origin().add(s.axis().scale(-18));if(loaded(p,opposite))send(p,opposite,PresenceSequencePolicy.Sound.BREATH,.7f,.6f);message(p,"event.unwritten.dimension.null.answer");}
+     it.remove();continue;
+    }
+    if(!help&&s.age()==40)message(p,"event.unwritten.dimension.null.call");
+   }
+   if(s.kind()==PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION){
+    if(s.age()==36)message(p,"event.unwritten.dimension.sacrifice.procession");
+    if(s.age()==96&&!apparitions.hasWatcher(p)){
+     Vec3 source=s.origin().add(-s.axis().z*4,0,s.axis().x*4);
+     Vec3 feet=Vec3.atBottomCenterOf(BlockPos.containing(source));
+     if(!apparitions.startAt(p,feet,true,false))apparitions.show(p,true);
+    }
+   }
    entry.setValue(new Sequence(p,s.level(),s.kind(),s.origin(),s.axis(),s.age()+1,seen));
   }
  }
+ private static void message(ServerPlayer p,String key){p.sendSystemMessage(Component.translatable(key).withStyle(net.minecraft.ChatFormatting.GRAY,net.minecraft.ChatFormatting.ITALIC));}
  private static void send(ServerPlayer p,Vec3 point,PresenceSequencePolicy.Sound sound,float volume,float pitch){
-  String name=switch(sound){case KNOCK->"block.wood.hit";case BREAK->"block.stone.break";case STEP->"block.stone.step";case BREATH->"entity.player.breath";case HUSH->"ambient.cave";};
+  String name=switch(sound){case KNOCK->"block.wood.hit";case BREAK->"block.stone.break";case STEP->"block.stone.step";case BREATH->"entity.player.breath";case HUSH->"ambient.cave";case CHIME->"block.amethyst_block.chime";case ASH_STEP->"block.soul_sand.step";};
   SoundEvent event=sound==PresenceSequencePolicy.Sound.HUSH?StorySounds.REVEAL.get():BuiltInRegistries.SOUND_EVENT.getValue(Identifier.withDefaultNamespace(name));
   if(event==null)return;
   p.connection.send(new ClientboundSoundPacket(Holder.direct(event),SoundSource.AMBIENT,point.x,point.y,point.z,volume,pitch,p.getRandom().nextLong()));

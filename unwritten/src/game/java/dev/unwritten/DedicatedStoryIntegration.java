@@ -48,6 +48,12 @@ final class DedicatedStoryIntegration {
                 ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
                 return 1;
             }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_recovery")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                reconnectRecovery(ctx.getSource().getServer(),returns,travel,state);
+                return 1;
+            }));
         event.getDispatcher().register(Commands.literal("unwritten_ci_jigsaws_prepare")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
@@ -210,6 +216,24 @@ final class DedicatedStoryIntegration {
             BlockPos gate=landmarkFixture(sacrifice,false);
             position(first,memorial.offset(0,0,1),0,0);
             position(second,gate.offset(0,0,1),0,0);
+            var dimensionHaunts=new PresenceSequences();
+            var dimensionGhosts=new Apparitions();
+            var axis=new net.minecraft.world.phys.Vec3(0,0,1);
+            var helpSource=net.minecraft.world.phys.Vec3.atBottomCenterOf(memorial.offset(0,0,4));
+            var sacrificeSource=net.minecraft.world.phys.Vec3.atBottomCenterOf(gate.offset(0,0,4));
+            check(!dimensionHaunts.startAt(first,PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION,helpSource,axis),"wrong-world procession rejected");
+            check(!dimensionHaunts.startAt(second,PresenceSequencePolicy.Kind.HELP_CALL,sacrificeSource,axis),"wrong-world Help rejected");
+            check(dimensionHaunts.startAt(first,PresenceSequencePolicy.Kind.HELP_CALL,helpSource,axis),"Help call starts");
+            check(dimensionHaunts.startAt(second,PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION,sacrificeSource,axis),"Sacrifice procession starts independently");
+            for(int tick=0;tick<10;tick++)dimensionHaunts.tick(players,p->false,dimensionGhosts);
+            check(dimensionHaunts.busy(first)&&dimensionHaunts.busy(second),"both dimension events remain active");
+            dimensionHaunts.tick(players,p->p==first,dimensionGhosts);
+            check(!dimensionHaunts.busy(first)&&dimensionHaunts.busy(second),"only interrupted viewer is released");
+            for(int tick=0;tick<=PresenceSequencePolicy.duration(PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION);tick++)
+                dimensionHaunts.tick(players,p->false,dimensionGhosts);
+            check(!dimensionHaunts.busy(second),"procession is bounded");
+            dimensionGhosts.restoreAll();dimensionHaunts.clear();
+            LogUtils.getLogger().info("UNWRITTEN_DIMENSION_HAUNTS_OK: exclusive worlds, independent sequences and cancellation");
             check(lore.discover(first,memorial),"Help landmark discovery");
             check(lore.discover(first,memorial.above()),"Repeat interaction is harmless");
             check(lore.discover(second,gate),"Sacrifice landmark discovery");
@@ -406,8 +430,12 @@ final class DedicatedStoryIntegration {
         }
     }
 
+    private record Connected(ServerPlayer player,Connection connection){}
     private static ServerPlayer connect(MinecraftServer server,ServerLevel level,String name) {
-        var cookie = CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(),name),false);
+        return connect(server,level,new GameProfile(UUID.randomUUID(),name)).player();
+    }
+    private static Connected connect(MinecraftServer server,ServerLevel level,GameProfile profile) {
+        var cookie = CommonListenerCookie.createInitial(profile,false);
         var player = new ServerPlayer(server,level,cookie.gameProfile(),cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override public boolean isMemoryConnection() { return true; }
@@ -426,7 +454,68 @@ final class DedicatedStoryIntegration {
         player.connection.chunkSender.sendNextChunks(player);
         player.connection.chunkSender.onChunkBatchReceivedByClient(64f);
         player.connection.markClientLoaded();
-        return player;
+        return new Connected(player,connection);
+    }
+
+    /** Exercise actual NeoForge login/logout events and the live return manager,
+     * with fresh server-player instances and a memory transport. The reconnect
+     * fixture supplies the dimension that vanilla would restore from player data;
+     * this does not assert vanilla's client handshake or player-data loader. */
+    private static void reconnectRecovery(MinecraftServer server,DimensionReturnManager returns,
+                                          DimensionTravelManager travel,
+                                          Function<ServerPlayer,PlayerStateStore.State> state){
+        var overworld=server.overworld();
+        var nether=server.getLevel(Level.NETHER);
+        var help=storyLevel(server,"help");
+        var sacrifice=storyLevel(server,"sacrifice");
+        var firstProfile=new GameProfile(UUID.randomUUID(),"uw-ci-recover-a");
+        var secondProfile=new GameProfile(UUID.randomUUID(),"uw-ci-recover-b");
+        var live=new ArrayList<Connected>();
+        try {
+            var a=connect(server,overworld,firstProfile);live.add(a);
+            var b=connect(server,nether,secondProfile);live.add(b);
+            BlockPos originA=fixture(overworld),originB=fixture(nether);
+            if(a.player().level()!=overworld)check(a.player().teleportTo(overworld,originA.getX()+.5,originA.getY(),originA.getZ()+.5,java.util.Set.of(),31f,-17f,true),"prepare first origin");
+            if(b.player().level()!=nether)check(b.player().teleportTo(nether,originB.getX()+.5,originB.getY(),originB.getZ()+.5,java.util.Set.of(),-63f,12f,true),"prepare second origin");
+            position(a.player(),originA,31f,-17f);position(b.player(),originB,-63f,12f);
+            var anchorA=anchor(a.player());var anchorB=anchor(b.player());
+            enter(travel,a.player(),"help",help);
+            enter(travel,b.player(),"sacrifice",sacrifice);
+            var oldA=a.player();var oldB=b.player();
+            disconnectNow(server,a);live.remove(a);
+            disconnectNow(server,b);live.remove(b);
+            check(server.getPlayerList().getPlayer(oldA.getUUID())==null&&server.getPlayerList().getPlayer(oldB.getUUID())==null,"both old sessions removed");
+            assertPersisted(server,oldA,anchorA);assertPersisted(server,oldB,anchorB);
+
+            // Fresh instances, same identities, actual PlayerLoggedInEvent.
+            var reA=connect(server,help,firstProfile);live.add(reA);
+            var reB=connect(server,sacrifice,secondProfile);live.add(reB);
+            check(reA.player()!=oldA&&reB.player()!=oldB,"new player instances after reconnect");
+            check(reA.player().level()==help&&reB.player().level()==sacrifice,"reconnect fixture starts in saved story dimensions");
+            check(state.apply(reA.player()).history().returnAnchor().filter(anchorA::equals).isPresent()
+                &&state.apply(reB.player()).history().returnAnchor().filter(anchorB::equals).isPresent(),"saved anchors loaded independently");
+            for(int i=0;i<101&&(reA.player().level()!=overworld||reB.player().level()!=nether);i++)returns.tick(server);
+            check(reA.player().level()==overworld&&reB.player().level()==nether,"login recovery returns both players");
+            verifyReturn(reA.player(),anchorA,state);verifyReturn(reB.player(),anchorB,state);
+            // A second clean login must not repeat a consumed recovery.
+            disconnectNow(server,reA);live.remove(reA);
+            var clean=connect(server,overworld,firstProfile);live.add(clean);
+            check(state.apply(clean.player()).history().returnAnchor().isEmpty(),"consumed anchor remains cleared after another login");
+            returns.tick(server);
+            check(clean.player().level()==overworld,"normal login is not redirected");
+            LogUtils.getLogger().info("UNWRITTEN_RECONNECT_OK: actual login/logout events, fresh identities, independent persisted returns");
+        } finally {
+            for(var connection:live)disconnectNow(server,connection);
+        }
+    }
+
+    private static void disconnectNow(MinecraftServer server,Connected connected){
+        // Remove the memory transport before explicit PlayerList removal so the
+        // connection tick cannot invoke the logout lifecycle a second time.
+        server.getConnection().getConnections().remove(connected.connection());
+        if(server.getPlayerList().getPlayer(connected.player().getUUID())==connected.player())
+            server.getPlayerList().remove(connected.player());
+        connected.player().connection.disconnect(Component.literal("Dedicated recovery integration finished"));
     }
 
     private static BlockPos fixture(ServerLevel level) {

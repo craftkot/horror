@@ -70,5 +70,10 @@
   "event.unwritten.lore.connection": "The memorial and the gate remember the same absence. Someone erased the path, not the traveller.",
   "event.unwritten.epilogue.1": "<God> You found the places he tried to forget.",
   "event.unwritten.epilogue.2": "<Null> And still you brought their names back here.",
-  "event.unwritten.epilogue.3": "The way home was never the end."
+  "event.unwritten.epilogue.3": "The way home was never the end.",
+  "event.unwritten.dimension.help.call": "A familiar voice calls from the trees.",
+  "event.unwritten.dimension.help.answer": "It is not the voice you remember.",
+  "event.unwritten.dimension.sacrifice.procession": "Count the steps. Do not join them.",
+  "event.unwritten.dimension.null.call": "<Null> You are listening to the wrong side.",
+  "event.unwritten.dimension.null.answer": "<Null> I was never standing there."
 }

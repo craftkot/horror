@@ -235,6 +235,9 @@ public final class UnwrittenMod {
             case KNOCK -> presenceSequences.start(p,PresenceSequencePolicy.Kind.KNOCK);
             case FALSE_MINING -> presenceSequences.start(p,PresenceSequencePolicy.Kind.FALSE_MINING);
             case BEHIND -> presenceSequences.start(p,PresenceSequencePolicy.Kind.BEHIND);
+            case HELP_CALL -> presenceSequences.start(p,PresenceSequencePolicy.Kind.HELP_CALL);
+            case SACRIFICE_PROCESSION -> presenceSequences.start(p,PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION);
+            case NULL_ECHO -> presenceSequences.start(p,PresenceSequencePolicy.Kind.NULL_ECHO);
             case SACRIFICE -> {
                 var director=session(p).director();
                 if(director.ritualSite().isEmpty())RitualStructures.trySacrifice(p).ifPresent(pos->{

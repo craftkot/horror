@@ -19,6 +19,15 @@ public final class PresenceSequencePolicyTest {
   check(!PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.KNOCK,true,false,true,5),"alone prerequisite");
   check(!PresenceSequencePolicy.reactsToLook(PresenceSequencePolicy.Kind.BEHIND,13,3)
     &&PresenceSequencePolicy.reactsToLook(PresenceSequencePolicy.Kind.BEHIND,14,3),"gaze reaction");
+  var help=HorrorDirector.Environment.HELP;var sacrifice=HorrorDirector.Environment.SACRIFICE;
+  check(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.HELP_CALL,false,true,false,2,help),"Help-only call");
+  check(!PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.HELP_CALL,false,true,true,5,sacrifice),"no Help call in Sacrifice");
+  check(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION,false,true,false,3,sacrifice),"Sacrifice procession");
+  check(!PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION,false,true,true,5,help),"no procession in Help");
+  check(!PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.NULL_ECHO,false,true,false,5,help),"Null echo requires Null");
+  check(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.NULL_ECHO,false,true,true,4,help),"Null echo enabled");
+  check(!PresenceSequencePolicy.reactsToLook(PresenceSequencePolicy.Kind.HELP_CALL,24,5)&&PresenceSequencePolicy.reactsToLook(PresenceSequencePolicy.Kind.HELP_CALL,24,6),"Help gaze threshold");
+  check(!PresenceSequencePolicy.validWorld(PresenceSequencePolicy.Kind.HELP_CALL,"minecraft:overworld"),"wrong world rejected");
  }
  private static void check(boolean b,String label){if(!b)throw new AssertionError(label);}
 }
