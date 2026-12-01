@@ -1025,7 +1025,7 @@ _reachable_fixture_sample=find_canopy_fixture_sample_for_anchor(
 if (_reachable_fixture_sample is None
         or tuple(map(int,_reachable_fixture_sample.groups()[3:5]))!=(5,8)
         or find_canopy_fixture_sample_for_anchor(
-            _fixture_reach_probe_log.split("\\n",1)[0],4,4,(1,69,7),min_candidates=2) is not None):
+            _fixture_reach_probe_log.split("\n",1)[0],4,4,(1,69,7),min_candidates=2) is not None):
     raise RuntimeError("BLACK FREQUENCY canopy fixture must wait for a second candidate and honor the final safe-pad reach")
 _stale_only_probe=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
