@@ -55,15 +55,16 @@ jobs:
             sleep 1
           done
           test "$ready" -eq 1
-          # Keep Test Framework on both clients as well as the integration server; FML requires matching mod lists.\n          # Gradle parallel mode only parallelizes tasks across projects. Use an isolated copy
-          # so both long-running runClient tasks start independently and get separate game dirs.
-          mkdir -p /tmp/unwritten-client2
+          # Keep Test Framework on both clients as well as the integration server; FML requires matching mod lists.
+          # Each client gets its own project copy, Gradle state and game directory; the server uses the source project.
+          mkdir -p /tmp/unwritten-client1 /tmp/unwritten-client2
+          tar -C unwritten --exclude='./run' --exclude='./build' --exclude='./.gradle' -cf - . | tar -C /tmp/unwritten-client1 -xf -
           tar -C unwritten --exclude='./run' --exclude='./build' --exclude='./.gradle' -cf - . | tar -C /tmp/unwritten-client2 -xf -
           # One Xvfb server provides a single working GLX screen for both real clients.
           # Separate Gradle processes are still required because runClient tasks are long-lived.
           setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' bash -c '
             glxinfo -B >/tmp/unwritten-world-glxinfo.log 2>&1 || true
-            gradle -p unwritten -PunwrittenClientWorldSmoke runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
+            gradle -p /tmp/unwritten-client1 -PunwrittenClientWorldSmoke runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
             client1=$!
             gradle -p /tmp/unwritten-client2 -PunwrittenClientWorldSmokeSecond runClient2 --no-daemon >/tmp/unwritten-world-client2.log 2>&1 &
             client2=$!
@@ -101,7 +102,6 @@ jobs:
             /tmp/unwritten-world-glxinfo.log
             /tmp/unwritten-world-server.log
             /tmp/unwritten-world-fixture.log
-            unwritten/run/client/crash-reports
-            unwritten/run/client2/crash-reports
+            /tmp/unwritten-client1/run/client/crash-reports
             /tmp/unwritten-client2/run/client2/crash-reports
           if-no-files-found: warn
