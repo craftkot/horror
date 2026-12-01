@@ -29,6 +29,9 @@ final class DimensionReturnManager {
  private final StoryChunkTickets tickets;
  private final Map<UUID,PendingReturn> returns=new HashMap<>();
  private final Set<UUID> storyDeaths=new HashSet<>();
+ // Respawn can emit a dimension-change event after PlayerRespawnEvent. Do not
+ // mistake that vanilla respawn placement for a completed story return.
+ private final Map<UUID,Integer> respawnArrivalGrace=new HashMap<>();
  private final Map<UUID,Recovery> recoveries=new HashMap<>();
  private record Recovery(ServerPlayer player,boolean fromStoryDeath,int age){}
  private record PendingReturn(ServerPlayer player,ServerLevel source,ServerLevel target,ChunkPos chunk,
@@ -76,6 +79,8 @@ final class DimensionReturnManager {
 
  void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event){
   if(!(event.getEntity() instanceof ServerPlayer player))return;
+  UUID id=player.getUUID();
+  if(storyDeaths.contains(id)||respawnArrivalGrace.containsKey(id))return;
   String from=event.getFrom().identifier().toString();
   String to=event.getTo().identifier().toString();
   var playerState=state.apply(player);
@@ -95,6 +100,7 @@ final class DimensionReturnManager {
   if(!(event.getEntity() instanceof ServerPlayer player))return;
   UUID id=player.getUUID();
   storyDeaths.remove(id);
+  respawnArrivalGrace.remove(id);
   if(event.isWasDeath()&&ReturnAnchorPolicy.isOwnedDimension(event.getOriginal().level().dimension().identifier().toString()))
    storyDeaths.add(id);
  }
@@ -103,13 +109,16 @@ final class DimensionReturnManager {
    UUID id=player.getUUID();
    cancelReturn(id);
    origins.discard(id);
-   scheduleRecovery(player,storyDeaths.remove(id));
+   boolean fromStoryDeath=storyDeaths.remove(id);
+   if(fromStoryDeath)respawnArrivalGrace.put(id,5);
+   scheduleRecovery(player,fromStoryDeath);
   }
  }
  void onLogout(PlayerEvent.PlayerLoggedOutEvent event){
   UUID id=event.getEntity().getUUID();
   origins.discard(id);
   storyDeaths.remove(id);
+  respawnArrivalGrace.remove(id);
   recoveries.remove(id);
   cancelReturn(id);
  }
@@ -191,6 +200,8 @@ final class DimensionReturnManager {
  }
 
  void tick(MinecraftServer server){
+  respawnArrivalGrace.replaceAll((id,remaining)->remaining-1);
+  respawnArrivalGrace.values().removeIf(remaining->remaining<=0);
   origins.tick();
   tickRecoveries(server);
   var iterator=returns.entrySet().iterator();
@@ -284,5 +295,5 @@ final class DimensionReturnManager {
   var pending=returns.remove(id);
   if(pending!=null)removeTicket(pending);
  }
- void clear(){origins.clear();storyDeaths.clear();recoveries.clear();for(var pending:returns.values())removeTicket(pending);returns.clear();}
+ void clear(){origins.clear();storyDeaths.clear();respawnArrivalGrace.clear();recoveries.clear();for(var pending:returns.values())removeTicket(pending);returns.clear();}
 }
