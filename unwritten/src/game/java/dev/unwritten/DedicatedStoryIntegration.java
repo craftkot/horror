@@ -73,6 +73,16 @@ final class DedicatedStoryIntegration {
             .executes(ctx -> {
                 var fixture=pendingDeathRecovery;
                 check(fixture!=null,"Story-death recovery fixture must be pending verification");
+                var helpPlayer=fixture.help();
+                var helpAnchor=fixture.state().apply(helpPlayer).history().returnAnchor().orElse(null);
+                String helpDiag="alive="+helpPlayer.isAlive()+", removed="+helpPlayer.isRemoved()
+                    +", registered="+(fixture.server().getPlayerList().getPlayer(helpPlayer.getUUID())==helpPlayer)
+                    +", pending="+fixture.returns().hasPendingRecovery(helpPlayer.getUUID())
+                    +", grace="+fixture.returns().hasRespawnArrivalGrace(helpPlayer.getUUID())
+                    +", anchor="+helpAnchor+", position="+helpPlayer.position();
+                LogUtils.getLogger().info("UNWRITTEN_DEATH_DIAG: {}",helpDiag);
+                check(helpAnchor!=null&&!fixture.returns().hasPendingRecovery(helpPlayer.getUUID()),
+                    "Help death recovery diagnostics: "+helpDiag);
                 verifyReturn(fixture.help(),fixture.helpAnchor(),fixture.state());
                 verifyReturn(fixture.sacrifice(),fixture.sacrificeAnchor(),fixture.state());
                 check(!fixture.returns().hasPendingRecovery(fixture.help().getUUID())
@@ -846,8 +856,9 @@ final class DedicatedStoryIntegration {
         String identity=player.getGameProfile().name()+" at "+player.level().dimension().identifier()+" "+player.position();
         check(player.level().dimension().identifier().toString().equals(expected.dimension()),
                 "Return dimension restored for "+identity+", expected "+expected.dimension());
+        String anchorState=state.apply(player).history().returnAnchor().map(Object::toString).orElse("none");
         check(player.distanceToSqr(expected.x(),expected.y(),expected.z())<.01,
-                "Exact origin position restored for "+identity+", expected ("+expected.x()+", "+expected.y()+", "+expected.z()+")");
+                "Exact origin position restored for "+identity+", expected ("+expected.x()+", "+expected.y()+", "+expected.z()+"), anchor="+anchorState);
         check(Math.abs(player.getYRot()-expected.yaw())<.01f && Math.abs(player.getXRot()-expected.pitch())<.01f,
                 "Exact origin rotation restored for "+identity+", expected ("+expected.yaw()+", "+expected.pitch()+")");
         check(state.apply(player).history().returnAnchor().isEmpty(),

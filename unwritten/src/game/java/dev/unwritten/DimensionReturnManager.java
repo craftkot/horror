@@ -110,7 +110,7 @@ final class DimensionReturnManager {
    cancelReturn(id);
    origins.discard(id);
    boolean fromStoryDeath=storyDeaths.remove(id);
-   if(fromStoryDeath)respawnArrivalGrace.put(id,5);
+   if(fromStoryDeath)respawnArrivalGrace.put(id,100);
    scheduleRecovery(player,fromStoryDeath);
   }
  }
@@ -123,6 +123,7 @@ final class DimensionReturnManager {
   cancelReturn(id);
  }
  boolean hasPendingRecovery(UUID id){return recoveries.containsKey(id);}
+ boolean hasRespawnArrivalGrace(UUID id){return respawnArrivalGrace.containsKey(id);}
  private void scheduleRecovery(ServerPlayer player,boolean fromStoryDeath){
   UUID id=player.getUUID();
   recoveries.remove(id);
@@ -137,15 +138,16 @@ final class DimensionReturnManager {
    var entry=it.next();
    var recovery=entry.getValue();
    var player=recovery.player();
-   if(player.isRemoved()||recovery.age()>=CHUNK_WAIT_TICKS){it.remove();continue;}
+   if(player.isRemoved()||recovery.age()>=CHUNK_WAIT_TICKS){respawnArrivalGrace.remove(entry.getKey());it.remove();continue;}
    if(server.getPlayerList().getPlayer(entry.getKey())!=player||!player.isAlive()){
     entry.setValue(new Recovery(player,recovery.fromStoryDeath(),recovery.age()+1));
     continue;
    }
    it.remove();
    var anchor=state.apply(player).history().returnAnchor().orElse(null);
-   if(ReturnAnchorPolicy.shouldRecover(anchor,player.level().dimension().identifier().toString(),recovery.fromStoryDeath()))
-    requestReturn(player,true);
+   if(ReturnAnchorPolicy.shouldRecover(anchor,player.level().dimension().identifier().toString(),recovery.fromStoryDeath())){
+    if(requestReturn(player,true)==0)respawnArrivalGrace.remove(entry.getKey());
+   }else respawnArrivalGrace.remove(entry.getKey());
   }
  }
 
@@ -190,6 +192,7 @@ final class DimensionReturnManager {
   var pending=new PendingReturn(player,player.level(),target,chunk,anchor,0,notify);
   returns.put(player.getUUID(),pending);
   Attempt attempt=attempt(pending);
+  if(attempt==Attempt.SUCCESS)respawnArrivalGrace.remove(player.getUUID());
   if(attempt==Attempt.WAITING){
    if(notify)player.sendSystemMessage(Component.translatable("event.unwritten.return.loading"));
   }else{
@@ -213,12 +216,13 @@ final class DimensionReturnManager {
    boolean sameSource=samePlayer&&player.level()==pending.source();
    boolean anchorUnchanged=samePlayer&&state.apply(player).history().returnAnchor().filter(pending.anchor()::equals).isPresent();
    if(!ReturnAnchorPolicy.shouldContinuePendingReturn(samePlayer,sameSource,anchorUnchanged)){
-    removeTicket(pending);iterator.remove();continue;
+    removeTicket(pending);iterator.remove();respawnArrivalGrace.remove(entry.getKey());continue;
    }
    Attempt result=attempt(pending);
    if(result!=Attempt.WAITING||pending.age()+1>=CHUNK_WAIT_TICKS){
     iterator.remove();
     finish(entry.getKey(),pending,result);
+    respawnArrivalGrace.remove(entry.getKey());
    }else entry.setValue(new PendingReturn(player,pending.source(),pending.target(),pending.chunk(),pending.anchor(),pending.age()+1,pending.sendMessage()));
   }
  }
