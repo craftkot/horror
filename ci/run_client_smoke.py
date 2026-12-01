@@ -3535,7 +3535,7 @@ def capture_test_world():
         # Accept a distributed base-Dust signal across two 32px tiles, but only
         # when the mesh independently spans multiple tiles; mesh-only and
         # particle-only captures remain invalid.
-        visible_mesh=(metrics["combinedPixels"]>=160 and metrics["combinedTiles"]>=6
+        visible_mesh=(metrics["combinedPixels"]>=160 and metrics["combinedTiles"]>=3
                       and metrics["meshPixels"]>=24 and metrics["meshTiles"]>=2)
         distributed_dust=(metrics["dustPixels"]>=96 and metrics["dustTiles"]>=2
                           and metrics["particlePixels"]>=96 and metrics["particleTiles"]>=2)
@@ -3590,6 +3590,21 @@ def capture_test_world():
         "combinedPixels":6186, "combinedTiles":27,
         "meshPixels":6176, "meshTiles":27,
     }
+    # Actual Normal capture from dense leaf cover: the ribbon and Dust remain
+    # co-located across three 32px tiles. Requiring six union tiles rejected this
+    # real player-visible seam even though the mesh independently spans three tiles.
+    _ground_visibility_normal_canopy_capture = {
+        "dustPixels":250, "dustTiles":3,
+        "accentPixels":0, "accentTiles":0,
+        "particlePixels":250, "particleTiles":3,
+        "combinedPixels":360, "combinedTiles":3,
+        "meshPixels":356, "meshTiles":3,
+    }
+    _ground_visibility_below_combined_tile_floor = dict(_ground_visibility_normal_canopy_capture)
+    _ground_visibility_below_combined_tile_floor["combinedTiles"] = 2
+    _ground_visibility_below_combined_tile_floor["meshTiles"] = 2
+    _ground_visibility_below_mesh_spread_floor = dict(_ground_visibility_normal_canopy_capture)
+    _ground_visibility_below_mesh_spread_floor["meshTiles"] = 1
     _ground_visibility_below_distributed_dust_pixel_floor = dict(_ground_visibility_distributed_dust_no_accent)
     _ground_visibility_below_distributed_dust_pixel_floor["dustPixels"] = 95
     _ground_visibility_below_distributed_dust_pixel_floor["particlePixels"] = 95
@@ -3606,9 +3621,12 @@ def capture_test_world():
     _ground_visibility_without_mesh["meshTiles"] = 1
     if (not ground_visibility_passes(_ground_visibility_distributed_dust_no_accent)
             or not ground_visibility_passes(_ground_visibility_normal_fallback_capture)
+            or not ground_visibility_passes(_ground_visibility_normal_canopy_capture)
             or not ground_visibility_passes(_ground_visibility_edge_only)
             or ground_visibility_passes(_ground_visibility_below_distributed_dust_pixel_floor)
             or ground_visibility_passes(_ground_visibility_below_distributed_dust_tile_floor)
+            or ground_visibility_passes(_ground_visibility_below_combined_tile_floor)
+            or ground_visibility_passes(_ground_visibility_below_mesh_spread_floor)
             or ground_visibility_passes(_ground_visibility_below_edge_floor)
             or ground_visibility_passes(_ground_visibility_without_accent_tile)
             or ground_visibility_passes(_ground_visibility_without_mesh)):
