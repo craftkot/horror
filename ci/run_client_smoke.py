@@ -7661,7 +7661,7 @@ def capture_test_world():
             if os.environ.get("BF_TEST_NORMAL_CANOPY")=="1":
                 under_canopy_marker=re.compile(
                     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
-                    r"[^\\n]*loadedOnly=true radius=48 clientOnly=true"
+                    r"[^\r\n]*loadedOnly=true radius=48 clientOnly=true"
                 )
                 if not under_canopy_marker.search(log_after):
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive an under-canopy accent",
