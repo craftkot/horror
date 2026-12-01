@@ -245,6 +245,11 @@ final class DimensionReturnManager {
    // Same-dimension teleports use the connection path directly. This also
    // works during the first ticks after PlayerList.respawn.
    player.connection.teleport(pos.x,pos.y,pos.z,anchor.yaw(),anchor.pitch());
+   // Keep the authoritative server entity in sync even for memory connections
+   // used by integration tests; the packet alone is not the state transition.
+   player.setPos(pos.x,pos.y,pos.z);
+   player.setYRot(anchor.yaw());
+   player.setXRot(anchor.pitch());
    moved=true;
   }else{
    moved=player.teleportTo(target,pos.x,pos.y,pos.z,Set.of(),anchor.yaw(),anchor.pitch(),true);
