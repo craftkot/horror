@@ -589,6 +589,7 @@ final class DedicatedStoryIntegration {
     private static Connected dieAndRespawn(MinecraftServer server,Connected connected){
         var old=connected.player();
         old.getAbilities().invulnerable=false;
+        old.setHealth(0);
         old.die(old.damageSources().fellOutOfWorld());
         check(!old.isAlive(),"actual ServerPlayer death lifecycle");
         old.connection.handleClientCommand(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
