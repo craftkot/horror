@@ -1723,6 +1723,26 @@ def verify_restoration_particle_source():
     sample_ground_end=client_source.find("\n        private static long columnKey",sample_ground_start+1)
     sample_ground_body=(client_source[sample_ground_start:sample_ground_end]
         if sample_ground_start>=0 and sample_ground_end>sample_ground_start else "")
+    particle_log_reset_start=client_source.find("private static void resetCanopyAccentParticleLog(")
+    particle_log_reset_end=client_source.find("\n        private static int canopyAccentParticleLogSlot",particle_log_reset_start+1)
+    particle_log_reset_body=(client_source[particle_log_reset_start:particle_log_reset_end]
+        if particle_log_reset_start>=0 and particle_log_reset_end>particle_log_reset_start else "")
+    emission_start=client_source.find("private static int emitCanopyAccentCandidates(")
+    emission_end=client_source.find("\n        private static ",emission_start+1)
+    emission_body=(client_source[emission_start:emission_end]
+        if emission_start>=0 and emission_end>emission_start else "")
+    anchor_reset_start=client_source.find("private static void resetCanopyAccentFixtureProbeForAnchorChange(")
+    anchor_reset_end=client_source.find("\n        private static ",anchor_reset_start+1)
+    anchor_reset_body=(client_source[anchor_reset_start:anchor_reset_end]
+        if anchor_reset_start>=0 and anchor_reset_end>anchor_reset_start else "")
+    geometry_reset_start=client_source.find("private static void clearGeometryCache(")
+    geometry_reset_end=client_source.find("\n        private static ",geometry_reset_start+1)
+    geometry_reset_body=(client_source[geometry_reset_start:geometry_reset_end]
+        if geometry_reset_start>=0 and geometry_reset_end>geometry_reset_start else "")
+    profile_reset_start=client_source.find("private static void resetCacheProfileFlags(")
+    profile_reset_end=client_source.find("\n        private static ",profile_reset_start+1)
+    profile_reset_body=(client_source[profile_reset_start:profile_reset_end]
+        if profile_reset_start>=0 and profile_reset_end>profile_reset_start else "")
     if ("for(int skipped=0;skipped<=GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS;skipped++)" not in surface_plant_clearance_body
             or "isCanopyAccentHeadroomAvailable(head)" not in surface_plant_clearance_body
             or "isCanopyAccentSkippablePlant(head,level,cursor)" not in surface_plant_clearance_body
@@ -1745,8 +1765,13 @@ def verify_restoration_particle_source():
             or "GROUND_CANOPY_ACCENT_STACKED_PLANT_HEIGHT_INDEPENDENCE_VERIFIED" not in client_source
             or "GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[candidate]=skippedPlants;" not in client_source
             or "GROUND_CANOPY_ACCENT_SURFACE_PLANT_LIFT_PROFILE_VERIFIED" not in client_source
-            or "private static boolean shouldResetCanopyAccentParticleLogEpoch(" not in client_source
-            or "groundCanopyAccentLiftedLogEpoch=emissionEpoch;" not in client_source
+            or "private static void resetCanopyAccentParticleLog()" not in particle_log_reset_body
+            or "groundCanopyAccentLiftedLoggedCount=0;" not in particle_log_reset_body
+            or "groundCanopyAccentLiftedLogCursor=0;" not in particle_log_reset_body
+            or "resetCanopyAccentParticleLog();" not in emission_body
+            or "resetCanopyAccentParticleLog();" not in anchor_reset_body
+            or "resetCanopyAccentParticleLog();" not in geometry_reset_body
+            or "resetCanopyAccentParticleLog();" not in profile_reset_body
             or "private static boolean isCanopyAccentPlantCandidate(BlockState state)" not in client_source
             or "return isCanopyAccentPlantCandidate(state) && level!=null && pos!=null\n                && state.getCollisionShape(level,pos).isEmpty();" not in client_source):
         raise RuntimeError("BLACK FREQUENCY stacked ground-plant accents must use bounded non-colliding clearance and complete queue accounting")

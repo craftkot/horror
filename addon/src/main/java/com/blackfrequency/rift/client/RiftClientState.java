@@ -3529,8 +3529,7 @@ public final class RiftClientState {
             if(level==null || segments==null || segments.isEmpty()) return 0;
             if(VERIFY_GROUND_MESH_PROFILES && groundCanopyAccentLogLevel!=level) {
                 groundCanopyAccentLogLevel=level;
-                groundCanopyAccentLiftedLoggedCount=0;
-                groundCanopyAccentLiftedLogCursor=0;
+                resetCanopyAccentParticleLog();
             }
             int candidateCount=Math.min(groundCanopyAccentCandidateCount,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
             if(candidateCount<=0) return 0;
@@ -3829,6 +3828,12 @@ public final class RiftClientState {
 
         // Keep diagnostics unique in a rolling, fixed-size window instead of re-logging
         // the same eight motes every ten ticks. This path is CI-only and allocation-free.
+        // Keep all cache/level/anchor invalidation paths consistent for the bounded diagnostic ring.
+        private static void resetCanopyAccentParticleLog() {
+            groundCanopyAccentLiftedLoggedCount=0;
+            groundCanopyAccentLiftedLogCursor=0;
+        }
+
         private static int canopyAccentParticleLogSlot(int x,int z,boolean leafTopAccent,
                 int[] loggedX,int[] loggedZ,boolean[] loggedLeafTop,int loggedCount,int nextWriteCursor) {
             if(loggedX==null || loggedZ==null || loggedLeafTop==null) return -1;
@@ -5992,8 +5997,7 @@ public final class RiftClientState {
             groundCanopyAccentDiagonalHits=0;
             groundCanopyAccentParticlesEmitted=0;
             // A discarded mesh cannot keep a fixture probe from its previous anchor.
-            groundCanopyAccentLiftedLoggedCount=0;
-            groundCanopyAccentLiftedLogCursor=0;
+            resetCanopyAccentParticleLog();
             canopyAccentFixtureSampleLogged=false;
         }
 
@@ -6023,8 +6027,7 @@ public final class RiftClientState {
             boolean sampleAnchorChanged=previousSampleAnchorValid
                 && (previousSampleAnchorX!=nextAnchorX || previousSampleAnchorZ!=nextAnchorZ);
             canopyAccentFixtureSampleLogged=false;
-            groundCanopyAccentLiftedLoggedCount=0;
-            groundCanopyAccentLiftedLogCursor=0;
+            resetCanopyAccentParticleLog();
             canopyAccentFixtureSampleAnchorX=nextAnchorX;
             canopyAccentFixtureSampleAnchorZ=nextAnchorZ;
             if(VERIFY_GROUND_MESH_PROFILES && sampleAnchorChanged) {
@@ -6077,8 +6080,7 @@ public final class RiftClientState {
             canopyAccentEmissionLogged=false;
             canopyAccentLeafEdgeFallbackRuntimeLogged=false;
             canopyAccentVerticalFallbackRuntimeLogged=false;
-            groundCanopyAccentLiftedLoggedCount=0;
-            groundCanopyAccentLiftedLogCursor=0;
+            resetCanopyAccentParticleLog();
             groundCanopyAccentVerticalFallbackLoggedCount=0;
             canopyAccentFixtureSampleLogged=false;
             groundCanopyAccentCandidateCount=0;
