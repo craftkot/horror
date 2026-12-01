@@ -3530,7 +3530,6 @@ public final class RiftClientState {
             if(VERIFY_GROUND_MESH_PROFILES && groundCanopyAccentLogLevel!=level) {
                 groundCanopyAccentLogLevel=level;
                 groundCanopyAccentLiftedLoggedCount=0;
-            groundCanopyAccentLiftedLogCursor=0;
                 groundCanopyAccentLiftedLogCursor=0;
             }
             int candidateCount=Math.min(groundCanopyAccentCandidateCount,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
