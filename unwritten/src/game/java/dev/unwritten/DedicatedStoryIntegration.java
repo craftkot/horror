@@ -24,6 +24,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -630,6 +631,79 @@ final class DedicatedStoryIntegration {
             LogUtils.getLogger().info("UNWRITTEN_RECONNECT_OK: actual login/logout events, fresh identities, independent persisted returns");
         } finally {
             for(var connection:live)disconnectNow(server,connection);
+        }
+        storyDeathRecovery(server,returns,travel,state);
+    }
+
+    /**
+     * Exercises the real server kill/respawn path rather than synthesizing
+     * NeoForge events. PlayerList.respawn fires Clone and PlayerRespawnEvent.
+     */
+    private static void storyDeathRecovery(MinecraftServer server,DimensionReturnManager returns,
+                                           DimensionTravelManager travel,
+                                           Function<ServerPlayer,PlayerStateStore.State> state){
+        var overworld=server.overworld();
+        var nether=server.getLevel(Level.NETHER);
+        var help=storyLevel(server,"help");
+        var sacrifice=storyLevel(server,"sacrifice");
+        check(nether!=null,"Nether must be available for death recovery");
+        var live=new ArrayList<Connected>();
+        try{
+            var a=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-death-help"));live.add(a);
+            var b=connect(server,nether,new GameProfile(UUID.randomUUID(),"uw-ci-death-sacrifice"));live.add(b);
+            var control=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-death-vanilla"));live.add(control);
+
+            BlockPos originA=fixture(overworld),originB=fixture(nether);
+            position(a.player(),originA,24f,-9f);
+            position(b.player(),originB,-71f,16f);
+            enter(travel,a.player(),"help",help);
+            enter(travel,b.player(),"sacrifice",sacrifice);
+            var anchorA=anchor(a.player());
+            var anchorB=anchor(b.player());
+            assertPersisted(server,a.player(),anchorA);
+            assertPersisted(server,b.player(),anchorB);
+
+            // A stale but valid anchor must not make an unrelated vanilla death
+            // trigger story recovery. This deliberately isolates the event gate.
+            var controlAnchor=new PlayerHistory.ReturnAnchor("minecraft:the_nether",
+                originB.getX()+.5,originB.getY(),originB.getZ()+.5,13f,-4f);
+            check(state.apply(control.player()).history().rememberReturnAnchor(controlAnchor),
+                "Vanilla-death control receives a valid unrelated anchor");
+
+            var deadA=a.player();
+            deadA.kill(help);
+            check(deadA.isDeadOrDying(),"Help player must actually die before respawn");
+            var respawnA=server.getPlayerList().respawn(deadA,false,Entity.RemovalReason.KILLED);
+            live.set(0,new Connected(respawnA,a.connection()));
+            check(respawnA!=deadA&&server.getPlayerList().getPlayer(deadA.getUUID())==respawnA,
+                "Help death must create and register a fresh ServerPlayer");
+
+            var deadB=b.player();
+            deadB.kill(sacrifice);
+            check(deadB.isDeadOrDying(),"Sacrifice player must actually die before respawn");
+            var respawnB=server.getPlayerList().respawn(deadB,false,Entity.RemovalReason.KILLED);
+            live.set(1,new Connected(respawnB,b.connection()));
+            check(respawnB!=deadB&&server.getPlayerList().getPlayer(deadB.getUUID())==respawnB,
+                "Sacrifice death must create and register a fresh ServerPlayer");
+
+            var deadControl=control.player();
+            deadControl.kill(overworld);
+            check(deadControl.isDeadOrDying(),"Vanilla control player must actually die");
+            var respawnControl=server.getPlayerList().respawn(deadControl,false,Entity.RemovalReason.KILLED);
+            live.set(2,new Connected(respawnControl,control.connection()));
+            check(respawnControl!=deadControl&&server.getPlayerList().getPlayer(deadControl.getUUID())==respawnControl,
+                "Vanilla death must use the normal server respawn path");
+
+            for(int i=0;i<101;i++)returns.tick(server);
+            verifyReturn(respawnA,anchorA,state);
+            verifyReturn(respawnB,anchorB,state);
+            check(respawnControl.level()==overworld,
+                "A death outside a story dimension must not redirect to an unrelated anchor");
+            check(state.apply(respawnControl).history().returnAnchor().filter(controlAnchor::equals).isPresent(),
+                "Unrelated anchor must remain untouched after vanilla death");
+            LogUtils.getLogger().info("UNWRITTEN_DEATH_RECOVERY_OK: real kill/respawn events, independent story origins, vanilla-death isolation");
+        } finally {
+            for(var connected:live)disconnectNow(server,connected);
         }
     }
 
