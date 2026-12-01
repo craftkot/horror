@@ -34,6 +34,54 @@ LEAF_EDGE_CAMERA_VERTICAL_LIFT=4.0
 LEAF_EDGE_CAMERA_EYE_HEIGHT=1.62
 LEAF_EDGE_CAMERA_TARGET_HEIGHT=0.5
 
+CANOPY_LIFTED_PARTICLE_PROFILE_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
+    r"regularScale=([-+0-9.eE]+) liftedScale=([-+0-9.eE]+) "
+    r"leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true"
+)
+CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED "
+    r"offset=([-+0-9.eE]+) particleScale=([-+0-9.eE]+) liftedParticleScale=([-+0-9.eE]+) "
+    r"baseRibbonUnchanged=true bounded=true"
+)
+
+
+def numeric_marker_profile_matches(pattern,log_text,expected_values):
+    match=pattern.search(log_text or "")
+    if match is None or len(match.groups())!=len(expected_values):
+        return False
+    try:
+        actual_values=tuple(float(value) for value in match.groups())
+    except (TypeError,ValueError,OverflowError):
+        return False
+    return all(
+        math.isfinite(actual) and math.isclose(actual,expected,rel_tol=0.0,abs_tol=1.0E-6)
+        for actual,expected in zip(actual_values,expected_values)
+    )
+
+
+def verify_canopy_numeric_marker_profiles():
+    # SLF4J formats Float(2.60F) as "2.6"; other producers may retain "2.60".
+    # Validate the numeric value rather than coupling CI to Java's display spelling.
+    for scale_text in ("2.6","2.60"):
+        lifted_marker=(
+            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
+            f"regularScale=1.75 liftedScale={scale_text} "
+            "leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true"
+        )
+        clearance_marker=(
+            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED "
+            f"offset=0.4 particleScale=1.75 liftedParticleScale={scale_text} "
+            "baseRibbonUnchanged=true bounded=true"
+        )
+        if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.60))
+                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.60))):
+            raise RuntimeError("BLACK FREQUENCY canopy numeric marker parser regression")
+    print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.6 fixedDecimal=2.60 numeric=true",flush=True)
+
+
+verify_canopy_numeric_marker_profiles()
+
 def canopy_fallback_coverage_valid(profile,horizontal_edge_verified,vertical_edge_verified):
     if profile not in {"normal","sparse","green-phase"}:
         return False
@@ -7260,11 +7308,8 @@ def capture_test_world():
                     or "&& liftedParticleVelocityBounded" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: bounded canopy accent particle profile was not verified",flush=True)
                 return False
-            canopy_lifted_particle_marker=(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
-                "regularScale=1.75 liftedScale=2.60 leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true"
-            )
-            if (canopy_lifted_particle_marker not in log_after
+            if (not numeric_marker_profile_matches(
+                    CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.60))
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
                     or "private static int findCanopyAccentCandidateIndex(" not in camera_source
                     or "private static boolean canUpgradeLeafTopCanopyAccentCandidate(" not in camera_source
@@ -7443,11 +7488,8 @@ def capture_test_world():
                     or "new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_LIFTED_START_COLOR," not in camera_source):
                 print("WORLD_CAPTURE_FAIL: distinct bright-violet canopy transition was not verified",flush=True)
                 return False
-            canopy_clearance_marker=(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED "
-                "offset=0.4 particleScale=1.75 liftedParticleScale=2.60 baseRibbonUnchanged=true bounded=true"
-            )
-            if canopy_clearance_marker not in log_after:
+            if not numeric_marker_profile_matches(
+                    CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,1.75,2.60)):
                 print("WORLD_CAPTURE_FAIL: canopy accent clearance above short foliage was not verified",flush=True)
                 return False
             canopy_headroom_marker=(
