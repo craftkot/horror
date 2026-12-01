@@ -1,7 +1,7 @@
 name: Unwritten Minecraft build
 on:
   push:
-    branches: [the-unwritten-26.3, unwritten-dimension-events, unwritten-recovery-integration]
+    branches: [the-unwritten-26.3, unwritten-dimension-events, unwritten-recovery-integration, unwritten-coop]
     paths: ['unwritten/**', '.github/workflows/unwritten-*.yml']
   workflow_dispatch:
 jobs:
@@ -101,6 +101,8 @@ jobs:
                   if response_id != index:
                       raise RuntimeError("Unexpected RCON response for: " + command)
                   print(command + ": " + response, flush=True)
+                  if "An unexpected error occurred" in response or "That position is not loaded" in response:
+                      raise RuntimeError("Server command failed: " + command + ": " + response)
                   return response
               try:
                   for command in sys.argv[1:]:
@@ -151,22 +153,24 @@ jobs:
           grep -E 'Generated story dimension and verified safe arrival:|The Unwritten story dimensions are ready:|rolled back interrupted structure placement' /tmp/unwritten-server-recovery.log
           # A third disposable world runs real custom-dimension transitions with two memory-connected ServerPlayers.
           sed -i 's/^level-name=world$/level-name=story-ci-world/' unwritten/run/server/server.properties
+          # Reproducible regression seed; natural and manual fixtures remain separate.
+          printf 'level-seed=26031201\n' >> unwritten/run/server/server.properties
           UNWRITTEN_STORY_TEST=1 run_server /tmp/unwritten-story-ci.log \
             'unwritten_ci_roundtrip' \
             'unwritten_ci_recovery' \
             'execute in unwritten:help run forceload add 80 80 127 127' \
             'execute in unwritten:sacrifice run forceload add 80 80 127 127' \
-            'execute in unwritten:help run forceload add 144 144 175 175' \
-            'execute in unwritten:sacrifice run forceload add 144 144 175 175' \
+            'execute in unwritten:help run forceload add 304 304 335 335' \
+            'execute in unwritten:sacrifice run forceload add 304 304 335 335' \
             'unwritten_ci_jigsaws_prepare' \
             'execute in unwritten:help run place jigsaw unwritten:archive unwritten:archive_start 1 104 300 104' \
             'execute in unwritten:sacrifice run place jigsaw unwritten:crypt unwritten:crypt_start 1 104 236 104' \
             'unwritten_ci_jigsaws_verify' \
-            'execute in unwritten:help run place structure unwritten:archive 160 300 160' \
-            'execute in unwritten:sacrifice run place structure unwritten:crypt 160 236 160' \
+            'execute in unwritten:help run place structure unwritten:archive 320 300 320' \
+            'execute in unwritten:sacrifice run place structure unwritten:crypt 320 236 320' \
             'unwritten_ci_structures_verify' \
             '@natural'
-          if ! grep -Fq 'UNWRITTEN_STORY_ROUNDTRIP_OK: two server players' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SHRINE_TRIALS_OK: generated markers' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MIMIC_PHASES_OK: observe' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MEMORY_DOUBLE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SOCIAL_CHAIN_OK: viewer-scoped' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_PRESENCE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_LANDMARK_LORE_OK: two dimensions' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_VISUAL_ANOMALIES_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_JIGSAWS_OK: both native connected' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_WORLDGEN_STRUCTURES_OK: registered archive and crypt' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_EPILOGUE_OK: independent trial progress' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_STALK_BEHAVIOR_OK: concealed approach' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_NATURAL_OK: help' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_NATURAL_OK: sacrifice' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_RECONNECT_OK: actual login/logout events' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_DIMENSION_HAUNTS_OK: exclusive worlds' /tmp/unwritten-story-ci.log; then
+          if ! grep -Fq 'UNWRITTEN_STORY_ROUNDTRIP_OK: two server players' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SHRINE_TRIALS_OK: generated markers' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MIMIC_PHASES_OK: observe' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_MEMORY_DOUBLE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_SOCIAL_CHAIN_OK: viewer-scoped' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_PRESENCE_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_LANDMARK_LORE_OK: two dimensions' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_VISUAL_ANOMALIES_OK: private' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_JIGSAWS_OK: both native connected' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_WORLDGEN_STRUCTURES_OK: registered archive and crypt' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_EPILOGUE_OK: independent trial progress' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_STALK_BEHAVIOR_OK: concealed approach' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_NATURAL_OK: help' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_NATURAL_OK: sacrifice' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_RECONNECT_OK: actual login/logout events' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_DIMENSION_HAUNTS_OK: exclusive worlds' /tmp/unwritten-story-ci.log || ! grep -Fq 'UNWRITTEN_COOP_OK: nearby pair' /tmp/unwritten-story-ci.log; then
             cat /tmp/unwritten-story-ci.log
             exit 1
           fi

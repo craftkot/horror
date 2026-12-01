@@ -45,3 +45,5 @@ The dedicated-server CI verifies both custom dimensions, generated safe arrival 
 
 ## Private co-op target
 Prioritize a playable two-player alpha, existing assets, safe world changes and actual co-op pacing over public-release polish. Both dimension-events and reconnect server integration passed in isolated branches; combined regression pending.
+
+Co-op segment: an optional paired Null-related scare presents distinct sound and text cues to two nearby players. Both are excluded from ordinary random events during the short sequence; cancellation affects the pair, with a two-minute online cooldown. A calm epilogue no longer requires solitude. No additional models or world edits. Separate CI pending.

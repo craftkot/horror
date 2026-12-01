@@ -59,6 +59,8 @@ final class DedicatedStoryIntegration {
             .executes(ctx -> {
                 prepareJigsaw(ctx.getSource().getServer(),"help",300);
                 prepareJigsaw(ctx.getSource().getServer(),"sacrifice",236);
+                prepareRegisteredStructure(ctx.getSource().getServer(),"help");
+                prepareRegisteredStructure(ctx.getSource().getServer(),"sacrifice");
                 return 1;
             }));
         event.getDispatcher().register(Commands.literal("unwritten_ci_natural_verify")
@@ -84,8 +86,8 @@ final class DedicatedStoryIntegration {
         event.getDispatcher().register(Commands.literal("unwritten_ci_structures_verify")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
-                verifyJigsawAt(ctx.getSource().getServer(),"help",-1,Blocks.CHISELED_QUARTZ_BLOCK,Blocks.LODESTONE,160,160);
-                verifyJigsawAt(ctx.getSource().getServer(),"sacrifice",-1,Blocks.GILDED_BLACKSTONE,Blocks.CHISELED_NETHER_BRICKS,160,160);
+                verifyJigsawAt(ctx.getSource().getServer(),"help",-1,Blocks.CHISELED_QUARTZ_BLOCK,Blocks.LODESTONE,320,320);
+                verifyJigsawAt(ctx.getSource().getServer(),"sacrifice",-1,Blocks.GILDED_BLACKSTONE,Blocks.CHISELED_NETHER_BRICKS,320,320);
                 LogUtils.getLogger().info("UNWRITTEN_WORLDGEN_STRUCTURES_OK: registered archive and crypt placed with connected annexes");
                 return 1;
             }));
@@ -114,6 +116,26 @@ final class DedicatedStoryIntegration {
                 level.setBlock(p,Blocks.AIR.defaultBlockState(),3);
         }
     }
+    // Only the disposable CI world is touched. Natural structures may already
+    // have generated inside the manual fixture; remove their marker blocks
+    // before placing the command-driven specimen, not after.
+    private static void prepareRegisteredStructure(MinecraftServer server,String name){
+        var level=storyLevel(server,name);
+        int radius=48,center=320;
+        for(int cx=(center-radius)>>4;cx<=(center+radius)>>4;cx++)
+            for(int cz=(center-radius)>>4;cz<=(center+radius)>>4;cz++)level.getChunk(cx,cz);
+        var main=name.equals("help")?Blocks.CHISELED_QUARTZ_BLOCK:Blocks.GILDED_BLACKSTONE;
+        var annex=name.equals("help")?Blocks.LODESTONE:Blocks.CHISELED_NETHER_BRICKS;
+        var cursor=new BlockPos.MutableBlockPos();
+        int removed=0;
+        for(int x=center-radius;x<=center+radius;x++)for(int z=center-radius;z<=center+radius;z++)
+            for(int y=level.getMinY();y<level.getMaxY();y++){
+                cursor.set(x,y,z);
+                var state=level.getBlockState(cursor);
+                if(state.is(main)||state.is(annex)){level.setBlock(cursor,Blocks.AIR.defaultBlockState(),3);removed++;}
+            }
+        LogUtils.getLogger().info("Unwritten CI: cleared {} pre-existing {} marker blocks from registered-placement fixture",removed,name);
+    }
     private static void verifyJigsaw(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex){
         verifyJigsawAt(server,name,y,main,annex,104,104);
     }
@@ -125,14 +147,14 @@ final class DedicatedStoryIntegration {
         var mainMarkers=new ArrayList<BlockPos>();var annexMarkers=new ArrayList<BlockPos>();
         int minY=y<0?level.getMinY():y-2;
         int maxY=y<0?level.getMaxY():y+5;
-        int radius=natural?48:20;
+        int radius=natural||y<0?48:20;
         for(int x=centerX-radius;x<=centerX+radius;x++)for(int z=centerZ-radius;z<=centerZ+radius;z++)for(int scanY=minY;scanY<maxY;scanY++){
             BlockPos p=new BlockPos(x,scanY,z);
             var state=level.getBlockState(p);
             if(state.is(main))mainMarkers.add(p);
             if(state.is(annex))annexMarkers.add(p);
         }
-        if(!natural)check(mainMarkers.size()==1&&annexMarkers.size()==1,"Both native jigsaw pieces must place exactly once in "+name);
+        if(!natural)check(mainMarkers.size()==1&&annexMarkers.size()==1,"Both native jigsaw pieces must place exactly once in "+name+"; main="+mainMarkers+" annex="+annexMarkers);
         var floor=name.equals("help")?Blocks.POLISHED_DEEPSLATE:Blocks.POLISHED_BLACKSTONE_BRICKS;
         for(var a:mainMarkers)for(var b:annexMarkers){
             int dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ();
@@ -425,6 +447,23 @@ final class DedicatedStoryIntegration {
             check(!illusions.busy(first)&&overworld.getBlockState(illusionCenter).is(Blocks.STONE),"real edits supersede illusion");
             overworld.setBlock(illusionCenter,Blocks.AIR.defaultBlockState(),3);
             LogUtils.getLogger().info("UNWRITTEN_VISUAL_ANOMALIES_OK: private geometry, proximity cleanup and preserved world edits");
+            var coop=new CoopHaunts();
+            check(!coop.start(first,players,p->false),"different dimensions cannot share a scare");
+            check(second.teleportTo(overworld,firstOrigin.getX()+3.5,firstOrigin.getY(),firstOrigin.getZ()+.5,java.util.Set.of(),0,0,true),"bring second player to co-op fixture");
+            position(first,firstOrigin,0,0);
+            check(!coop.start(first,players,p->p==second),"busy teammate excluded");
+            check(coop.start(first,players,p->false)&&coop.busy(first)&&coop.busy(second),"paired private scare");
+            check(!coop.start(second,players,p->false),"no duplicate paired scare");
+            for(int i=0;i<60;i++)coop.tick(players,p->false);
+            check(coop.busy(first)&&coop.busy(second),"both active after first cues");
+            coop.tick(players,p->p==second);
+            check(!coop.busy(first)&&!coop.busy(second),"interruption cancels pair");
+            check(!coop.start(first,players,p->false),"pair cooldown");
+            for(int i=0;i<PresenceSequencePolicy.COOP_COOLDOWN;i++)coop.tick(players,p->false);
+            check(coop.start(second,players,p->false),"pair can retry after cooldown");
+            for(int i=0;i<=PresenceSequencePolicy.COOP_DURATION;i++)coop.tick(players,p->false);
+            check(!coop.busy(first)&&!coop.busy(second),"pair expires");
+            LogUtils.getLogger().info("UNWRITTEN_COOP_OK: nearby pair, independent presentation, interruption and cooldown");
         } finally {
             chases.clear();
             for (ServerPlayer player:players) player.connection.disconnect(Component.literal("Dedicated integration finished"));

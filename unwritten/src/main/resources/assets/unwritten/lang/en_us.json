@@ -75,5 +75,8 @@
   "event.unwritten.dimension.help.answer": "It is not the voice you remember.",
   "event.unwritten.dimension.sacrifice.procession": "Count the steps. Do not join them.",
   "event.unwritten.dimension.null.call": "<Null> You are listening to the wrong side.",
-  "event.unwritten.dimension.null.answer": "<Null> I was never standing there."
+  "event.unwritten.dimension.null.answer": "<Null> I was never standing there.",
+  "event.unwritten.coop.footsteps": "You heard a third set of footsteps.",
+  "event.unwritten.coop.breath": "Someone breathed beside you. No footsteps.",
+  "event.unwritten.coop.end": "There are only two of you. Right?"
 }

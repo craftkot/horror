@@ -56,6 +56,7 @@ public final class UnwrittenMod {
     private final LandmarkLore landmarkLore = new LandmarkLore(this::session,this::save);
     private final MemoryHaunts memoryHaunts = new MemoryHaunts();
     private final PresenceSequences presenceSequences = new PresenceSequences();
+    private final CoopHaunts coop = new CoopHaunts();
     private final TimeAnomalies timeAnomalies = new TimeAnomalies();
     private final SocialAnomalies social = new SocialAnomalies();
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
@@ -106,7 +107,7 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDamage);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); epilogue.clear(); memoryHaunts.clear(); presenceSequences.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
+    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); epilogue.clear(); memoryHaunts.clear(); presenceSequences.clear(); coop.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
     private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); apparitions.restoreAll(); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); memoryHaunts.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
@@ -175,6 +176,7 @@ public final class UnwrittenMod {
         presenceSequences.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat,apparitions);
         memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||presenceSequences.busy(p));
         epilogue.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p)||memoryHaunts.busy(p));
+        coop.tick(event.getServer().getPlayerList().getPlayers(),this::coopBlocked);
         if (ticks % 20 != 0) return;
         var players = event.getServer().getPlayerList().getPlayers();
         var online = new HashSet<UUID>();
@@ -187,7 +189,7 @@ public final class UnwrittenMod {
             session.history().observe(PlayerHistory.Area.at(level.dimension().identifier().toString(),pos.getX(),pos.getZ()));
             boolean dark = level.getMaxLocalRawBrightness(pos) < 7;
             boolean underground = pos.getY() < 50 && !level.canSeeSky(pos);
-            boolean alone = players.stream().noneMatch(other -> other != p && other.level() == level && other.distanceToSqr(p) < 1024);
+            boolean alone = players.stream().noneMatch(other -> other != p && other.isAlive() && !other.isSpectator() && !other.isCreative() && other.level() == level && other.distanceToSqr(p) < 1024);
             boolean safe = !dark && session.history().dwell() > 20;
             if(!epilogue.busy(p)&&!chases.hasChase(p)&&!mimics.active(p)&&!social.busy(p)&&!apparitions.hasWatcher(p))narrative.discoverRitual(p,session.director());
             String dimensionId=level.dimension().identifier().toString();
@@ -199,10 +201,10 @@ public final class UnwrittenMod {
             };
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
             memoryHaunts.observe(p,session.history());
-            epilogue.start(p,safe&&alone&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
-            var decision=session.director().tick(obs,!epilogue.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            epilogue.start(p,safe&&!coop.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            var decision=session.director().tick(obs,!coop.busy(p)&&!epilogue.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
             if(decision.isPresent())play(p,decision.orElseThrow());
-            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,epilogue.busy(p)||directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p));
+            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,coop.busy(p)||epilogue.busy(p)||directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p));
         }
         var it=sessions.entrySet().iterator();
         while(it.hasNext()){
@@ -214,6 +216,7 @@ public final class UnwrittenMod {
     private boolean directThreat(ServerPlayer p){
         return chases.hasChase(p)||mimics.active(p)||narrative.busy(p)||shrineTrials.busy(p)||social.busy(p)||apparitions.hasWatcher(p);
     }
+    private boolean coopBlocked(ServerPlayer p){return directThreat(p)||epilogue.busy(p)||anomalies.busy(p)||presenceSequences.busy(p)||memoryHaunts.busy(p);}
     private void play(ServerPlayer p, HorrorDirector.Decision decision) {
         switch(decision.event()) {
             case FOOTSTEPS -> Apparitions.soundBehind(p, SoundEvents.GRASS_STEP, 0.65f, 0.85f);
@@ -238,6 +241,7 @@ public final class UnwrittenMod {
             case HELP_CALL -> presenceSequences.start(p,PresenceSequencePolicy.Kind.HELP_CALL);
             case SACRIFICE_PROCESSION -> presenceSequences.start(p,PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION);
             case NULL_ECHO -> presenceSequences.start(p,PresenceSequencePolicy.Kind.NULL_ECHO);
+            case COOP_WITNESS -> coop.start(p,p.level().getServer().getPlayerList().getPlayers(),this::coopBlocked);
             case SACRIFICE -> {
                 var director=session(p).director();
                 if(director.ritualSite().isEmpty())RitualStructures.trySacrifice(p).ifPresent(pos->{

@@ -75,5 +75,8 @@
   "event.unwritten.dimension.help.answer": "Это не тот голос, который ты помнишь.",
   "event.unwritten.dimension.sacrifice.procession": "Считай шаги. Не присоединяйся к ним.",
   "event.unwritten.dimension.null.call": "<Null> Ты слушаешь не с той стороны.",
-  "event.unwritten.dimension.null.answer": "<Null> Меня там никогда не было."
+  "event.unwritten.dimension.null.answer": "<Null> Меня там никогда не было.",
+  "event.unwritten.coop.footsteps": "Ты слышал шаги третьего.",
+  "event.unwritten.coop.breath": "Кто-то дышал рядом. Шагов не было.",
+  "event.unwritten.coop.end": "Вас ведь только двое?"
 }
