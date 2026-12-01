@@ -4541,7 +4541,6 @@ def capture_test_world():
                                     print("WORLD_CAPTURE_FAIL: bounded camera-height mesh refresh was not acknowledged",
                                           description,flush=True)
                                     return
-                            canopy_fixture_seeded_at=time.monotonic()
                             print("WORLD_CAPTURE: placed a verified two-block tall-grass fixture after vertical-cull probe",
                                   {"anchor":(anchor_x,anchor_z),"sample":(sample_x,sample_ground_y,sample_z),
                                    "support":(fixture_x,support_y,fixture_z),
