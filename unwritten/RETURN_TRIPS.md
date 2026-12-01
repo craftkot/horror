@@ -40,3 +40,6 @@ The isolated `unwritten-recovery-integration` branch adds a development-only ser
 
 ## Optional companion travel
 When a story-driven transition succeeds, eligible survival players within 16 blocks of the departure point receive a private invitation. `/unwritten follow` is non-admin and voluntary; it works for 90 seconds, only from the same dimension and near that departure point while the leader is still in the destination. Each traveler uses normal safe arrival and an independent return anchor. Followers do not generate additional invitations; admin entry does not invite. No real player is forced to move. Dedicated integration covers refusal without invitation, distance, successful following, exact independent return, expiry and a departed leader. CI pending.
+
+## Death recovery integration
+A separate development-only dedicated-server test kills two survival ServerPlayers in Help and Sacrifice through the vanilla damage path, handles their normal respawn requests, verifies new living player instances, and checks exact independent returns to their persisted Overworld and Nether origins. The memory transport is still used; graphical death-screen interaction is not tested. CI pending.

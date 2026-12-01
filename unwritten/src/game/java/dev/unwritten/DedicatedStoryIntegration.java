@@ -54,6 +54,12 @@ final class DedicatedStoryIntegration {
                 companionTravel(ctx.getSource().getServer(),returns,travel,state);
                 return 1;
             }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_death")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                deathRecovery(ctx.getSource().getServer(),returns,travel,state);
+                return 1;
+            }));
         event.getDispatcher().register(Commands.literal("unwritten_ci_recovery")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
@@ -485,11 +491,11 @@ final class DedicatedStoryIntegration {
         var player = new ServerPlayer(server,level,cookie.gameProfile(),cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND) {
             @Override public boolean isMemoryConnection() { return true; }
-            @Override public void tick() { super.tick(); player.resetLastActionTime(); }
+            @Override public void tick() { super.tick(); var current=server.getPlayerList().getPlayer(player.getUUID()); if(current!=null)current.resetLastActionTime(); }
             @Override public void send(Packet<?> packet,@Nullable ChannelFutureListener listeners,boolean flush) {
                 super.send(packet,listeners,flush);
                 if (packet instanceof ClientboundKeepAlivePacket keepalive)
-                    player.connection.handleKeepAlive(new ServerboundKeepAlivePacket(keepalive.getId()));
+                    { var current=server.getPlayerList().getPlayer(player.getUUID()); (current==null?player:current).connection.handleKeepAlive(new ServerboundKeepAlivePacket(keepalive.getId())); }
             }
         };
         new EmbeddedChannel(connection);
@@ -544,6 +550,52 @@ final class DedicatedStoryIntegration {
             check(travel.follow(second)==0&&second.level()==overworld,"stale destination cannot be followed");
             LogUtils.getLogger().info("UNWRITTEN_COMPANION_TRAVEL_OK: optional nearby follow, distinct anchors, expiry and stale destination rejection");
         }finally{for(var connected:live)disconnectNow(server,connected);}
+    }
+
+    private static void deathRecovery(MinecraftServer server,DimensionReturnManager returns,
+                                     DimensionTravelManager travel,
+                                     Function<ServerPlayer,PlayerStateStore.State> state){
+        var overworld=server.overworld();var nether=server.getLevel(Level.NETHER);
+        var help=storyLevel(server,"help");var sacrifice=storyLevel(server,"sacrifice");
+        var live=new ArrayList<Connected>();
+        try{
+            var a=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-death-a"));live.add(a);
+            var b=connect(server,nether,new GameProfile(UUID.randomUUID(),"uw-ci-death-b"));live.add(b);
+            BlockPos originA=fixture(overworld),originB=fixture(nether);
+            if(a.player().level()!=overworld)check(a.player().teleportTo(overworld,originA.getX()+.5,originA.getY(),originA.getZ()+.5,java.util.Set.of(),41f,-8f,true),"prepare death origin A");
+            if(b.player().level()!=nether)check(b.player().teleportTo(nether,originB.getX()+.5,originB.getY(),originB.getZ()+.5,java.util.Set.of(),-37f,9f,true),"prepare death origin B");
+            position(a.player(),originA,41f,-8f);position(b.player(),originB,-37f,9f);
+            var anchorA=anchor(a.player());var anchorB=anchor(b.player());
+            enter(travel,a.player(),"help",help);enter(travel,b.player(),"sacrifice",sacrifice);
+            var revivedA=dieAndRespawn(server,a);live.set(0,revivedA);
+            for(int i=0;i<101&&state.apply(revivedA.player()).history().returnAnchor().isPresent();i++)returns.tick(server);
+            check(revivedA.player().level()==overworld,"Help death restores Overworld origin");
+            verifyReturn(revivedA.player(),anchorA,state);
+            check(b.player().level()==sacrifice,"first death does not move companion");
+            assertPersisted(server,b.player(),anchorB);
+            var revivedB=dieAndRespawn(server,b);live.set(1,revivedB);
+            for(int i=0;i<101&&state.apply(revivedB.player()).history().returnAnchor().isPresent();i++)returns.tick(server);
+            check(revivedB.player().level()==nether,"Sacrifice death restores Nether origin");
+            verifyReturn(revivedB.player(),anchorB,state);
+            LogUtils.getLogger().info("UNWRITTEN_DEATH_RECOVERY_OK: actual deaths and respawn packets, independent exact returns");
+        }finally{
+            for(var connection:live){
+                var current=server.getPlayerList().getPlayer(connection.player().getUUID());
+                disconnectNow(server,new Connected(current==null?connection.player():current,connection.connection()));
+            }
+        }
+    }
+
+    private static Connected dieAndRespawn(MinecraftServer server,Connected connected){
+        var old=connected.player();
+        old.hurtServer(old.level(),old.damageSources().genericKill(),Float.MAX_VALUE);
+        check(!old.isAlive(),"actual survival-player death");
+        old.connection.handleClientCommand(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
+            net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        var player=server.getPlayerList().getPlayer(old.getUUID());
+        check(player!=null&&player!=old&&player.isAlive(),"vanilla respawn replaced the dead player");
+        player.connection.markClientLoaded();
+        return new Connected(player,connected.connection());
     }
 
     private static void reconnectRecovery(MinecraftServer server,DimensionReturnManager returns,
