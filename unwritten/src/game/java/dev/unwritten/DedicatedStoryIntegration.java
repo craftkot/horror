@@ -92,8 +92,10 @@ final class DedicatedStoryIntegration {
         event.getDispatcher().register(Commands.literal("unwritten_ci_structures_verify")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
-                verifyJigsawAt(ctx.getSource().getServer(),"help",-1,Blocks.CHISELED_QUARTZ_BLOCK,Blocks.LODESTONE,320,320);
-                verifyJigsawAt(ctx.getSource().getServer(),"sacrifice",-1,Blocks.GILDED_BLACKSTONE,Blocks.CHISELED_NETHER_BRICKS,320,320);
+                var server=ctx.getSource().getServer();
+                BlockPos archive=verifyJigsawAt(server,"help",-1,Blocks.CHISELED_QUARTZ_BLOCK,Blocks.LODESTONE,320,320);
+                BlockPos crypt=verifyJigsawAt(server,"sacrifice",-1,Blocks.GILDED_BLACKSTONE,Blocks.CHISELED_NETHER_BRICKS,320,320);
+                archiveDiscoveries(server,lore,state,archive,crypt);
                 LogUtils.getLogger().info("UNWRITTEN_WORLDGEN_STRUCTURES_OK: registered archive and crypt placed with connected annexes");
                 return 1;
             }));
@@ -145,10 +147,10 @@ final class DedicatedStoryIntegration {
     private static void verifyJigsaw(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex){
         verifyJigsawAt(server,name,y,main,annex,104,104);
     }
-    private static void verifyJigsawAt(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex,int centerX,int centerZ){
-        verifyJigsawAt(server,name,y,main,annex,centerX,centerZ,false);
+    private static BlockPos verifyJigsawAt(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex,int centerX,int centerZ){
+        return verifyJigsawAt(server,name,y,main,annex,centerX,centerZ,false);
     }
-    private static void verifyJigsawAt(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex,int centerX,int centerZ,boolean natural){
+    private static BlockPos verifyJigsawAt(MinecraftServer server,String name,int y,net.minecraft.world.level.block.Block main,net.minecraft.world.level.block.Block annex,int centerX,int centerZ,boolean natural){
         var level=storyLevel(server,name);
         var mainMarkers=new ArrayList<BlockPos>();var annexMarkers=new ArrayList<BlockPos>();
         int minY=y<0?level.getMinY():y-2;
@@ -173,10 +175,47 @@ final class DedicatedStoryIntegration {
                 if(!level.getBlockState(door).isAir()||!level.getBlockState(door.above()).isAir()
                     ||!level.getBlockState(door.below()).isSolidRender()){open=false;break;}
             }
-            if(open)return;
+            if(open){
+                check(LandmarkLore.recognizesArchive(level,b,name.equals("help")?PlayerHistory.Landmark.MEMORIAL:PlayerHistory.Landmark.GATE),"Generated annex must provide an archive clue");
+                return b;
+            }
         }
         throw new IllegalStateException("No connected walkable native jigsaw pair in "+name+" near "+centerX+","+centerZ+
             "; main="+mainMarkers.size()+" annex="+annexMarkers.size());
+    }
+
+    private static void archiveDiscoveries(MinecraftServer server,LandmarkLore lore,
+                                           Function<ServerPlayer,PlayerStateStore.State> state,BlockPos archive,BlockPos crypt){
+        var help=storyLevel(server,"help");var sacrifice=storyLevel(server,"sacrifice");
+        var live=new ArrayList<Connected>();
+        try{
+            var a=connect(server,help,new GameProfile(UUID.randomUUID(),"uw-ci-archive"));live.add(a);
+            var b=connect(server,sacrifice,new GameProfile(UUID.randomUUID(),"uw-ci-crypt"));live.add(b);
+            var first=a.player();var second=b.player();
+            check(first.level()==help&&second.level()==sacrifice,"archive players start in correct dimensions");
+            position(first,archive.offset(1,0,0),0,0);
+            position(second,crypt.offset(1,0,0),0,0);
+            check(!LandmarkLore.recognizesArchive(help,archive,PlayerHistory.Landmark.GATE),"wrong-world clue rejected");
+            check(!LandmarkLore.recognizesArchive(sacrifice,crypt,PlayerHistory.Landmark.MEMORIAL),"wrong-world archive rejected");
+            BlockPos fake=archive.offset(0,8,0);
+            var previous=help.getBlockState(fake);var previousFloor=help.getBlockState(fake.below());
+            help.setBlock(fake,Blocks.LODESTONE.defaultBlockState(),3);
+            help.setBlock(fake.below(),Blocks.POLISHED_DEEPSLATE.defaultBlockState(),3);
+            try{check(!LandmarkLore.recognizesArchive(help,fake,PlayerHistory.Landmark.MEMORIAL),"lone marker is not a connected archive");}
+            finally{help.setBlock(fake,previous,3);help.setBlock(fake.below(),previousFloor,3);}
+            check(lore.discover(first,archive)&&lore.discover(first,archive),"archive clue is discovered once");
+            check(lore.discover(second,crypt),"crypt clue discovered");
+            check(state.apply(first).history().discovered(PlayerHistory.Landmark.MEMORIAL)
+               &&!state.apply(first).history().discovered(PlayerHistory.Landmark.GATE),"archive gives only Help progress");
+            check(state.apply(second).history().discovered(PlayerHistory.Landmark.GATE)
+               &&!state.apply(second).history().discovered(PlayerHistory.Landmark.MEMORIAL),"crypt gives only Sacrifice progress");
+            var directory=server.getWorldPath(LevelResource.ROOT).resolve("unwritten");
+            try{
+                check(PlayerStateStore.load(directory,first.getUUID(),1).history().discovered(PlayerHistory.Landmark.MEMORIAL),"archive clue saved");
+                check(PlayerStateStore.load(directory,second.getUUID(),1).history().discovered(PlayerHistory.Landmark.GATE),"crypt clue saved");
+            }catch(java.io.IOException e){throw new IllegalStateException(e);}
+            LogUtils.getLogger().info("UNWRITTEN_ARCHIVE_LORE_OK: native connected annexes, independent saved clues");
+        }finally{for(var connected:live)disconnectNow(server,connected);}
     }
 
     private static void run(MinecraftServer server, DimensionReturnManager returns,

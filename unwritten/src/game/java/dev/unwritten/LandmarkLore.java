@@ -41,11 +41,13 @@ final class LandmarkLore {
   };
   if(kind==null)return false;
   var pos=matches(p.level(),clicked,Blocks.SOUL_LANTERN)?clicked.below():clicked;
-  if(!recognizes(p.level(),pos,kind))return false;
+  boolean archive=recognizesArchive(p.level(),clicked,kind);
+  if(!archive&&!recognizes(p.level(),pos,kind))return false;
   var s=state.apply(p);
   if(!s.history().discover(kind))return true;
   save.accept(p.getUUID(),s);
-  message(p,kind==PlayerHistory.Landmark.MEMORIAL?"event.unwritten.lore.memorial":"event.unwritten.lore.gate");
+  message(p,archive?(kind==PlayerHistory.Landmark.MEMORIAL?"event.unwritten.lore.archive":"event.unwritten.lore.crypt")
+   :(kind==PlayerHistory.Landmark.MEMORIAL?"event.unwritten.lore.memorial":"event.unwritten.lore.gate"));
   Apparitions.soundBehind(p,SoundEvents.AMBIENT_CAVE.value(),.55f,.65f);
   if(s.history().allLandmarks())message(p,"event.unwritten.lore.connection");
   return true;
@@ -74,6 +76,28 @@ final class LandmarkLore {
     if(!matches(l,pillar,Blocks.BASALT)||!matches(l,pillar.above(3),Blocks.BASALT))valid=false;
    }
    if(valid)return true;
+  }
+  return false;
+ }
+ /** A clue is in the annex, and only a connected two-room layout qualifies. */
+ static boolean recognizesArchive(ServerLevel l,BlockPos annex,PlayerHistory.Landmark kind){
+  boolean help=kind==PlayerHistory.Landmark.MEMORIAL;
+  if(!l.dimension().identifier().toString().equals(help?"unwritten:help":"unwritten:sacrifice"))return false;
+  Block end=help?Blocks.LODESTONE:Blocks.CHISELED_NETHER_BRICKS;
+  Block start=help?Blocks.CHISELED_QUARTZ_BLOCK:Blocks.GILDED_BLACKSTONE;
+  Block floor=help?Blocks.POLISHED_DEEPSLATE:Blocks.POLISHED_BLACKSTONE_BRICKS;
+  if(!matches(l,annex,end)||!matches(l,annex.below(),floor))return false;
+  for(int[] axis:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){
+   BlockPos main=annex.offset(axis[0]*7,0,axis[1]*7);
+   if(!matches(l,main,start)||!matches(l,main.below(),floor))continue;
+   boolean connected=true;
+   for(int step=1;step<=6;step++){
+    BlockPos door=annex.offset(axis[0]*step,0,axis[1]*step);
+    if(!matches(l,door,Blocks.AIR)||!matches(l,door.above(),Blocks.AIR)
+     ||l.isOutsideBuildHeight(door.below())||!l.hasChunkAt(door.getX(),door.getZ())
+     ||!l.getBlockState(door.below()).isSolidRender()){connected=false;break;}
+   }
+   if(connected)return true;
   }
   return false;
  }
