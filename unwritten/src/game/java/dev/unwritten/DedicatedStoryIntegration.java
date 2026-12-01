@@ -82,8 +82,10 @@ final class DedicatedStoryIntegration {
                     +", grace="+fixture.returns().hasRespawnArrivalGrace(helpPlayer.getUUID())
                     +", anchor="+helpAnchor+", position="+helpPlayer.position();
                 LogUtils.getLogger().info("UNWRITTEN_DEATH_DIAG: {}",helpDiag);
-                check(helpAnchor!=null&&!fixture.returns().hasPendingRecovery(helpPlayer.getUUID()),
-                    "Help death recovery diagnostics: "+helpDiag);
+                check(!fixture.returns().hasPendingRecovery(helpPlayer.getUUID())
+                    &&!fixture.returns().hasPendingReturn(helpPlayer.getUUID())
+                    &&!fixture.returns().hasRespawnArrivalGrace(helpPlayer.getUUID()),
+                    "Help death recovery did not settle: "+helpDiag);
                 verifyReturn(fixture.help(),fixture.helpAnchor(),fixture.state());
                 verifyReturn(fixture.sacrifice(),fixture.sacrificeAnchor(),fixture.state());
                 check(!fixture.returns().hasPendingRecovery(fixture.help().getUUID())
