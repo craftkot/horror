@@ -66,7 +66,7 @@ void main(){
  float corona=exp(-spineDistance*7.);
  // Five finite side fractures grow from the main tear. Wrapped angular
  // distance avoids a discontinuity where longitude changes sign.
- float branches=0.,branchGlow=0.,branchRim=0.;
+ float branches=0.,branchGlow=0.,branchRim=0.,branchSparks=0.;
  for(int i=0;i<5;i++){
   float anchor=-2.55+float(i)*1.13;
   float side=(i%2==0)?1.:-1.;
@@ -100,6 +100,15 @@ void main(){
   branches=max(branches,window*(1.-smoothstep(branchWidth,branchWidth+.019,dist)));
   branchGlow=max(branchGlow,window*exp(-dist*mix(32.,21.,branchSurge)));
   branchRim=max(branchRim,window*fractureRim(dist,branchWidth));
+  // A short-lived spark gathers near each branch tip, making the tear feel
+  // electrically unstable without adding samplers or another Voronoi search.
+  float tipDistance=abs(along-(reach-.06));
+  float tipEnvelope=(1.-smoothstep(.012,.055,tipDistance))
+                   *smoothstep(-.02,.035,along)
+                   *(1.-smoothstep(reach-.02,reach+.025,along));
+  float tipLine=1.-smoothstep(.008,.025,dist);
+  float tipPulse=.35+.65*(.5+.5*sin(t*(1.9+.11*float(i))+float(i)*2.7+anchor*4.3));
+  branchSparks=max(branchSparks,tipEnvelope*tipLine*tipPulse);
  }
  // A separate, high-altitude fracture keeps the catastrophe visible when
  // the main tear slips behind hills. Angular harmonics stay seamless across
@@ -197,6 +206,10 @@ void main(){
  float lightning=lightningFlash*majorGlow*(1.-green);
  color+=edge*(spineGlow*.96+branchGlow*.78+upperGlow*.80+lowerGlow*.72+crownGlow*.74+zenithGlow*.62+filaments*.07)*pulse;
  color+=vec3(.19,.035,.34)*lightning*.55;
+ // The sparks remain violet in the normal phase and inherit a restrained
+ // green contamination during the brief corruption flash.
+ vec3 sparkColor=mix(vec3(.82,.58,1.0),vec3(.34,1.0,.62),green*.55);
+ color+=sparkColor*branchSparks*(.72+.28*sin(t*4.1+longitude*31.))*.42;
  // A near-black interior makes the central fracture read as an opening.
  color=mix(color,vec3(.0003,.00015,.001),spineCore*.98);
  color=mix(color,vec3(.0003,.00015,.001),branches*.90);
