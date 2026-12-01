@@ -1841,7 +1841,7 @@ def verify_restoration_particle_source():
     )
     if (not fixture_anchor_reset_body
             or "canopyAccentFixtureSampleLogged=false;" not in fixture_anchor_reset_body
-            or "groundCanopyAccentLiftedLoggedCount=0;" not in fixture_anchor_reset_body
+            or "resetCanopyAccentParticleLog();" not in fixture_anchor_reset_body
             or "previousSampleAnchorX=canopyAccentFixtureSampleAnchorX;" not in fixture_anchor_reset_body
             or "previousSampleAnchorZ=canopyAccentFixtureSampleAnchorZ;" not in fixture_anchor_reset_body
             or "if(VERIFY_GROUND_MESH_PROFILES && sampleAnchorChanged)" not in fixture_anchor_reset_body
@@ -1859,7 +1859,8 @@ def verify_restoration_particle_source():
         "\n        private static void clearGeometryCacheIfPresent",geometry_cache_clear_start+1)
     geometry_cache_clear_body=(client_source[geometry_cache_clear_start:geometry_cache_clear_end]
         if geometry_cache_clear_start>=0 and geometry_cache_clear_end>geometry_cache_clear_start else "")
-    if ("groundCanopyAccentLiftedLoggedCount=0;" not in geometry_cache_clear_body
+    if ("resetCanopyAccentParticleLog();" not in geometry_cache_clear_body
+            or "groundCanopyAccentLogLevel=null;" not in geometry_cache_clear_body
             or "canopyAccentFixtureSampleLogged=false;" not in geometry_cache_clear_body
             or "groundCanopyAccentNeighborSampleCount=0;" not in geometry_cache_clear_body
             or "groundCanopyAccentCandidateCount=0;" not in geometry_cache_clear_body
