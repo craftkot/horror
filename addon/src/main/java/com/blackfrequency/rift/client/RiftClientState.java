@@ -3082,6 +3082,17 @@ public final class RiftClientState {
                 && state.getFluidState().isEmpty();
         }
 
+        // The disposable stacked-plant fixture may start in air or replace one dry,
+        // collision-free BushBlock. It must never overwrite fluids, block entities,
+        // leaves, or solid terrain.
+        private static boolean isCanopyFixtureCellClearable(BlockState state,
+                net.minecraft.world.phys.shapes.VoxelShape collisionShape) {
+            if(state==null || state.hasBlockEntity() || !state.getFluidState().isEmpty()) return false;
+            if(state.isAir()) return true;
+            return isCanopyAccentPlantCandidate(state) && !state.blocksMotion()
+                && collisionShape!=null && collisionShape.isEmpty();
+        }
+
         private static boolean isCanopyAccentSkippablePlant(BlockState state,
                 net.minecraft.world.phys.shapes.VoxelShape collisionShape) {
             return isCanopyAccentPlantCandidate(state) && collisionShape!=null && collisionShape.isEmpty();
@@ -3858,6 +3869,20 @@ public final class RiftClientState {
             boolean nonAccentSurfacesRejected=
                 !shouldQueueCanopyAccentCandidate(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),0,0,0)
                 && !shouldQueueCanopyAccentCandidate(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),0,0,0);
+            boolean fixtureCellPolicy=
+                isCanopyFixtureCellClearable(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),null)
+                && isCanopyFixtureCellClearable(plant,net.minecraft.world.phys.shapes.Shapes.empty())
+                && !isCanopyFixtureCellClearable(net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(),
+                    net.minecraft.world.phys.shapes.Shapes.empty())
+                && !isCanopyFixtureCellClearable(net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(),
+                    net.minecraft.world.phys.shapes.Shapes.empty())
+                && !isCanopyFixtureCellClearable(leaf,net.minecraft.world.phys.shapes.Shapes.block())
+                && !isCanopyFixtureCellClearable(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(),
+                    net.minecraft.world.phys.shapes.Shapes.block());
+            if(!fixtureCellPolicy)
+                throw new IllegalStateException("CI canopy fixture clear-cell policy regression");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_CELL_POLICY_VERIFIED air=true bush=true fluid=false blockEntity=false leaves=false solid=false");
             double leafTop=canopyAccentLeafParticleY(
                 canopyAccentPlantSurfaceParticleY(70,1.0D,0),0);
             boolean leafHeightBounded=isCanopyAccentHeightWithinBounds(64.1D,leafTop)
@@ -5159,14 +5184,14 @@ public final class RiftClientState {
                                     int fixturePlantY=(int)fixturePlantYValue;
                                     cursor.set(neighborX,fixturePlantY,neighborZ);
                                     BlockState fixturePlant=level.getBlockState(cursor);
-                                    // The CI fixture replaces this exact cell with the lower half of
-                                    // tall grass. Never publish a mesh neighbour that is merely solid
-                                    // terrain: it must already be a dry, collision-free BushBlock.
-                                    boolean fixturePlantClearable=isCanopyAccentPlantCandidate(fixturePlant)
-                                        && !fixturePlant.blocksMotion()
-                                        && !fixturePlant.hasBlockEntity()
-                                        && fixturePlant.getFluidState().isEmpty()
-                                        && fixturePlant.getCollisionShape(level,cursor).isEmpty();
+                                    // The CI fixture may seed a pair into an empty surface cell, or
+                                    // replace one dry, collision-free BushBlock. Keep all other
+                                    // block categories out of this disposable two-cell mutation.
+                                    net.minecraft.world.phys.shapes.VoxelShape fixtureShape=
+                                        isCanopyAccentPlantCandidate(fixturePlant)
+                                            ? fixturePlant.getCollisionShape(level,cursor) : null;
+                                    boolean fixturePlantClearable=
+                                        isCanopyFixtureCellClearable(fixturePlant,fixtureShape);
                                     if(fixturePlantClearable && level.getWorldBorder().isWithinBounds(cursor)) {
                                         com.mojang.logging.LogUtils.getLogger().info(
                                             "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX={} sampleZ={} groundY={} plantX={} plantZ={} arm={} segment={} anchorX={} anchorZ={} nextScan=true loadedOnly=true radius=48 plantY={} plantClearable=true",

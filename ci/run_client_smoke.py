@@ -1807,6 +1807,19 @@ def verify_restoration_particle_source():
     fixture_marker=neighbor_scan_body.find("GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED",fixture_queue_call)
     fixture_retry_continue=neighbor_scan_body.find("continue;",fixture_retry_branch)
     fixture_found=neighbor_scan_body.find("GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_FOUND[foundIndex]=true",fixture_queue_call)
+    fixture_cell_start=client_source.find("private static boolean isCanopyFixtureCellClearable(")
+    fixture_cell_end=client_source.find("\n        private static",fixture_cell_start+1)
+    fixture_cell_body=(client_source[fixture_cell_start:fixture_cell_end]
+        if fixture_cell_start>=0 and fixture_cell_end>fixture_cell_start else "")
+    if (fixture_cell_start<0
+            or "state.hasBlockEntity()" not in fixture_cell_body
+            or "!state.getFluidState().isEmpty()" not in fixture_cell_body
+            or "if(state.isAir()) return true;" not in fixture_cell_body
+            or "isCanopyAccentPlantCandidate(state)" not in fixture_cell_body
+            or "collisionShape!=null && collisionShape.isEmpty()" not in fixture_cell_body
+            or "isCanopyFixtureCellClearable(fixturePlant,fixtureShape)" not in neighbor_scan_body
+            or "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_CELL_POLICY_VERIFIED air=true bush=true fluid=false blockEntity=false leaves=false solid=false" not in client_source):
+        raise RuntimeError("BLACK FREQUENCY canopy fixture must accept safe air cells without accepting destructive block categories")
     if not (fixture_queue_call>=0 and fixture_retry_branch>fixture_queue_call
             and fixture_marker>fixture_retry_branch
             and fixture_retry_continue>fixture_marker
@@ -7442,6 +7455,9 @@ def capture_test_world():
                 log_after)
             if not canopy_rejections:
                 print("WORLD_CAPTURE_FAIL: canopy accent rejection reasons were not reported",flush=True)
+                return False
+            if "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_CELL_POLICY_VERIFIED air=true bush=true fluid=false blockEntity=false leaves=false solid=false" not in log_after:
+                print("WORLD_CAPTURE_FAIL: canopy fixture clear-cell policy was not verified at runtime",flush=True)
                 return False
             rejection_counts=[int(value) for value in canopy_rejections.groups()]
             (attempts,accepted,invalid,budget,chunk,heightmap,heightmap_top_adjusted,non_leaf,headroom,
