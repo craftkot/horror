@@ -7464,28 +7464,44 @@ public final class RiftController {
     }
 
     /** Center only the empty-server restoration CI fixture inside its already-loaded spawn chunk. */
-    private static int centerOfChunkCoordinate(int coordinate) {
-        return (coordinate & ~15) + 8;
+    private static long centerOfChunkCoordinate(int coordinate) {
+        return Math.floorDiv((long)coordinate,16L)*16L+8L;
     }
 
     private static void verifyEmptyServerRestoreAnchorChunkCentering() {
-        if(centerOfChunkCoordinate(-17)!=-24 || centerOfChunkCoordinate(-16)!=-8
-            || centerOfChunkCoordinate(-1)!=-8 || centerOfChunkCoordinate(0)!=8
-            || centerOfChunkCoordinate(15)!=8 || centerOfChunkCoordinate(16)!=24)
+        long minimumCenter=centerOfChunkCoordinate(Integer.MIN_VALUE);
+        long maximumCenter=centerOfChunkCoordinate(Integer.MAX_VALUE);
+        boolean representativeBoundaries=centerOfChunkCoordinate(-17)==-24L
+            && centerOfChunkCoordinate(-16)==-8L
+            && centerOfChunkCoordinate(-1)==-8L
+            && centerOfChunkCoordinate(0)==8L
+            && centerOfChunkCoordinate(15)==8L
+            && centerOfChunkCoordinate(16)==24L;
+        boolean integerExtremes=minimumCenter==-2_147_483_640L
+            && maximumCenter==2_147_483_640L
+            && minimumCenter>=Integer.MIN_VALUE && maximumCenter<=Integer.MAX_VALUE
+            && Math.floorDiv(minimumCenter,16L)==Math.floorDiv((long)Integer.MIN_VALUE,16L)
+            && Math.floorDiv(maximumCenter,16L)==Math.floorDiv((long)Integer.MAX_VALUE,16L);
+        if(!representativeBoundaries || !integerExtremes)
             throw new IllegalStateException("CI empty-server restoration chunk-centering regression");
-        LOGGER.info("BLACK_FREQUENCY_TEST EMPTY_SERVER_RESTORE_ANCHOR_CHUNK_CENTER_PROFILE_VERIFIED negativeBoundary=true positiveBoundary=true noOverflow=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST EMPTY_SERVER_RESTORE_ANCHOR_CHUNK_CENTER_PROFILE_VERIFIED negativeBoundary=true positiveBoundary=true noOverflow=true integerExtremes=true chunkPreserved=true");
     }
 
     private static void centerEmptyServerRestoreAnchorInLoadedChunk(ServerLevel level,State s) {
         int originalX=s.x,originalZ=s.z;
         int chunkX=originalX>>4,chunkZ=originalZ>>4;
-        int centeredX=centerOfChunkCoordinate(originalX);
-        int centeredZ=centerOfChunkCoordinate(originalZ);
-        long dx=(long)centeredX-originalX,dz=(long)centeredZ-originalZ;
+        long centeredXLong=centerOfChunkCoordinate(originalX);
+        long centeredZLong=centerOfChunkCoordinate(originalZ);
+        if(centeredXLong<Integer.MIN_VALUE || centeredXLong>Integer.MAX_VALUE
+            || centeredZLong<Integer.MIN_VALUE || centeredZLong>Integer.MAX_VALUE)
+            throw new IllegalStateException("CI empty-server restoration anchor coordinate overflow");
+        int centeredX=(int)centeredXLong,centeredZ=(int)centeredZLong;
+        long dx=centeredXLong-originalX,dz=centeredZLong-originalZ;
         BlockPos center=new BlockPos(centeredX,level.getMinBuildHeight(),centeredZ);
         // This is a test-fixture placement inside the existing spawn chunk, not a chunk ticket:
         // hasChunk is a non-loading query and the fracture radius remains unchanged.
-        if(dx*dx+dz*dz>128L || !level.hasChunk(chunkX,chunkZ)
+        if(dx*dx+dz*dz>128L || (centeredX>>4)!=chunkX || (centeredZ>>4)!=chunkZ
+            || !level.hasChunk(chunkX,chunkZ)
             || !level.getWorldBorder().isWithinBounds(center))
             throw new IllegalStateException("CI empty-server restoration anchor cannot be centered inside the already-loaded spawn chunk");
         s.x=centeredX;
