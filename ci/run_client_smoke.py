@@ -7262,15 +7262,15 @@ def capture_test_world():
                 return False
             canopy_lifted_particle_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
-                "regularScale=1.75 liftedScale=2.35 leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true"
+                "regularScale=1.75 liftedScale=2.60 leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true"
             )
             if (canopy_lifted_particle_marker not in log_after
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
                     or "private static int findCanopyAccentCandidateIndex(" not in camera_source
                     or "private static boolean canUpgradeLeafTopCanopyAccentCandidate(" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.35F;" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.25F" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.40F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.60F;" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.55F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.65F" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_DUST=" not in camera_source
                     or "boolean leafTopAccent=GROUND_CANOPY_ACCENT_LEAF_TOP[i];" not in camera_source
                     or "isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);" not in camera_source
@@ -7445,7 +7445,7 @@ def capture_test_world():
                 return False
             canopy_clearance_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED "
-                "offset=0.4 particleScale=1.75 liftedParticleScale=2.35 baseRibbonUnchanged=true bounded=true"
+                "offset=0.4 particleScale=1.75 liftedParticleScale=2.60 baseRibbonUnchanged=true bounded=true"
             )
             if canopy_clearance_marker not in log_after:
                 print("WORLD_CAPTURE_FAIL: canopy accent clearance above short foliage was not verified",flush=True)
