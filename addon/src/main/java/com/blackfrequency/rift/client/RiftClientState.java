@@ -995,7 +995,8 @@ public final class RiftClientState {
         private static long groundCanopyAccentLastAttemptTick=Long.MIN_VALUE;
         private static int groundCanopyAccentParticlesEmitted;
         private static int groundCanopyAccentLiftedLoggedCount;
-        private static long groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
+        private static int groundCanopyAccentLiftedLogCursor;
+        private static Level groundCanopyAccentLogLevel;
         private static int groundCanopyAccentVerticalFallbackLoggedCount;
         private static boolean canopyAccentFixtureSampleLogged;
         // Preserve the last fixture anchor across mesh-cache invalidation so an anchor
@@ -3526,16 +3527,17 @@ public final class RiftClientState {
                 int worldAnchorX,int worldAnchorZ,Vec3 camera) {
             groundCanopyAccentParticlesEmitted=0;
             if(level==null || segments==null || segments.isEmpty()) return 0;
+            if(VERIFY_GROUND_MESH_PROFILES && groundCanopyAccentLogLevel!=level) {
+                groundCanopyAccentLogLevel=level;
+                groundCanopyAccentLiftedLoggedCount=0;
+            groundCanopyAccentLiftedLogCursor=0;
+                groundCanopyAccentLiftedLogCursor=0;
+            }
             int candidateCount=Math.min(groundCanopyAccentCandidateCount,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
             if(candidateCount<=0) return 0;
             long gameTime=level.getGameTime();
             if(!shouldAttemptCanopyAccentScan(gameTime,groundCanopyAccentLastAttemptTick)) return 0;
             long emissionEpoch=Math.floorDiv(gameTime,(long)GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS);
-            if(VERIFY_GROUND_MESH_PROFILES
-                && shouldResetCanopyAccentParticleLogEpoch(emissionEpoch,groundCanopyAccentLiftedLogEpoch)) {
-                groundCanopyAccentLiftedLogEpoch=emissionEpoch;
-                groundCanopyAccentLiftedLoggedCount=0;
-            }
             long dimensionSalt=canopyAccentDimensionSalt(level.dimension().location().toString());
             int start=canopyAccentCandidateIndex(groundCanopyAccentCandidateCursor,0,candidateCount);
             Vec3 cameraLook=canopyAccentCameraLookVector();
@@ -3682,22 +3684,20 @@ public final class RiftClientState {
                     velocityX,verticalSpeed,velocityZ);
                 groundCanopyAccentParticlesEmitted++;
                 if(VERIFY_GROUND_MESH_PROFILES && liftedAccent) {
-                    boolean alreadyLogged=false;
-                    for(int logged=0;logged<groundCanopyAccentLiftedLoggedCount;logged++) {
-                        if(isSameCanopyAccentParticleLog(
-                                GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X[logged],
-                                GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z[logged],
-                                GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP[logged],
-                                x,z,leafTopAccent)) {
-                            alreadyLogged=true;
-                            break;
+                    int logSlot=canopyAccentParticleLogSlot(x,z,leafTopAccent,
+                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X,GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z,
+                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP,
+                        groundCanopyAccentLiftedLoggedCount,groundCanopyAccentLiftedLogCursor);
+                    if(logSlot>=0) {
+                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X[logSlot]=x;
+                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z[logSlot]=z;
+                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP[logSlot]=leafTopAccent;
+                        if(groundCanopyAccentLiftedLoggedCount<GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET) {
+                            groundCanopyAccentLiftedLoggedCount++;
+                        } else {
+                            groundCanopyAccentLiftedLogCursor=(groundCanopyAccentLiftedLogCursor+1)
+                                %GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET;
                         }
-                    }
-                    if(!alreadyLogged && groundCanopyAccentLiftedLoggedCount<GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET) {
-                        int logged=groundCanopyAccentLiftedLoggedCount++;
-                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_X[logged]=x;
-                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_Z[logged]=z;
-                        GROUND_CANOPY_ACCENT_LIFTED_LOGGED_LEAF_TOP[logged]=leafTopAccent;
                         if(leafTopAccent) {
                             com.mojang.logging.LogUtils.getLogger().info(
                                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_TOP_PARTICLE_EMITTED x={} y={} z={} skippedPlants={} scale={} loadedOnly=true radius=48 clientOnly=true",
@@ -3823,13 +3823,24 @@ public final class RiftClientState {
             return leafTopAccent || skippedPlants>0;
         }
 
-        private static boolean shouldResetCanopyAccentParticleLogEpoch(long emissionEpoch,long previousEpoch) {
-            return emissionEpoch!=previousEpoch;
-        }
-
         private static boolean isSameCanopyAccentParticleLog(
                 int loggedX,int loggedZ,boolean loggedLeafTop,int x,int z,boolean leafTopAccent) {
             return loggedX==x && loggedZ==z && loggedLeafTop==leafTopAccent;
+        }
+
+        // Keep diagnostics unique in a rolling, fixed-size window instead of re-logging
+        // the same eight motes every ten ticks. This path is CI-only and allocation-free.
+        private static int canopyAccentParticleLogSlot(int x,int z,boolean leafTopAccent,
+                int[] loggedX,int[] loggedZ,boolean[] loggedLeafTop,int loggedCount,int nextWriteCursor) {
+            if(loggedX==null || loggedZ==null || loggedLeafTop==null) return -1;
+            int capacity=Math.min(loggedX.length,Math.min(loggedZ.length,loggedLeafTop.length));
+            if(capacity<=0 || loggedCount<0 || loggedCount>capacity
+                || nextWriteCursor<0 || nextWriteCursor>=capacity) return -1;
+            for(int logged=0;logged<loggedCount;logged++) {
+                if(isSameCanopyAccentParticleLog(
+                        loggedX[logged],loggedZ[logged],loggedLeafTop[logged],x,z,leafTopAccent)) return -1;
+            }
+            return loggedCount<capacity?loggedCount:nextWriteCursor;
         }
 
         private static void verifyCanopyAccentProfile() {
@@ -4072,12 +4083,39 @@ public final class RiftClientState {
                 && !isSameCanopyAccentParticleLog(-10,-13,false,-10,-13,true)
                 && !isSameCanopyAccentParticleLog(-10,-13,true,-10,-13,false)
                 && !isSameCanopyAccentParticleLog(-10,-13,false,-9,-13,false);
-            boolean particleLogEpochProfile=
-                shouldResetCanopyAccentParticleLogEpoch(10L,Long.MIN_VALUE)
-                && !shouldResetCanopyAccentParticleLogEpoch(10L,10L)
-                && shouldResetCanopyAccentParticleLogEpoch(11L,10L)
-                && shouldResetCanopyAccentParticleLogEpoch(9L,10L)
-                && shouldResetCanopyAccentParticleLogEpoch(Long.MIN_VALUE,Long.MAX_VALUE);
+            int[] particleLogX=new int[2],particleLogZ=new int[2];
+            boolean[] particleLogLeafTop=new boolean[2];
+            int firstLogSlot=canopyAccentParticleLogSlot(10,-13,false,
+                particleLogX,particleLogZ,particleLogLeafTop,0,0);
+            if(firstLogSlot>=0) {
+                particleLogX[firstLogSlot]=10; particleLogZ[firstLogSlot]=-13;
+                particleLogLeafTop[firstLogSlot]=false;
+            }
+            int duplicateLogSlot=canopyAccentParticleLogSlot(10,-13,false,
+                particleLogX,particleLogZ,particleLogLeafTop,1,0);
+            int sameColumnOtherSourceSlot=canopyAccentParticleLogSlot(10,-13,true,
+                particleLogX,particleLogZ,particleLogLeafTop,1,0);
+            if(sameColumnOtherSourceSlot>=0) {
+                particleLogX[sameColumnOtherSourceSlot]=10; particleLogZ[sameColumnOtherSourceSlot]=-13;
+                particleLogLeafTop[sameColumnOtherSourceSlot]=true;
+            }
+            int overwriteLogSlot=canopyAccentParticleLogSlot(11,-13,false,
+                particleLogX,particleLogZ,particleLogLeafTop,2,0);
+            if(overwriteLogSlot>=0) {
+                particleLogX[overwriteLogSlot]=11; particleLogZ[overwriteLogSlot]=-13;
+                particleLogLeafTop[overwriteLogSlot]=false;
+            }
+            int evictedLogSlot=canopyAccentParticleLogSlot(10,-13,false,
+                particleLogX,particleLogZ,particleLogLeafTop,2,1);
+            int retainedDuplicateSlot=canopyAccentParticleLogSlot(10,-13,true,
+                particleLogX,particleLogZ,particleLogLeafTop,2,1);
+            boolean particleLogRingProfile=firstLogSlot==0 && duplicateLogSlot==-1
+                && sameColumnOtherSourceSlot==1 && overwriteLogSlot==0
+                && evictedLogSlot==1 && retainedDuplicateSlot==-1
+                && canopyAccentParticleLogSlot(10,-13,false,
+                    particleLogX,particleLogZ,particleLogLeafTop,2,2)==-1
+                && canopyAccentParticleLogSlot(10,-13,false,
+                    particleLogX,particleLogZ,particleLogLeafTop,3,1)==-1;
             long emissionEpoch=10L;
             long firstDimensionSalt=canopyAccentDimensionSalt("minecraft:overworld");
             long secondDimensionSalt=canopyAccentDimensionSalt("minecraft:the_nether");
@@ -4630,7 +4668,7 @@ public final class RiftClientState {
                 && invalidStackedPriorityRejected && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
-                && leafTopMotionProfile && sourceAwareParticleLogProfile && particleLogEpochProfile
+                && leafTopMotionProfile && sourceAwareParticleLogProfile && particleLogRingProfile
                 && particleDriftProfile && particleColorTransitionProfile
                 && foliageClearanceProfile && canopyAccentHeadroomProfile
                 && plantClearanceProfile && leafAccentClearanceProfile && foliageVisibilityProfile && leafEdgeOffsetProfile
@@ -4654,8 +4692,8 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_DEDUP_PROFILE_VERIFIED sourceAware=true sameColumnDifferentSourceRetained=true");
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_EPOCH_PROFILE_VERIFIED intervalTicks={} sameEpochDedup=true nextEpochRelog=true clockRollbackRelog=true bounded=true",
-                GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS);
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_RING_PROFILE_VERIFIED capacity={} duplicateSuppressed=true sourceAware=true rolling=true levelScoped=true",
+                GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_SELECTOR_PROFILE_VERIFIED budget={} candidateBudget={} selection=three-of-four-sparse plantOrLeafTop=true invalidRejected=true heightBounded=true segmentBounded=true",
                 GROUND_CANOPY_ACCENT_PARTICLE_BUDGET,GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
@@ -5956,7 +5994,7 @@ public final class RiftClientState {
             groundCanopyAccentParticlesEmitted=0;
             // A discarded mesh cannot keep a fixture probe from its previous anchor.
             groundCanopyAccentLiftedLoggedCount=0;
-            groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
+            groundCanopyAccentLiftedLogCursor=0;
             canopyAccentFixtureSampleLogged=false;
         }
 
@@ -5987,7 +6025,7 @@ public final class RiftClientState {
                 && (previousSampleAnchorX!=nextAnchorX || previousSampleAnchorZ!=nextAnchorZ);
             canopyAccentFixtureSampleLogged=false;
             groundCanopyAccentLiftedLoggedCount=0;
-            groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
+            groundCanopyAccentLiftedLogCursor=0;
             canopyAccentFixtureSampleAnchorX=nextAnchorX;
             canopyAccentFixtureSampleAnchorZ=nextAnchorZ;
             if(VERIFY_GROUND_MESH_PROFILES && sampleAnchorChanged) {
@@ -6041,7 +6079,7 @@ public final class RiftClientState {
             canopyAccentLeafEdgeFallbackRuntimeLogged=false;
             canopyAccentVerticalFallbackRuntimeLogged=false;
             groundCanopyAccentLiftedLoggedCount=0;
-            groundCanopyAccentLiftedLogEpoch=Long.MIN_VALUE;
+            groundCanopyAccentLiftedLogCursor=0;
             groundCanopyAccentVerticalFallbackLoggedCount=0;
             canopyAccentFixtureSampleLogged=false;
             groundCanopyAccentCandidateCount=0;

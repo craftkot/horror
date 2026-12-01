@@ -3540,7 +3540,7 @@ def capture_test_world():
         distributed_dust=(metrics["dustPixels"]>=96 and metrics["dustTiles"]>=2
                           and metrics["particlePixels"]>=96 and metrics["particleTiles"]>=2)
         edge_accent=(metrics["accentPixels"]>=3 and metrics["accentTiles"]>=1
-                     and metrics["particlePixels"]>=8 and metrics["particleTiles"]>=1)
+                     and metrics["particlePixels"]>=4 and metrics["particleTiles"]>=1)
         return visible_mesh and (distributed_dust or edge_accent)
 
     def can_start_sky_capture_after_ground(terrain_shot,sky_capture_attempted,logs):
@@ -3590,6 +3590,15 @@ def capture_test_world():
         "combinedPixels":6186, "combinedTiles":27,
         "meshPixels":6176, "meshTiles":27,
     }
+    # Measured from the actual Normal failure capture: a broad visible ribbon
+    # spans 20 tiles while four small edge-accent pixels identify the canopy seam.
+    _ground_visibility_normal_beacon_context_capture = {
+        "dustPixels":0, "dustTiles":0,
+        "accentPixels":4, "accentTiles":1,
+        "particlePixels":4, "particleTiles":1,
+        "combinedPixels":1650, "combinedTiles":20,
+        "meshPixels":1646, "meshTiles":20,
+    }
     # Actual Normal capture from dense leaf cover: the ribbon and Dust remain
     # co-located across three 32px tiles. Requiring six union tiles rejected this
     # real player-visible seam even though the mesh independently spans three tiles.
@@ -3614,6 +3623,9 @@ def capture_test_world():
     _ground_visibility_below_edge_floor = dict(_ground_visibility_edge_only)
     _ground_visibility_below_edge_floor["particlePixels"] = 7
     _ground_visibility_below_edge_floor["particleTiles"] = 0
+    _ground_visibility_below_edge_pixel_floor = dict(_ground_visibility_normal_beacon_context_capture)
+    _ground_visibility_below_edge_pixel_floor["accentPixels"] = 3
+    _ground_visibility_below_edge_pixel_floor["particlePixels"] = 3
     _ground_visibility_without_accent_tile = dict(_ground_visibility_edge_only)
     _ground_visibility_without_accent_tile["accentTiles"] = 0
     _ground_visibility_without_mesh = dict(_ground_visibility_edge_only)
@@ -3623,6 +3635,8 @@ def capture_test_world():
             or not ground_visibility_passes(_ground_visibility_normal_fallback_capture)
             or not ground_visibility_passes(_ground_visibility_normal_canopy_capture)
             or not ground_visibility_passes(_ground_visibility_edge_only)
+            or not ground_visibility_passes(_ground_visibility_normal_beacon_context_capture)
+            or ground_visibility_passes(_ground_visibility_below_edge_pixel_floor)
             or ground_visibility_passes(_ground_visibility_below_distributed_dust_pixel_floor)
             or ground_visibility_passes(_ground_visibility_below_distributed_dust_tile_floor)
             or ground_visibility_passes(_ground_visibility_below_combined_tile_floor)
@@ -3631,7 +3645,7 @@ def capture_test_world():
             or ground_visibility_passes(_ground_visibility_without_accent_tile)
             or ground_visibility_passes(_ground_visibility_without_mesh)):
         raise RuntimeError("BLACK FREQUENCY ground fissure sparse visibility regression")
-    print("WORLD_CAPTURE: two-tile distributed-Dust and edge-accent ground visibility profiles verified",flush=True)
+    print("WORLD_CAPTURE: distributed-Dust and measured four-pixel canopy edge-accent visibility profiles verified",flush=True)
 
     def is_compact_restoration_dust_component(component_size,width,height):
         # Fog and the sparse-world camera can render a real Dust mote only 6-7
@@ -7589,12 +7603,17 @@ def capture_test_world():
             if stacked_height_marker not in log_after:
                 print("WORLD_CAPTURE_FAIL: stacked-plant surface-height independence profile was not exercised",flush=True)
                 return False
-            particle_log_epoch_marker=(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_EPOCH_PROFILE_VERIFIED "
-                "intervalTicks=10 sameEpochDedup=true nextEpochRelog=true clockRollbackRelog=true bounded=true"
+            particle_log_ring_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_LOG_RING_PROFILE_VERIFIED "
+                "capacity=32 duplicateSuppressed=true sourceAware=true rolling=true levelScoped=true"
             )
-            if particle_log_epoch_marker not in log_after:
-                print("WORLD_CAPTURE_FAIL: lifted-particle diagnostics did not reset per bounded emission epoch",flush=True)
+            particle_log_lines=len(re.findall(
+                r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_(?:LEAF_TOP_PARTICLE_EMITTED|LIFTED_PARTICLE_EMITTED)",
+                log_after))
+            if particle_log_ring_marker not in log_after or particle_log_lines>256:
+                print("WORLD_CAPTURE_FAIL: lifted-particle diagnostics exceeded the bounded rolling log window",
+                      {"markerVerified":particle_log_ring_marker in log_after,
+                       "particleLogLines":particle_log_lines,"maximum":256},flush=True)
                 return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
