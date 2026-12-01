@@ -106,7 +106,8 @@ void main(){
   float tipEnvelope=(1.-smoothstep(.012,.055,tipDistance))
                    *smoothstep(-.02,.035,along)
                    *(1.-smoothstep(reach-.02,reach+.025,along));
-  float tipLine=1.-smoothstep(.008,.025,dist);
+  // Widen the tip bead slightly so the electrical endpoint survives normal framebuffer scaling.
+  float tipLine=1.-smoothstep(.008,.034,dist);
   // Reuse the branch's existing surge instead of adding five more sine evaluations per fragment.
   float tipPulse=.35+.65*branchSurge;
   branchSparks=max(branchSparks,tipEnvelope*tipLine*tipPulse);
@@ -210,7 +211,7 @@ void main(){
  // The sparks remain violet in the normal phase and inherit a restrained
  // green contamination during the brief corruption flash.
  vec3 sparkColor=mix(vec3(.82,.58,1.0),vec3(.34,1.0,.62),green*.55);
- color+=sparkColor*branchSparks*pulse*.42;
+ color+=sparkColor*branchSparks*pulse*.54;
  // A near-black interior makes the central fracture read as an opening.
  color=mix(color,vec3(.0003,.00015,.001),spineCore*.98);
  color=mix(color,vec3(.0003,.00015,.001),branches*.90);
