@@ -5106,7 +5106,7 @@ def capture_test_world():
                         snap(candidate_name)
                         last_upper_candidate=shots/candidate_name
                         candidate_visible=(
-                            verify_sky_pixels(candidate_name,"upper",.02,None,.0015)
+                            verify_sky_pixels(candidate_name,"upper",.035,.12,.0015)
                             if green_phase_preview else verify_sky_pixels(candidate_name,"upper",.08,.25)
                         )
                         if candidate_visible:

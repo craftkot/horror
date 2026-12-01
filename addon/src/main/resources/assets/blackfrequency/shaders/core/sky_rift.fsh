@@ -228,18 +228,18 @@ void main(){
  // contaminates their rims with a restrained, animated toxic-green emission.
  float fractureCoverage=max(zenithCore,max(max(spineCore,upperCore),max(lowerCore,max(branches,crownCore))));
  float greenOutsideCore=1.0-clamp(fractureCoverage,0.0,1.0);
- float greenCorruptionGlow=clamp(rimLight*.88+majorGlow*.14+filaments*.05,0.0,1.0)*greenOutsideCore;
- float greenBlueMix=clamp(greenCorruptionGlow*green,0.0,1.0);
+ float greenCorruptionGlow=clamp(rimLight*.62+majorGlow*.10+filaments*.03,0.0,1.0)*greenOutsideCore;
+ float greenBlueMix=clamp(greenCorruptionGlow*green*.72,0.0,1.0);
  float greenBlueTarget=min(color.b,color.g*.42);
  // Blend only the masked green-lit rims toward a bounded blue/green ratio.
  // This scales with the source color instead of subtracting a fixed amount.
  color.b=mix(color.b,greenBlueTarget,greenBlueMix);
  // Preserve the dark violet atmosphere; green replaces only a small part
  // of the base color, then adds light outside the near-black fracture cores.
- color=mix(color,vec3(.002,.011,.009),green*.18*greenOutsideCore);
- color+=vec3(.018,.11,.035)*majorGlow*green*greenOutsideCore;
- color+=vec3(.035,1.25,.035)*greenCorruptionGlow*green*(.72+.28*rimPulse);
- color+=vec3(.025,1.35,.035)*lightningFlash*majorGlow*green*greenOutsideCore*.42;
+ color=mix(color,vec3(.002,.011,.009),green*.10*greenOutsideCore);
+ color+=vec3(.018,.075,.035)*majorGlow*green*greenOutsideCore;
+ color+=vec3(.028,.82,.045)*greenCorruptionGlow*green*(.72+.28*rimPulse);
+ color+=vec3(.020,.88,.045)*lightningFlash*majorGlow*green*greenOutsideCore*.42;
  // Side fractures must contribute to alpha as well as RGB; otherwise
  // their glow fades against the unmodified world behind the sky overlay.
  // Fade the world sky almost completely behind the active catastrophe.
