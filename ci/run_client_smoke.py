@@ -599,7 +599,7 @@ def has_leaf_edge_camera_offset_marker(log_text):
         except (TypeError,ValueError,OverflowError):
             continue
         if (applied>0 and math.isfinite(max_offset)
-                and math.isclose(max_offset,1.1,rel_tol=0.0,abs_tol=1.0E-6)):
+                and math.isclose(max_offset,1.35,rel_tol=0.0,abs_tol=1.0E-6)):
             return True
     return False
 
@@ -607,16 +607,18 @@ def has_leaf_edge_camera_offset_marker(log_text):
 def verify_leaf_edge_camera_offset_marker_profile():
     prefix="BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
     suffix=" cameraFacing=true loadedAirOnly=true radiusBounded=true"
-    valid=prefix+"applied=1 maxOffset=1.1"+suffix
-    stale=prefix+"applied=1 maxOffset=0.8"+suffix
-    zero=prefix+"applied=0 maxOffset=1.1"+suffix
+    valid=prefix+"applied=1 maxOffset=1.35"+suffix
+    stale=prefix+"applied=1 maxOffset=1.1"+suffix
+    zero=prefix+"applied=0 maxOffset=1.35"+suffix
     invalid=prefix+"applied=1 maxOffset=NaN"+suffix
+    overreach=prefix+"applied=1 maxOffset=1.51"+suffix
     if (not has_leaf_edge_camera_offset_marker(valid)
             or has_leaf_edge_camera_offset_marker(stale)
             or has_leaf_edge_camera_offset_marker(zero)
-            or has_leaf_edge_camera_offset_marker(invalid)):
+            or has_leaf_edge_camera_offset_marker(invalid)
+            or has_leaf_edge_camera_offset_marker(overreach)):
         raise RuntimeError("BLACK FREQUENCY leaf-edge camera offset marker profile regression")
-    print("LEAF_EDGE_CAMERA_OFFSET_MARKER_PROFILE_VERIFIED currentOffset=1.1 staleOffsetRejected=true zeroRejected=true nonFiniteRejected=true",flush=True)
+    print("LEAF_EDGE_CAMERA_OFFSET_MARKER_PROFILE_VERIFIED currentOffset=1.35 staleOffsetRejected=true overreachRejected=true zeroRejected=true nonFiniteRejected=true",flush=True)
 
 
 verify_leaf_edge_camera_offset_marker_profile()
@@ -1662,7 +1664,7 @@ def verify_restoration_particle_source():
             or "hasCanopyAccentCandidate(blockX,blockZ)" not in leaf_accent_body
             or "queueExposedLeafCanopyAccent(level,blockX,blockZ,groundY,arm,cursor)" not in client_source
             or "GROUND_CANOPY_LEAF_ACCENT_PROFILE_VERIFIED" not in client_source
-            or "GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.1D;" not in client_source
+            or "GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.35D;" not in client_source
             or "private static double canopyAccentLeafEdgeOffset(" not in client_source
             or "private static boolean isCanopyAccentLeafEdgeTargetSafe(" not in client_source
             or "level.hasChunk(targetX>>4,targetZ>>4)" not in client_source
@@ -7220,7 +7222,7 @@ def capture_test_world():
                 return False
             leaf_edge_offset_profile_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET_PROFILE_VERIFIED "
-                "maxOffset=1.1 dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true"
+                "maxOffset=1.35 dominantAxisCrossesBoundary=true cameraFacing=true loadedAirOnly=true radiusBounded=true"
             )
             if (leaf_edge_offset_profile_marker not in log_after
                     or "private static boolean isCanopyAccentLeafEdgeTargetWithinRadius(" not in camera_source

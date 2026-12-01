@@ -906,9 +906,9 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA=.35D;
         // Lift leaf-top motes farther beyond the leaf plane so the fissure remains readable under dense canopies.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.34D;
-        // Move lifted motes beyond the leaf block far enough for the 2.05-scale Dust billboard to clear its edge.
-        // The 0.60-block clearance beyond the source-cell edge remains loaded-air, border, and radius bounded.
-        private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.1D;
+        // Push lifted motes deeper into the adjacent air cell so their billboards clear dense leaf edges.
+        // The 0.85-block clearance stays inside one neighboring cell and remains loaded-air/radius bounded.
+        private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.35D;
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_MIN_CLEARANCE=.12D;
         // If both camera-facing air cells are blocked, lift the same mote into the next loaded air cell.
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LIFT=1.05D;
@@ -4205,7 +4205,7 @@ public final class RiftClientState {
             double neighborCellClearance=GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET-.5D;
             boolean leafEdgeClearanceProfile=Double.isFinite(neighborCellClearance)
                 && neighborCellClearance>=GROUND_CANOPY_ACCENT_LEAF_EDGE_MIN_CLEARANCE
-                && neighborCellClearance<=.61D
+                && neighborCellClearance<=.86D
                 && hasCanopyAccentLeafEdgeClearance(eastLeafEdgeX,eastLeafEdgeZ)
                 && hasCanopyAccentLeafEdgeClearance(diagonalLeafEdgeX,diagonalLeafEdgeZ)
                 && !hasCanopyAccentLeafEdgeClearance(.52D,0.0D)
@@ -4215,18 +4215,22 @@ public final class RiftClientState {
                 && Math.floor(.5D+eastLeafEdgeX)==1.0D
                 && Math.floor(.5D+canopyAccentLeafEdgeOffset(-8.0D,0.0D,true))==-1.0D;
             boolean leafEdgeOffsetProfile=Double.isFinite(GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET)
-                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET>=1.08D
-                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET<=1.12D
-                && Math.abs(eastLeafEdgeX-1.1D)<1.0E-9D && eastLeafEdgeZ==0.0D
-                && Math.abs(diagonalLeafEdgeX-.825D)<1.0E-9D
-                && Math.abs(diagonalLeafEdgeZ-1.1D)<1.0E-9D
+                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET>=1.33D
+                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET<=1.37D
+                && GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET<1.5D
+                && Math.abs(eastLeafEdgeX-1.35D)<1.0E-9D && eastLeafEdgeZ==0.0D
+                && Math.abs(diagonalLeafEdgeX-1.0125D)<1.0E-9D
+                && Math.abs(diagonalLeafEdgeZ-1.35D)<1.0E-9D
                 && leafEdgeClearanceProfile
                 && canopyAccentLeafEdgeOffset(0.0D,0.0D,true)==0.0D
                 && canopyAccentLeafEdgeOffset(Double.NaN,1.0D,true)==0.0D
                 && canopyAccentLeafEdgeOffset(1.0D,Double.POSITIVE_INFINITY,false)==0.0D
                 && isCanopyAccentLeafEdgeTargetWithinRadius(48,0,0,0)
                 && !isCanopyAccentLeafEdgeTargetWithinRadius(49,0,0,0)
-                && !isCanopyAccentLeafEdgeTargetWithinRadius(34,34,0,0);
+                && !isCanopyAccentLeafEdgeTargetWithinRadius(34,34,0,0)
+                && Math.floor(.5D+eastLeafEdgeX)==1.0D
+                && Math.floor(.5D+diagonalLeafEdgeX)==1.0D
+                && Math.floor(.5D+diagonalLeafEdgeZ)==1.0D;
             boolean chunkProbeReuseProfile=
                 !shouldProbeCanopyAccentTargetChunk(7,4,6,3,true)
                 && shouldProbeCanopyAccentTargetChunk(16,4,15,4,true)
