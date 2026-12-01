@@ -1,4 +1,5 @@
 """Drive only the isolated localhost CI server. No external accounts or servers."""
+import re
 import socket
 import struct
 import time
@@ -43,12 +44,19 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     execute("fill -6 200 -6 6 200 6 minecraft:stone")
     execute("fill -6 201 -6 6 205 6 minecraft:air")
     deadline = time.monotonic() + 420
-    while "UnwrittenCI" not in execute("list"):
+    while True:
+        online = execute("list")
+        if re.search(r"\bUnwrittenCI\b", online) and re.search(r"\bUnwrittenCI2\b", online):
+            break
         if time.monotonic() >= deadline:
-            raise RuntimeError("Real client did not connect")
+            raise RuntimeError("Both real clients did not connect")
         time.sleep(2)
     if "Teleported" not in execute("tp UnwrittenCI 0.5 201 0.5 0 0"):
-        raise RuntimeError("Client teleport failed")
+        raise RuntimeError("First client teleport failed")
+    if "Teleported" not in execute("tp UnwrittenCI2 1.5 201 0.5 0 0"):
+        raise RuntimeError("Second client teleport failed")
     if "Summoned" not in execute('summon unwritten:stalker 0.5 201 4.5 {NoAI:1b,PersistenceRequired:1b,Invulnerable:1b}'):
         raise RuntimeError("Stalker summon failed")
+    if "UNWRITTEN_REAL_COOP_OK" not in execute("unwritten_ci_real_coop UnwrittenCI"):
+        raise RuntimeError("Real two-client co-op sequence did not start")
     print("UNWRITTEN_CLIENT_FIXTURE_OK", flush=True)

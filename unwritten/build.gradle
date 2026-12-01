@@ -22,6 +22,15 @@ neoForge {
                 programArguments.addAll('--quickPlayMultiplayer', '127.0.0.1:25565', '--username', 'UnwrittenCI')
             }
         }
+        client2 {
+            client()
+            gameDirectory = project.file('run/client2')
+            if (providers.gradleProperty('unwrittenClientWorldSmokeSecond').isPresent()) {
+                systemProperty 'unwritten.clientSmoke', 'true'
+                systemProperty 'unwritten.clientWorldSmoke', 'true'
+                programArguments.addAll('--quickPlayMultiplayer', '127.0.0.1:25565', '--username', 'UnwrittenCI2')
+            }
+        }
         server {
             server(); gameDirectory = project.file('run/server'); programArgument '--nogui'
             if (providers.gradleProperty('unwrittenStoryIntegration').isPresent()) {

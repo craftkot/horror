@@ -66,7 +66,7 @@ public final class UnwrittenMod {
             if (!net.neoforged.fml.loading.FMLEnvironment.isProduction()
                     && Boolean.getBoolean("unwritten.storyIntegrationTest")) {
                 NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
-                    DedicatedStoryIntegration.register(event, returns, dimensions, shrineTrials, landmarkLore, epilogue, chases, this::session));
+                    DedicatedStoryIntegration.register(event, returns, dimensions, shrineTrials, landmarkLore, epilogue, chases, coop, this::session));
                 LogUtils.getLogger().info("Unwritten: dedicated story integration command enabled.");
             }
         } else {

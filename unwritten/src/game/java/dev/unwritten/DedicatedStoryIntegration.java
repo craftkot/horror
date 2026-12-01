@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.Connection;
@@ -40,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  */
 final class DedicatedStoryIntegration {
     static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
-                         DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, StoryEpilogue epilogue, ChaseEncounter chases,
+                         DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, StoryEpilogue epilogue, ChaseEncounter chases, CoopHaunts coop,
                          Function<ServerPlayer,PlayerStateStore.State> state) {
         event.getDispatcher().register(Commands.literal("unwritten_ci_roundtrip")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
@@ -61,6 +62,22 @@ final class DedicatedStoryIntegration {
                 reconnectRecovery(ctx.getSource().getServer(),returns,travel,state);
                 return 1;
             }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_real_coop")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .then(Commands.argument("viewer",EntityArgument.player())
+                .executes(ctx -> {
+                    var viewer=EntityArgument.getPlayer(ctx,"viewer");
+                    var online=ctx.getSource().getServer().getPlayerList().getPlayers();
+                    check(viewer.getGameProfile().name().equals("UnwrittenCI"),"Co-op fixture must select UnwrittenCI");
+                    var partner=online.stream().filter(p->p.getGameProfile().name().equals("UnwrittenCI2")).findFirst().orElse(null);
+                    check(partner!=null,"Second real client must be connected");
+                    check(coop.start(viewer,List.of(viewer,partner),p->false),"Real-client co-op sequence must start");
+                    check(coop.busy(viewer)&&coop.busy(partner),"Both real clients must own the same co-op sequence");
+                    String marker="UNWRITTEN_REAL_COOP_OK: "+viewer.getGameProfile().name()+" and "+partner.getGameProfile().name();
+                    LogUtils.getLogger().info(marker);
+                    ctx.getSource().sendSuccess(()->Component.literal(marker),false);
+                    return 1;
+                })));
         event.getDispatcher().register(Commands.literal("unwritten_ci_jigsaws_prepare")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {

@@ -31,13 +31,14 @@ jobs:
           MESA_LOADER_DRIVER_OVERRIDE: 'llvmpipe'
         run: |
           set -euo pipefail
-          mkdir -p unwritten/run/server unwritten/run/client
+          mkdir -p unwritten/run/server unwritten/run/client unwritten/run/client2
           printf 'eula=true\n' > unwritten/run/server/eula.txt
           printf 'server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\nenforce-secure-profile=false\nwhite-list=false\nenable-rcon=true\nrcon.password=unwritten-local-client-ci\nrcon.port=25575\nbroadcast-rcon-to-ops=false\nlevel-name=client-ci-world\nlevel-seed=26031201\nview-distance=4\nsimulation-distance=4\nspawn-protection=0\n' > unwritten/run/server/server.properties
           printf 'lang:en_us\nfullscreen:false\nrenderDistance:4\n' > unwritten/run/client/options.txt
+          printf 'lang:en_us\nfullscreen:false\nrenderDistance:4\n' > unwritten/run/client2/options.txt
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           chmod 700 "$XDG_RUNTIME_DIR"
-          setsid gradle -p unwritten -PunwrittenWithoutTestFramework runServer --no-daemon </dev/null >/tmp/unwritten-world-server.log 2>&1 &
+          setsid gradle -p unwritten -PunwrittenStoryIntegration runServer --no-daemon </dev/null >/tmp/unwritten-world-server.log 2>&1 &
           server_pid=$!
           client_pid=""
           fixture_pid=""
@@ -54,28 +55,31 @@ jobs:
             sleep 1
           done
           test "$ready" -eq 1
-          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke -PunwrittenWithoutTestFramework runClient --no-daemon >/tmp/unwritten-world-client.log 2>&1 &
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke -PunwrittenClientWorldSmokeSecond -PunwrittenWithoutTestFramework runClient runClient2 --parallel --no-daemon >/tmp/unwritten-world-clients.log 2>&1 &
           client_pid=$!
           setsid python3 unwritten/tools/client-world-fixture.py >/tmp/unwritten-world-fixture.log 2>&1 &
           fixture_pid=$!
           for _ in $(seq 1 600); do
-            if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client.log; then
-              echo 'Actual client joined the isolated server and submitted the Stalker renderer repeatedly.'
+            world_count=$(grep -Fc 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-clients.log || true)
+            coop_count=$(grep -Fc 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-clients.log || true)
+            if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log && grep -Fq 'UNWRITTEN_REAL_COOP_OK' /tmp/unwritten-world-server.log && [[ "$world_count" -ge 2 ]] && [[ "$coop_count" -ge 2 ]]; then
+              echo 'Two actual Minecraft clients joined the same server, rendered Stalker, and received their distinct co-op cues.'
               exit 0
             fi
             if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$client_pid" 2>/dev/null; then break; fi
             if ! kill -0 "$fixture_pid" 2>/dev/null && ! grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log; then break; fi
             sleep 1
           done
-          cat /tmp/unwritten-world-fixture.log /tmp/unwritten-world-client.log /tmp/unwritten-world-server.log
+          cat /tmp/unwritten-world-fixture.log /tmp/unwritten-world-clients.log /tmp/unwritten-world-server.log
           exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: unwritten-world-client-logs
           path: |
-            /tmp/unwritten-world-client.log
+            /tmp/unwritten-world-clients.log
             /tmp/unwritten-world-server.log
             /tmp/unwritten-world-fixture.log
             unwritten/run/client/crash-reports
+            unwritten/run/client2/crash-reports
           if-no-files-found: warn
