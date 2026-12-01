@@ -4472,6 +4472,13 @@ def capture_test_world():
                             print("WORLD_CAPTURE: player recentered before bounded canopy-pair placement",
                                   {"safePad":safe_pad_position,"fixture":(fixture_x,fixture_y,fixture_z),
                                    "expectedDistanceSquared":recenter_distance_squared},flush=True)
+                            # The client can emit the lifted mote on the first render after
+                            # the pair write, before the chat summary and camera-height refresh.
+                            # Start the evidence window before the first mutation so that valid
+                            # early emissions are not discarded from refresh_logs.
+                            canopy_fixture_refresh_log_offset=len(
+                                latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else logs)
+                            canopy_fixture_seeded_at=time.monotonic()
                             pair_creation=stacked_plant_pair_creation_command(
                                 fixture_x,fixture_y,fixture_z)
                             pair_ack=stacked_plant_pair_command_ack_pattern(
@@ -4516,8 +4523,6 @@ def capture_test_world():
                                   flush=True)
                             canopy_fixture_seeded=True
                             canopy_fixture_position=(fixture_x,fixture_y,fixture_z)
-                            canopy_fixture_refresh_log_offset=len(
-                                latest.read_text(encoding="utf-8",errors="replace") if latest.exists() else logs)
                             canopy_fixture_refresh_started_at=time.monotonic()
                             refresh_commands=canopy_fixture_mesh_refresh_commands(
                                 tuple(map(int,safe_pad.groups())) if safe_pad else None)
