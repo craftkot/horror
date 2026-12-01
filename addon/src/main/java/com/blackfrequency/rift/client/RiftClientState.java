@@ -3833,6 +3833,7 @@ public final class RiftClientState {
 
         private static void verifyCanopyAccentProfile() {
             if(canopyAccentSelectorProfileLogged) return;
+            verifyCanopyAccentCiFixtureReachProfile();
             BlockState plant=net.minecraft.world.level.block.Blocks.DANDELION.defaultBlockState();
             boolean selected=shouldQueueCanopyAccentCandidate(plant,0,0,0);
             boolean sparse=!shouldQueueCanopyAccentCandidate(plant,1,1,0);
@@ -5116,6 +5117,51 @@ public final class RiftClientState {
          * This prevents the first few samples from consuming the entire neighbor budget.
          * A fixed primitive coordinate cache makes the eighty lookups unique per rebuild.
          */
+        private static final double CANOPY_ACCENT_CI_FIXTURE_MAX_DISTANCE_SQUARED=8.5D*8.5D;
+
+        private static double canopyAccentCiFixturePlayerDistanceSquared(
+                double playerX,double playerY,double playerZ,int blockX,int blockY,int blockZ) {
+            if(!Double.isFinite(playerX) || !Double.isFinite(playerY) || !Double.isFinite(playerZ))
+                return Double.NaN;
+            double dx=playerX-(blockX+.5D);
+            double dy=playerY-(blockY+.5D);
+            double dz=playerZ-(blockZ+.5D);
+            double distanceSquared=dx*dx+dy*dy+dz*dz;
+            return Double.isFinite(distanceSquared) ? distanceSquared : Double.NaN;
+        }
+
+        private static double canopyAccentCiFixturePlayerDistanceSquared(
+                net.minecraft.client.multiplayer.ClientLevel level,int blockX,int blockY,int blockZ) {
+            Minecraft minecraft=Minecraft.getInstance();
+            var player=minecraft.player;
+            if(level==null || player==null || player.level()!=level
+                || !player.isAlive() || player.isRemoved() || player.isSpectator()) return Double.NaN;
+            return canopyAccentCiFixturePlayerDistanceSquared(
+                player.getX(),player.getY(),player.getZ(),blockX,blockY,blockZ);
+        }
+
+        private static boolean isCanopyAccentCiFixtureDistanceAllowed(double distanceSquared) {
+            return Double.isFinite(distanceSquared) && distanceSquared>=0.0D
+                && distanceSquared<=CANOPY_ACCENT_CI_FIXTURE_MAX_DISTANCE_SQUARED;
+        }
+
+        private static void verifyCanopyAccentCiFixtureReachProfile() {
+            double near=canopyAccentCiFixturePlayerDistanceSquared(1.5D,69.0D,7.5D,8,65,5);
+            double outside=canopyAccentCiFixturePlayerDistanceSquared(1.5D,69.0D,7.5D,8,65,3);
+            if(!Double.isFinite(near) || Math.abs(near-65.25D)>1.0E-9D
+                || !Double.isFinite(outside) || Math.abs(outside-77.25D)>1.0E-9D
+                || !isCanopyAccentCiFixtureDistanceAllowed(near)
+                || isCanopyAccentCiFixtureDistanceAllowed(outside)
+                || !isCanopyAccentCiFixtureDistanceAllowed(CANOPY_ACCENT_CI_FIXTURE_MAX_DISTANCE_SQUARED)
+                || isCanopyAccentCiFixtureDistanceAllowed(Math.nextUp(CANOPY_ACCENT_CI_FIXTURE_MAX_DISTANCE_SQUARED))
+                || isCanopyAccentCiFixtureDistanceAllowed(Double.NaN)
+                || isCanopyAccentCiFixtureDistanceAllowed(Double.POSITIVE_INFINITY)) {
+                throw new IllegalStateException("CI canopy fixture player-reach profile regression");
+            }
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CI_FIXTURE_REACH_PROFILE_VERIFIED maxDistance=8.5 near=65.25 outside=77.25 inclusiveBoundary=true invalidRejected=true");
+        }
+
         private static void scanCanopyAccentNeighborSamples(
                 net.minecraft.client.multiplayer.ClientLevel level,List<GroundSegment> segments,
                 int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor) {
@@ -5174,7 +5220,7 @@ public final class RiftClientState {
                         // already queued, FOUND will suppress future scans; seeding the CI
                         // fixture there would never exercise the stacked-plant path.
                         if(VERIFY_GROUND_MESH_PROFILES && !canopyAccentFixtureSampleLogged
-                            && pass==0 && offset>0
+                            && offset>0
                             && level.hasChunk(neighborX>>4,neighborZ>>4)
                             && ((neighborX&1)==0 || (neighborZ&1)==0)) {
                             double sampleGroundY=GROUND_CANOPY_ACCENT_NEIGHBOR_SAMPLE_GROUND_Y[sample];
@@ -5196,11 +5242,14 @@ public final class RiftClientState {
                                             ? fixturePlant.getCollisionShape(level,cursor) : null;
                                     boolean fixturePlantClearable=
                                         isCanopyFixtureCellClearable(fixturePlant,fixtureShape);
-                                    if(fixturePlantClearable && level.getWorldBorder().isWithinBounds(cursor)) {
+                                    double fixturePlayerDistanceSquared=canopyAccentCiFixturePlayerDistanceSquared(
+                                        level,neighborX,fixturePlantY,neighborZ);
+                                    if(fixturePlantClearable && level.getWorldBorder().isWithinBounds(cursor)
+                                        && isCanopyAccentCiFixtureDistanceAllowed(fixturePlayerDistanceSquared)) {
                                         com.mojang.logging.LogUtils.getLogger().info(
-                                            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX={} sampleZ={} groundY={} plantX={} plantZ={} arm={} segment={} anchorX={} anchorZ={} nextScan=true loadedOnly=true radius=48 plantY={} plantClearable=true",
+                                            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX={} sampleZ={} groundY={} plantX={} plantZ={} arm={} segment={} anchorX={} anchorZ={} nextScan=true loadedOnly=true radius=48 plantY={} plantClearable=true playerDistanceSquared={} maxDistance=8.5",
                                             blockX,blockZ,sampleGroundY,neighborX,neighborZ,arm,segment,
-                                            worldAnchorX,worldAnchorZ,fixturePlantY);
+                                            worldAnchorX,worldAnchorZ,fixturePlantY,fixturePlayerDistanceSquared);
                                         canopyAccentFixtureSampleAnchorX=worldAnchorX;
                                         canopyAccentFixtureSampleAnchorZ=worldAnchorZ;
                                         canopyAccentFixtureSampleLogged=true;
