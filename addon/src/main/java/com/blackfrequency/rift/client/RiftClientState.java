@@ -5971,6 +5971,8 @@ public final class RiftClientState {
             // Release the old ClientLevel and its sampled mesh as soon as the
             // fissure is no longer relevant to this camera/world.
             cachedLevel=null;
+            // The diagnostic-only Level reference must not keep a disconnected client world alive.
+            groundCanopyAccentLogLevel=null;
             cachedTick=Long.MIN_VALUE;
             cachedAnchorX=Integer.MIN_VALUE;
             cachedAnchorZ=Integer.MIN_VALUE;
