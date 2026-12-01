@@ -656,10 +656,10 @@ final class DedicatedStoryIntegration {
             BlockPos originA=fixture(overworld),originB=fixture(nether);
             position(a.player(),originA,24f,-9f);
             position(b.player(),originB,-71f,16f);
-            enter(travel,a.player(),"help",help);
-            enter(travel,b.player(),"sacrifice",sacrifice);
             var anchorA=anchor(a.player());
             var anchorB=anchor(b.player());
+            enter(travel,a.player(),"help",help);
+            enter(travel,b.player(),"sacrifice",sacrifice);
             assertPersisted(server,a.player(),anchorA);
             assertPersisted(server,b.player(),anchorB);
 
