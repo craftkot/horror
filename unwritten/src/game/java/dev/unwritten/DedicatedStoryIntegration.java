@@ -736,6 +736,8 @@ final class DedicatedStoryIntegration {
             check(respawnA.isAlive(),"Help respawned ServerPlayer must be alive");
             check(returns.hasPendingRecovery(respawnA.getUUID()),
                 "Help death must schedule recovery from Clone and PlayerRespawnEvent");
+            check(returns.hasRespawnArrivalGrace(respawnA.getUUID()),
+                "Help death must mark a story respawn before the vanilla dimension-change event");
 
             var deadB=b.player();
             forceDeath(deadB,"Sacrifice player");
@@ -746,6 +748,8 @@ final class DedicatedStoryIntegration {
             check(respawnB.isAlive(),"Sacrifice respawned ServerPlayer must be alive");
             check(returns.hasPendingRecovery(respawnB.getUUID()),
                 "Sacrifice death must schedule recovery from Clone and PlayerRespawnEvent");
+            check(returns.hasRespawnArrivalGrace(respawnB.getUUID()),
+                "Sacrifice death must mark a story respawn before the vanilla dimension-change event");
 
             var deadControl=control.player();
             forceDeath(deadControl,"Vanilla control player");
