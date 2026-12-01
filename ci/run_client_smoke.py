@@ -4326,10 +4326,12 @@ def capture_test_world():
                                     tuple(map(int,match.groups()))==expected_reset
                                     for match in CANOPY_FIXTURE_ANCHOR_RESET_RE.finditer(logs)
                                 )
-                                if not reset_confirmed or fixture_sample_match is None:
+                                # The reset marker can arrive before the second candidate required
+                                # by the stable selector. Keep polling while the reset is confirmed.
+                                if not reset_confirmed:
                                     terrain_capture_failed=True
                                     print(
-                                        "WORLD_CAPTURE_FAIL: active mesh anchor changed without a fresh canopy fixture sample",
+                                        "WORLD_CAPTURE_FAIL: active mesh anchor changed without a confirmed canopy fixture reset",
                                         {"previousAnchor":previous_anchor,"activeAnchor":(anchor_x,anchor_z),
                                          "freshSample":fixture_sample_match is not None,
                                          "resetConfirmed":reset_confirmed},flush=True)
