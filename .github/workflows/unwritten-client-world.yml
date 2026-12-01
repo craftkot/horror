@@ -40,10 +40,11 @@ jobs:
           chmod 700 "$XDG_RUNTIME_DIR"
           setsid gradle -p unwritten -PunwrittenStoryIntegration runServer --no-daemon </dev/null >/tmp/unwritten-world-server.log 2>&1 &
           server_pid=$!
-          client_pid=""
+          client1_pid=""
+          client2_pid=""
           fixture_pid=""
           cleanup() {
-            for pid in "$fixture_pid" "$client_pid" "$server_pid"; do
+            for pid in "$fixture_pid" "$client2_pid" "$client1_pid" "$server_pid"; do
               if [[ -n "$pid" ]]; then kill -- -"$pid" 2>/dev/null || true; fi
             done
           }
@@ -55,31 +56,42 @@ jobs:
             sleep 1
           done
           test "$ready" -eq 1
-          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke -PunwrittenClientWorldSmokeSecond -PunwrittenWithoutTestFramework runClient runClient2 --parallel --no-daemon >/tmp/unwritten-world-clients.log 2>&1 &
-          client_pid=$!
+          # Gradle parallel mode only parallelizes tasks across projects. Use an isolated copy
+          # so both long-running runClient tasks start independently and get separate game dirs.
+          mkdir -p /tmp/unwritten-client2
+          tar -C unwritten --exclude='./run' --exclude='./build' --exclude='./.gradle' -cf - . | tar -C /tmp/unwritten-client2 -xf -
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke -PunwrittenWithoutTestFramework runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
+          client1_pid=$!
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p /tmp/unwritten-client2 -PunwrittenClientWorldSmokeSecond -PunwrittenWithoutTestFramework runClient2 --no-daemon >/tmp/unwritten-world-client2.log 2>&1 &
+          client2_pid=$!
           setsid python3 unwritten/tools/client-world-fixture.py >/tmp/unwritten-world-fixture.log 2>&1 &
           fixture_pid=$!
           for _ in $(seq 1 600); do
-            world_count=$(grep -Fc 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-clients.log || true)
-            coop_count=$(grep -Fc 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-clients.log || true)
-            if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log && grep -Fq 'UNWRITTEN_REAL_COOP_OK' /tmp/unwritten-world-server.log && [[ "$world_count" -ge 2 ]] && [[ "$coop_count" -ge 2 ]]; then
+            if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log \
+                && grep -Fq 'UNWRITTEN_REAL_COOP_OK' /tmp/unwritten-world-server.log \
+                && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client1.log \
+                && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client2.log \
+                && grep -Fq 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-client1.log \
+                && grep -Fq 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-client2.log; then
               echo 'Two actual Minecraft clients joined the same server, rendered Stalker, and received their distinct co-op cues.'
               exit 0
             fi
-            if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$client_pid" 2>/dev/null; then break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$client1_pid" 2>/dev/null || ! kill -0 "$client2_pid" 2>/dev/null; then break; fi
             if ! kill -0 "$fixture_pid" 2>/dev/null && ! grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log; then break; fi
             sleep 1
           done
-          cat /tmp/unwritten-world-fixture.log /tmp/unwritten-world-clients.log /tmp/unwritten-world-server.log
+          cat /tmp/unwritten-world-fixture.log /tmp/unwritten-world-client1.log /tmp/unwritten-world-client2.log /tmp/unwritten-world-server.log
           exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: unwritten-world-client-logs
           path: |
-            /tmp/unwritten-world-clients.log
+            /tmp/unwritten-world-client1.log
+            /tmp/unwritten-world-client2.log
             /tmp/unwritten-world-server.log
             /tmp/unwritten-world-fixture.log
             unwritten/run/client/crash-reports
             unwritten/run/client2/crash-reports
+            /tmp/unwritten-client2/run/client2/crash-reports
           if-no-files-found: warn
