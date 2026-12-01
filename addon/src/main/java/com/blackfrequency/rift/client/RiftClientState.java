@@ -3536,24 +3536,63 @@ public final class RiftClientState {
             return candidatesVisited>0 ? gameTime : lastAttemptTick;
         }
 
+        // Preserve the spatial round-robin across fissure arms. Lifted stacked-plant motes win
+        // within their own arm, but one dense arm cannot consume the entire eight-particle budget.
         private static int prioritizeStackedPlantCanopyAccentCandidates(
-                int[] order,int orderedCount,int[] skippedPlants,boolean[] leafTop,int[] scratch) {
-            if(order==null || skippedPlants==null || leafTop==null || scratch==null
-                || orderedCount<0 || orderedCount>order.length || orderedCount>scratch.length) return -1;
-            int write=0;
+                int[] order,int orderedCount,int[] skippedPlants,boolean[] leafTop,int[] candidateArm,
+                int[] scratch,int[] armCounts,int[] stackedCounts) {
+            if(order==null || skippedPlants==null || leafTop==null || candidateArm==null || scratch==null
+                || armCounts==null || stackedCounts==null || order==scratch || armCounts==stackedCounts
+                || orderedCount<0 || orderedCount>order.length || orderedCount>scratch.length
+                || armCounts.length<ARM_COUNT || stackedCounts.length<ARM_COUNT) return -1;
+            for(int arm=0;arm<ARM_COUNT;arm++) {
+                armCounts[arm]=0;
+                stackedCounts[arm]=0;
+            }
+            int rotationArm=-1;
+            int prioritized=0;
+            int maxArmCount=0;
             for(int i=0;i<orderedCount;i++) {
                 int candidate=order[i];
-                if(candidate<0 || candidate>=skippedPlants.length || candidate>=leafTop.length)
-                    return -1;
+                if(candidate<0 || candidate>=skippedPlants.length || candidate>=leafTop.length
+                    || candidate>=candidateArm.length) return -1;
+                for(int previous=0;previous<i;previous++)
+                    if(order[previous]==candidate) return -1;
                 int skipped=skippedPlants[candidate];
-                if(skipped<0 || skipped>GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS) return -1;
-                if(!leafTop[candidate] && skipped>0) scratch[write++]=candidate;
+                int arm=candidateArm[candidate];
+                if(skipped<0 || skipped>GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS
+                    || arm<0 || arm>=ARM_COUNT) return -1;
+                if(i==0) rotationArm=arm;
+                armCounts[arm]++;
+                if(!leafTop[candidate] && skipped>0) {
+                    stackedCounts[arm]++;
+                    prioritized++;
+                }
+                maxArmCount=Math.max(maxArmCount,armCounts[arm]);
             }
-            int prioritized=write;
-            for(int i=0;i<orderedCount;i++) {
-                int candidate=order[i];
-                if(leafTop[candidate] || skippedPlants[candidate]==0) scratch[write++]=candidate;
+            int write=0;
+            for(int round=0;round<maxArmCount;round++) {
+                for(int armOffset=0;armOffset<ARM_COUNT;armOffset++) {
+                    int arm=(rotationArm+armOffset)%ARM_COUNT;
+                    if(round>=armCounts[arm]) continue;
+                    boolean stacked=round<stackedCounts[arm];
+                    int ordinal=stacked ? round : round-stackedCounts[arm];
+                    int selected=-1;
+                    for(int i=0;i<orderedCount;i++) {
+                        int candidate=order[i];
+                        if(candidateArm[candidate]!=arm) continue;
+                        boolean candidateStacked=!leafTop[candidate] && skippedPlants[candidate]>0;
+                        if(candidateStacked!=stacked) continue;
+                        if(ordinal--==0) {
+                            selected=candidate;
+                            break;
+                        }
+                    }
+                    if(selected<0) return -1;
+                    scratch[write++]=selected;
+                }
             }
+            if(write!=orderedCount) return -1;
             System.arraycopy(scratch,0,order,0,orderedCount);
             return prioritized;
         }
@@ -3586,7 +3625,10 @@ public final class RiftClientState {
             if(orderedCount<=0) return 0;
             int prioritizedStackedPlants=prioritizeStackedPlantCanopyAccentCandidates(
                 GROUND_CANOPY_ACCENT_SPATIAL_ORDER,orderedCount,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS,
-                GROUND_CANOPY_ACCENT_LEAF_TOP,GROUND_CANOPY_ACCENT_SPATIAL_PRIORITY_SCRATCH);
+                GROUND_CANOPY_ACCENT_LEAF_TOP,GROUND_CANOPY_ACCENT_ARM,
+                GROUND_CANOPY_ACCENT_SPATIAL_PRIORITY_SCRATCH,
+                GROUND_CANOPY_ACCENT_SPATIAL_ARM_COUNTS,
+                GROUND_CANOPY_ACCENT_SPATIAL_ARM_SELECTED_COUNTS);
             if(prioritizedStackedPlants<0) return 0;
             int visited=0;
             int leafEdgeOffsetsApplied=0;
@@ -4072,20 +4114,52 @@ public final class RiftClientState {
             int[] stackedPriorityOrder={0,1,2,3,4,5};
             int[] stackedPrioritySkipped={0,1,0,2,1,0};
             boolean[] stackedPriorityLeafTop={true,false,false,false,true,false};
+            int[] stackedPriorityArms={0,0,1,1,2,3};
             int[] stackedPriorityScratch=new int[stackedPriorityOrder.length];
+            int[] stackedPriorityArmCounts=new int[ARM_COUNT];
+            int[] stackedPriorityStackedCounts=new int[ARM_COUNT];
             int stackedPriorityCount=prioritizeStackedPlantCanopyAccentCandidates(
                 stackedPriorityOrder,stackedPriorityOrder.length,stackedPrioritySkipped,
-                stackedPriorityLeafTop,stackedPriorityScratch);
+                stackedPriorityLeafTop,stackedPriorityArms,stackedPriorityScratch,
+                stackedPriorityArmCounts,stackedPriorityStackedCounts);
             boolean stackedPlantPriorityProfile=stackedPriorityCount==2
                 && stackedPriorityOrder[0]==1 && stackedPriorityOrder[1]==3
-                && stackedPriorityOrder[2]==0 && stackedPriorityOrder[3]==2
-                && stackedPriorityOrder[4]==4 && stackedPriorityOrder[5]==5;
+                && stackedPriorityOrder[2]==4 && stackedPriorityOrder[3]==5
+                && stackedPriorityOrder[4]==0 && stackedPriorityOrder[5]==2
+                && stackedPriorityArms[stackedPriorityOrder[0]]==0
+                && stackedPriorityArms[stackedPriorityOrder[1]]==1
+                && stackedPriorityArms[stackedPriorityOrder[2]]==2
+                && stackedPriorityArms[stackedPriorityOrder[3]]==3;
+            int[] imbalancedPriorityOrder={0,1,2,3,4,5};
+            int[] imbalancedPrioritySkipped={1,1,0,0,0,0};
+            boolean[] imbalancedPriorityLeafTop={false,false,false,false,false,false};
+            int[] imbalancedPriorityArms={0,0,1,2,3,0};
+            int[] imbalancedPriorityScratch=new int[imbalancedPriorityOrder.length];
+            int imbalancedPriorityCount=prioritizeStackedPlantCanopyAccentCandidates(
+                imbalancedPriorityOrder,imbalancedPriorityOrder.length,imbalancedPrioritySkipped,
+                imbalancedPriorityLeafTop,imbalancedPriorityArms,imbalancedPriorityScratch,
+                new int[ARM_COUNT],new int[ARM_COUNT]);
+            boolean armCoverageProfile=imbalancedPriorityCount==2
+                && imbalancedPriorityOrder[0]==0 && imbalancedPriorityOrder[1]==2
+                && imbalancedPriorityOrder[2]==3 && imbalancedPriorityOrder[3]==4
+                && imbalancedPriorityOrder[4]==1 && imbalancedPriorityOrder[5]==5
+                && imbalancedPriorityArms[imbalancedPriorityOrder[0]]==0
+                && imbalancedPriorityArms[imbalancedPriorityOrder[1]]==1
+                && imbalancedPriorityArms[imbalancedPriorityOrder[2]]==2
+                && imbalancedPriorityArms[imbalancedPriorityOrder[3]]==3;
             int[] invalidPriorityOrder={0};
             int[] invalidPrioritySkipped={-1};
             boolean invalidStackedPriorityRejected=
                 prioritizeStackedPlantCanopyAccentCandidates(invalidPriorityOrder,1,
-                    invalidPrioritySkipped,new boolean[]{false},new int[1])==-1
+                    invalidPrioritySkipped,new boolean[]{false},new int[]{0},new int[1],
+                    new int[ARM_COUNT],new int[ARM_COUNT])==-1
                 && invalidPriorityOrder[0]==0;
+            int[] invalidArmPriorityOrder={0};
+            boolean invalidArmPriorityRejected=
+                prioritizeStackedPlantCanopyAccentCandidates(invalidArmPriorityOrder,1,
+                    new int[]{1},new boolean[]{false},new int[]{ARM_COUNT},new int[1],
+                    new int[ARM_COUNT],new int[ARM_COUNT])==-1
+                && invalidArmPriorityOrder[0]==0;
             double plantTop=canopyAccentParticleY(70,.8D);
             double invalidHeight=canopyAccentParticleY(70,Double.NaN);
             double excessiveHeight=canopyAccentParticleY(70,2.0D);
@@ -4704,7 +4778,8 @@ public final class RiftClientState {
                 && neighborColumnDedupProfile && neighborRetryPolicyProfile
                 && neighborFallbackPrecedenceProfile
                 && candidateDedupProfile && leafTopUpgradeProfile && stackedPlantPriorityProfile
-                && invalidStackedPriorityRejected && heightmapPrefilterProfile
+                && armCoverageProfile && invalidStackedPriorityRejected && invalidArmPriorityRejected
+                && heightmapPrefilterProfile
                 && particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded
                 && particleVelocityBounded && liftedParticleVelocityBounded && liftedMotionVariationProfile
                 && leafTopMotionProfile && sourceAwareParticleLogProfile && particleLogRingProfile
@@ -4742,7 +4817,7 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_ADJACENT_PLANT_RESERVE,
                 GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED liftedBeforeLeafTop=true stableWithinClass=true budgetUnchanged=true invalidRejected=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED roundRobinAcrossArms=true stackedPreferredWithinArm=true stableWithinArmClass=true budgetUnchanged=true invalidRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_NEIGHBOR_PASS_STATE_PROFILE_VERIFIED passes=4 independent=true oppositeSideNotStarved=true loadedOnly=true radius=48");
             com.mojang.logging.LogUtils.getLogger().info(

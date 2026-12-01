@@ -1822,13 +1822,17 @@ def verify_restoration_particle_source():
     emit_end=client_source.find("\n        private static",emit_start+1)
     emit_body=client_source[emit_start:emit_end] if emit_start>=0 and emit_end>emit_start else ""
     if (not priority_body
-            or "if(!leafTop[candidate] && skipped>0) scratch[write++]=candidate;" not in priority_body
+            or "candidateArm[candidate]" not in priority_body
+            or "round<stackedCounts[arm]" not in priority_body
+            or "rotationArm" not in priority_body
             or "System.arraycopy(scratch,0,order,0,orderedCount);" not in priority_body
             or "prioritizeStackedPlantCanopyAccentCandidates(" not in emit_body
-            or "GROUND_CANOPY_ACCENT_SPATIAL_PRIORITY_SCRATCH" not in emit_body
+            or "GROUND_CANOPY_ACCENT_ARM" not in emit_body
+            or "GROUND_CANOPY_ACCENT_SPATIAL_ARM_COUNTS" not in emit_body
+            or "GROUND_CANOPY_ACCENT_SPATIAL_ARM_SELECTED_COUNTS" not in emit_body
             or emit_body.find("buildCanopyAccentSpatialOrder")>emit_body.find("prioritizeStackedPlantCanopyAccentCandidates")
             or "GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED" not in client_source):
-        raise RuntimeError("BLACK FREQUENCY stacked-plant accents must precede ordinary leaf-top motes without changing the particle budget")
+        raise RuntimeError("BLACK FREQUENCY canopy mote priority must preserve fissure-arm round-robin coverage and the fixed particle budget")
     fixture_anchor_reset_start=client_source.find("private static void resetCanopyAccentFixtureProbeForAnchorChange(")
     fixture_anchor_reset_end=client_source.find("\n        private static",fixture_anchor_reset_start+1)
     fixture_anchor_reset_body=(client_source[fixture_anchor_reset_start:fixture_anchor_reset_end]
@@ -7614,7 +7618,8 @@ def capture_test_world():
                 return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
-                "liftedBeforeLeafTop=true stableWithinClass=true budgetUnchanged=true invalidRejected=true"
+                "roundRobinAcrossArms=true stackedPreferredWithinArm=true stableWithinArmClass=true "
+                "budgetUnchanged=true invalidRejected=true"
             )
             if stacked_priority_marker not in log_after:
                 print("WORLD_CAPTURE_FAIL: stacked-plant particle priority profile was not exercised",flush=True)
