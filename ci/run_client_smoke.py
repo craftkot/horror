@@ -585,6 +585,45 @@ LEAF_EDGE_VERTICAL_TARGET_MARKER_RE=re.compile(
 )
 
 
+LEAF_EDGE_CAMERA_OFFSET_MARKER_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
+    r"applied=(\d+) maxOffset=([-+0-9.eE]+) cameraFacing=true loadedAirOnly=true radiusBounded=true"
+)
+
+
+def has_leaf_edge_camera_offset_marker(log_text):
+    for match in LEAF_EDGE_CAMERA_OFFSET_MARKER_RE.finditer(log_text):
+        try:
+            applied=int(match.group(1))
+            max_offset=float(match.group(2))
+        except (TypeError,ValueError,OverflowError):
+            continue
+        if (applied>0 and math.isfinite(max_offset)
+                and math.isclose(max_offset,1.1,rel_tol=0.0,abs_tol=1.0E-6)):
+            return True
+    return False
+
+
+def verify_leaf_edge_camera_offset_marker_profile():
+    prefix="BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
+    suffix=" cameraFacing=true loadedAirOnly=true radiusBounded=true"
+    valid=prefix+"applied=1 maxOffset=1.1"+suffix
+    stale=prefix+"applied=1 maxOffset=0.8"+suffix
+    zero=prefix+"applied=0 maxOffset=1.1"+suffix
+    invalid=prefix+"applied=1 maxOffset=NaN"+suffix
+    if (not has_leaf_edge_camera_offset_marker(valid)
+            or has_leaf_edge_camera_offset_marker(stale)
+            or has_leaf_edge_camera_offset_marker(zero)
+            or has_leaf_edge_camera_offset_marker(invalid)):
+        raise RuntimeError("BLACK FREQUENCY leaf-edge camera offset marker profile regression")
+    print("LEAF_EDGE_CAMERA_OFFSET_MARKER_PROFILE_VERIFIED currentOffset=1.1 staleOffsetRejected=true zeroRejected=true nonFiniteRejected=true",flush=True)
+
+
+verify_leaf_edge_camera_offset_marker_profile()
+
+
+
+
 def find_leaf_edge_vertical_target_marker(log_text,fixture_x,fixture_y,fixture_z):
     for match in reversed(list(LEAF_EDGE_VERTICAL_TARGET_MARKER_RE.finditer(log_text))):
         applied,source_x,source_z,target_y=map(int,match.groups())
@@ -4579,13 +4618,7 @@ def capture_test_world():
                     lifted_canopy_particle_emitted=(
                         leaf_top_particle_emitted or stacked_lifted_particle_emitted is not None
                     )
-                    horizontal_edge_match=re.search(
-                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
-                        r"applied=(\d+) maxOffset=0\.8 cameraFacing=true loadedAirOnly=true radiusBounded=true",
-                        logs)
-                    horizontal_edge_verified=(
-                        horizontal_edge_match is not None and int(horizontal_edge_match.group(1))>0
-                    )
+                    horizontal_edge_verified=has_leaf_edge_camera_offset_marker(logs)
                     vertical_edge_verified=vertical_match is not None
                     fallback_profile=(
                         "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
@@ -7248,16 +7281,12 @@ def capture_test_world():
                 r"source=(adjacent|surface) loadedOnly=true radius=48 clientOnly=true",
                 log_after)
             lifted_canopy_particle_emitted=leaf_top_particle_emitted or stacked_lifted_particle_emitted is not None
-            leaf_edge_offset_applied=re.search(
-                r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_CAMERA_OFFSET_APPLIED "
-                r"applied=(\d+) maxOffset=0\.8 cameraFacing=true loadedAirOnly=true radiusBounded=true",
-                log_after)
             vertical_fallback_applied=re.search(
                 r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VERTICAL_CLEARANCE_FALLBACK_TARGET_RUNTIME "
                 r"applied=(\d+) lift=1\.05 sourceX=(-?\d+) sourceZ=(-?\d+) targetY=(-?\d+) "
                 r"sameColumn=true chunkPrevalidated=true duplicateChunkProbe=false loadedAirOnly=true radius=48 heightBounded=true",
                 log_after)
-            horizontal_edge_verified=leaf_edge_offset_applied is not None and int(leaf_edge_offset_applied.group(1))>0
+            horizontal_edge_verified=has_leaf_edge_camera_offset_marker(log_after)
             vertical_edge_verified=vertical_fallback_applied is not None and int(vertical_fallback_applied.group(1))>0
             verify_canopy_fallback_coverage_policy()
             fallback_profile=(
