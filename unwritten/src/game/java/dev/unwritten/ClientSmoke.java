@@ -46,12 +46,14 @@ final class ClientSmoke {
   var mc=Minecraft.getInstance();
   if(mc.level!=null||mc.player!=null||mc.getConnection()!=null)return;
   if(mc.gui.screen() instanceof ConnectScreen){worldConnectRequested=true;return;}
-  if(++worldConnectTicks<60||mc.gui.screen()==null)return;
+  if(++worldConnectTicks<60)return;
   var address=ServerAddress.parseString("127.0.0.1:25565");
   var data=new ServerData("EHTID CI","127.0.0.1:25565",ServerData.Type.OTHER);
+  var parent=mc.gui.screen();
+  if(parent==null)parent=new TitleScreen();
   worldConnectRequested=true;
-  LogUtils.getLogger().info("UNWRITTEN_CI_CONNECT_REQUESTED: opening local two-client test server");
-  ConnectScreen.startConnecting(mc.gui.screen(),mc,address,data,false,null);
+  LogUtils.getLogger().info("UNWRITTEN_CI_CONNECT_REQUESTED: opening local two-client test server (screen={})",parent.getClass().getSimpleName());
+  ConnectScreen.startConnecting(parent,mc,address,data,false,null);
  }
  @SubscribeEvent
  static void tick(ClientTickEvent.Post event){
