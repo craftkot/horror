@@ -56,13 +56,13 @@ jobs:
             sleep 1
           done
           test "$ready" -eq 1
-          # Gradle parallel mode only parallelizes tasks across projects. Use an isolated copy
+          # Keep Test Framework on both clients as well as the integration server; FML requires matching mod lists.\n          # Gradle parallel mode only parallelizes tasks across projects. Use an isolated copy
           # so both long-running runClient tasks start independently and get separate game dirs.
           mkdir -p /tmp/unwritten-client2
           tar -C unwritten --exclude='./run' --exclude='./build' --exclude='./.gradle' -cf - . | tar -C /tmp/unwritten-client2 -xf -
-          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke -PunwrittenWithoutTestFramework runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
           client1_pid=$!
-          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p /tmp/unwritten-client2 -PunwrittenClientWorldSmokeSecond -PunwrittenWithoutTestFramework runClient2 --no-daemon >/tmp/unwritten-world-client2.log 2>&1 &
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p /tmp/unwritten-client2 -PunwrittenClientWorldSmokeSecond runClient2 --no-daemon >/tmp/unwritten-world-client2.log 2>&1 &
           client2_pid=$!
           setsid python3 unwritten/tools/client-world-fixture.py >/tmp/unwritten-world-fixture.log 2>&1 &
           fixture_pid=$!
