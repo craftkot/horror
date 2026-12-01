@@ -906,6 +906,8 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA=.35D;
         // Lift leaf-top motes farther beyond the leaf plane so the fissure remains readable under dense canopies.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.34D;
+        // Treat a camera just below the leaf-top mote as under the canopy; half a block hid this case.
+        private static final double GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE=.05D;
         // Push lifted motes deeper into the adjacent air cell so their billboards clear dense leaf edges.
         // The 0.85-block clearance stays inside one neighboring cell and remains loaded-air/radius bounded.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.35D;
@@ -3224,7 +3226,10 @@ public final class RiftClientState {
         // Keep those accents in the nearest safe air cell above the ground instead.
         private static boolean shouldPlaceCanopyAccentBelowCamera(double accentY,double cameraY) {
             return Double.isFinite(accentY) && Double.isFinite(cameraY)
-                && cameraY+.5D<accentY;
+                && Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
+                && GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE>=0.0D
+                && GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE<=.10D
+                && cameraY+GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE<accentY;
         }
 
         private static double canopyAccentUnderCanopyParticleY(
@@ -3268,9 +3273,14 @@ public final class RiftClientState {
             double direct=canopyAccentUnderCanopyParticleY(74,0,75.0D);
             double onePlant=canopyAccentUnderCanopyParticleY(74,1,75.0D);
             double twoPlants=canopyAccentUnderCanopyParticleY(74,2,75.0D);
-            boolean valid=shouldPlaceCanopyAccentBelowCamera(81.74D,78.62D)
-                && !shouldPlaceCanopyAccentBelowCamera(81.74D,81.30D)
-                && !shouldPlaceCanopyAccentBelowCamera(81.74D,82.0D)
+            boolean valid=Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
+                && Math.abs(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE-.05D)<1.0E-9D
+                && shouldPlaceCanopyAccentBelowCamera(81.74D,78.62D)
+                && shouldPlaceCanopyAccentBelowCamera(78.74D,78.62D)
+                && !shouldPlaceCanopyAccentBelowCamera(78.74D,78.69D)
+                && !shouldPlaceCanopyAccentBelowCamera(78.74D,78.74D)
+                && !shouldPlaceCanopyAccentBelowCamera(78.74D,78.80D)
+                && !shouldPlaceCanopyAccentBelowCamera(81.74D,81.69D)
                 && !shouldPlaceCanopyAccentBelowCamera(Double.NaN,78.62D)
                 && Math.abs(direct-75.40D)<1.0E-9D
                 && Math.abs(onePlant-76.40D)<1.0E-9D
@@ -3283,8 +3293,8 @@ public final class RiftClientState {
                 throw new IllegalStateException("BLACK FREQUENCY under-canopy accent placement regression");
             canopyUnderCanopyPlacementProfileLogged=true;
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED cameraBelowLeafPlane=true directY={} onePlantY={} twoPlantY={} bounded=true finite=true loadedColumnOnly=true",
-                direct,onePlant,twoPlants);
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED cameraBelowLeafPlane=true cameraClearance={} nearPlane=true directY={} onePlantY={} twoPlantsY={} bounded=true finite=true loadedColumnOnly=true",
+                GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE,direct,onePlant,twoPlants);
         }
 
         // L-infinity normalization puts the mote just past the dominant camera-facing block edge.
