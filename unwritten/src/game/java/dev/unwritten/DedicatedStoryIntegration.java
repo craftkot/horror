@@ -588,8 +588,8 @@ final class DedicatedStoryIntegration {
 
     private static Connected dieAndRespawn(MinecraftServer server,Connected connected){
         var old=connected.player();
-        old.hurtServer(old.level(),old.damageSources().genericKill(),Float.MAX_VALUE);
-        check(!old.isAlive(),"actual survival-player death");
+        boolean accepted=old.hurtServer(old.level(),old.damageSources().fellOutOfWorld(),Float.MAX_VALUE);
+        check(!old.isAlive(),"actual survival-player death (damageAccepted="+accepted+", health="+old.getHealth()+")");
         old.connection.handleClientCommand(new net.minecraft.network.protocol.game.ServerboundClientCommandPacket(
             net.minecraft.network.protocol.game.ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
         var player=server.getPlayerList().getPlayer(old.getUUID());
