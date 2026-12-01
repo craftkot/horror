@@ -48,6 +48,12 @@ final class DedicatedStoryIntegration {
                 ctx.getSource().sendSuccess(() -> Component.literal("UNWRITTEN_STORY_ROUNDTRIP_OK"), false);
                 return 1;
             }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_follow")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                companionTravel(ctx.getSource().getServer(),returns,travel,state);
+                return 1;
+            }));
         event.getDispatcher().register(Commands.literal("unwritten_ci_recovery")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
@@ -501,6 +507,45 @@ final class DedicatedStoryIntegration {
      * with fresh server-player instances and a memory transport. The reconnect
      * fixture supplies the dimension that vanilla would restore from player data;
      * this does not assert vanilla's client handshake or player-data loader. */
+    private static void companionTravel(MinecraftServer server,DimensionReturnManager returns,
+                                        DimensionTravelManager travel,
+                                        Function<ServerPlayer,PlayerStateStore.State> state){
+        var overworld=server.overworld();var help=storyLevel(server,"help");
+        for(int x=-1;x<=0;x++)for(int z=-1;z<=0;z++)help.getChunk(x,z);
+        var live=new ArrayList<Connected>();
+        try{
+            var a=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-follow-a"));live.add(a);
+            var b=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-follow-b"));live.add(b);
+            var first=a.player();var second=b.player();
+            var origin=fixture(overworld);
+            var other=origin.offset(2,0,0);
+            position(first,origin,22f,-11f);position(second,other,-51f,17f);
+            var anchorA=anchor(first);var anchorB=anchor(second);
+            check(travel.follow(second)==0,"no invitation cannot teleport");
+            enter(travel,first,"help",help);
+            check(second.level()==overworld&&travel.hasFollowOffer(second),"companion receives voluntary invitation");
+            position(second,other.offset(20,0,0),-51f,17f);
+            check(travel.follow(second)==0&&second.level()==overworld,"distant companion cannot follow");
+            position(second,other,-51f,17f);
+            check(travel.follow(second)>0&&second.level()==help,"nearby companion follows voluntarily");
+            assertPersisted(server,first,anchorA);assertPersisted(server,second,anchorB);
+            check(!first.getBoundingBox().intersects(second.getBoundingBox()),"companion arrival is separate");
+            check(travel.follow(second)==0,"invitation cannot be reused");
+            check(returns.requestReturn(first,false)>0&&returns.requestReturn(second,false)>0,"both companions return");
+            verifyReturn(first,anchorA,state);verifyReturn(second,anchorB,state);
+            enter(travel,first,"help",help);
+            check(travel.hasFollowOffer(second),"new trip offers another invitation");
+            for(int i=0;i<DimensionTravelPolicy.FOLLOW_TICKS;i++)travel.tick(server);
+            check(!travel.hasFollowOffer(second)&&travel.follow(second)==0,"expired invitation cannot teleport");
+            check(returns.requestReturn(first,false)>0,"leader returns after expiry");
+            verifyReturn(first,anchorA,state);
+            enter(travel,first,"help",help);
+            check(returns.requestReturn(first,false)>0,"leader leaves before acceptance");
+            check(travel.follow(second)==0&&second.level()==overworld,"stale destination cannot be followed");
+            LogUtils.getLogger().info("UNWRITTEN_COMPANION_TRAVEL_OK: optional nearby follow, distinct anchors, expiry and stale destination rejection");
+        }finally{for(var connected:live)disconnectNow(server,connected);}
+    }
+
     private static void reconnectRecovery(MinecraftServer server,DimensionReturnManager returns,
                                           DimensionTravelManager travel,
                                           Function<ServerPlayer,PlayerStateStore.State> state){

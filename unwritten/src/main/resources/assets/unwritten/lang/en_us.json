@@ -78,5 +78,7 @@
   "event.unwritten.dimension.null.answer": "<Null> I was never standing there.",
   "event.unwritten.coop.footsteps": "You heard a third set of footsteps.",
   "event.unwritten.coop.breath": "Someone breathed beside you. No footsteps.",
-  "event.unwritten.coop.end": "There are only two of you. Right?"
+  "event.unwritten.coop.end": "There are only two of you. Right?",
+  "event.unwritten.follow.offer": "%s vanished nearby. If you want to follow, stay near the place of disappearance and use /unwritten follow within 90 seconds.",
+  "event.unwritten.follow.unavailable": "The path is no longer available, or you are too far from the place of disappearance."
 }

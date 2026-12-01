@@ -12,6 +12,13 @@ public final class DimensionTravelPolicyTest {
   check(DimensionTravelPolicy.isOwnedDimension("unwritten:help")&&DimensionTravelPolicy.isOwnedDimension("unwritten:sacrifice"),"both dimensions are mod-owned");
   check(ReturnAnchorPolicy.shouldCapture("minecraft:overworld",DimensionTravelPolicy.HELP_ID),"first entry captures origin");
   check(!ReturnAnchorPolicy.shouldCapture(DimensionTravelPolicy.HELP_ID,DimensionTravelPolicy.SACRIFICE_ID),"story transition preserves first origin");
+  check(DimensionTravelPolicy.canFollow("minecraft:overworld","minecraft:overworld",DimensionTravelPolicy.HELP_ID,256,1799),"nearby companion can opt in");
+  check(!DimensionTravelPolicy.canFollow("minecraft:overworld","minecraft:overworld",DimensionTravelPolicy.HELP_ID,257,0),"outside departure radius");
+  check(!DimensionTravelPolicy.canFollow("minecraft:overworld","minecraft:overworld",DimensionTravelPolicy.HELP_ID,0,1800),"expired invitation");
+  check(!DimensionTravelPolicy.canFollow("minecraft:the_nether","minecraft:overworld",DimensionTravelPolicy.HELP_ID,0,0),"wrong source dimension");
+  check(!DimensionTravelPolicy.canFollow("minecraft:overworld","minecraft:overworld","minecraft:the_end",0,0),"cannot follow into arbitrary dimensions");
+  check(DimensionTravelPolicy.canFollow(DimensionTravelPolicy.HELP_ID,DimensionTravelPolicy.HELP_ID,DimensionTravelPolicy.SACRIFICE_ID,0,0),"follow between story dimensions");
+  check(!DimensionTravelPolicy.canFollow("minecraft:overworld","minecraft:overworld",DimensionTravelPolicy.HELP_ID,Double.NaN,0),"nonfinite distance");
 
   var adds=new java.util.ArrayList<String>();
   var removes=new java.util.ArrayList<String>();
