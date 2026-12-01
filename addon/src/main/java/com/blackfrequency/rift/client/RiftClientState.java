@@ -1024,6 +1024,8 @@ public final class RiftClientState {
         private static boolean canopyAccentLeafEdgeOffsetLogged;
         private static boolean canopyAccentLeafEdgeFallbackRuntimeLogged;
         private static boolean canopyAccentVerticalFallbackRuntimeLogged;
+        private static boolean canopyUnderCanopyPlacementProfileLogged;
+        private static boolean canopyUnderCanopyRuntimeLogged;
         private static boolean sampleCacheReuseLogged;
         private static boolean surfaceSearchProfileLogged;
         private static net.minecraft.client.multiplayer.ClientLevel cachedLevel;
@@ -3218,6 +3220,73 @@ public final class RiftClientState {
             return Double.isFinite(liftedY) && liftedY>baseY ? liftedY : Double.NaN;
         }
 
+        // A camera below the leaf plane cannot see motes lifted above that plane.
+        // Keep those accents in the nearest safe air cell above the ground instead.
+        private static boolean shouldPlaceCanopyAccentBelowCamera(double accentY,double cameraY) {
+            return Double.isFinite(accentY) && Double.isFinite(cameraY)
+                && cameraY+.5D<accentY;
+        }
+
+        private static double canopyAccentUnderCanopyParticleY(
+                int supportBlockY,int skippedPlants,double groundY) {
+            if(!Double.isFinite(groundY) || skippedPlants<0
+                || skippedPlants>GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS) return Double.NaN;
+            long clearCellY=(long)supportBlockY+1L+(long)skippedPlants;
+            if(clearCellY<Integer.MIN_VALUE || clearCellY>Integer.MAX_VALUE) return Double.NaN;
+            double particleY=clearCellY+GROUND_CANOPY_ACCENT_VERTICAL_OFFSET;
+            double heightAboveGround=particleY-groundY;
+            return Double.isFinite(particleY) && Double.isFinite(heightAboveGround)
+                && heightAboveGround>=.20D
+                && heightAboveGround<=GROUND_CANOPY_LEAF_ACCENT_MAX_HEIGHT_ABOVE_GROUND
+                ? particleY : Double.NaN;
+        }
+
+        // The source column is already known to be loaded. Only inspect that column and
+        // the existing bounded BushBlock allowlist; never request a neighboring chunk.
+        private static double findCanopyAccentUnderCanopyParticleY(Level level,int blockX,int blockZ,
+                double groundY,double cameraY,BlockPos.MutableBlockPos cursor) {
+            if(level==null || cursor==null || !Double.isFinite(groundY) || !Double.isFinite(cameraY)
+                || !level.hasChunk(blockX>>4,blockZ>>4)) return Double.NaN;
+            double supportBlockValue=Math.ceil(groundY)-1.0D;
+            if(!Double.isFinite(supportBlockValue)
+                || supportBlockValue<Integer.MIN_VALUE || supportBlockValue>Integer.MAX_VALUE) return Double.NaN;
+            int supportBlockY=(int)supportBlockValue;
+            long firstHeadY=(long)supportBlockY+1L;
+            if(firstHeadY<level.getMinBuildHeight() || firstHeadY>=level.getMaxBuildHeight()) return Double.NaN;
+            cursor.set(blockX,(int)firstHeadY,blockZ);
+            if(!level.getWorldBorder().isWithinBounds(cursor)) return Double.NaN;
+            BlockState firstHead=level.getBlockState(cursor);
+            int skippedPlants=canopyAccentPlantSurfaceSkippedPlants(
+                level,blockX,supportBlockY,blockZ,firstHead,cursor);
+            double particleY=canopyAccentUnderCanopyParticleY(supportBlockY,skippedPlants,groundY);
+            if(!Double.isFinite(particleY) || particleY>=cameraY-.25D) return Double.NaN;
+            return particleY;
+        }
+
+        private static void verifyCanopyAccentUnderCanopyPlacementProfile() {
+            if(canopyUnderCanopyPlacementProfileLogged) return;
+            double direct=canopyAccentUnderCanopyParticleY(74,0,75.0D);
+            double onePlant=canopyAccentUnderCanopyParticleY(74,1,75.0D);
+            double twoPlants=canopyAccentUnderCanopyParticleY(74,2,75.0D);
+            boolean valid=shouldPlaceCanopyAccentBelowCamera(81.74D,78.62D)
+                && !shouldPlaceCanopyAccentBelowCamera(81.74D,81.30D)
+                && !shouldPlaceCanopyAccentBelowCamera(81.74D,82.0D)
+                && !shouldPlaceCanopyAccentBelowCamera(Double.NaN,78.62D)
+                && Math.abs(direct-75.40D)<1.0E-9D
+                && Math.abs(onePlant-76.40D)<1.0E-9D
+                && Math.abs(twoPlants-77.40D)<1.0E-9D
+                && Double.isNaN(canopyAccentUnderCanopyParticleY(74,-1,75.0D))
+                && Double.isNaN(canopyAccentUnderCanopyParticleY(74,3,75.0D))
+                && Double.isNaN(canopyAccentUnderCanopyParticleY(Integer.MAX_VALUE,2,75.0D))
+                && Double.isNaN(canopyAccentUnderCanopyParticleY(74,0,Double.NaN));
+            if(!valid)
+                throw new IllegalStateException("BLACK FREQUENCY under-canopy accent placement regression");
+            canopyUnderCanopyPlacementProfileLogged=true;
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED cameraBelowLeafPlane=true directY={} onePlantY={} twoPlantY={} bounded=true finite=true loadedColumnOnly=true",
+                direct,onePlant,twoPlants);
+        }
+
         // L-infinity normalization puts the mote just past the dominant camera-facing block edge.
         private static double canopyAccentLeafEdgeOffset(double cameraDeltaX,double cameraDeltaZ,boolean xAxis) {
             if(!Double.isFinite(cameraDeltaX) || !Double.isFinite(cameraDeltaZ)) return 0.0D;
@@ -3601,6 +3670,7 @@ public final class RiftClientState {
                 int worldAnchorX,int worldAnchorZ,Vec3 camera) {
             groundCanopyAccentParticlesEmitted=0;
             if(level==null || segments==null || segments.isEmpty()) return 0;
+            if(VERIFY_GROUND_MESH_PROFILES) verifyCanopyAccentUnderCanopyPlacementProfile();
             if(VERIFY_GROUND_MESH_PROFILES && groundCanopyAccentLogLevel!=level) {
                 groundCanopyAccentLogLevel=level;
                 resetCanopyAccentParticleLog();
@@ -3658,6 +3728,21 @@ public final class RiftClientState {
                 double velocityZ=canopyAccentHorizontalVelocity(x,z,1,emissionEpoch,dimensionSalt);
                 if(!canopyAccentHorizontalDriftWithinBounds(velocityX,velocityZ)) continue;
                 boolean leafTopAccent=GROUND_CANOPY_ACCENT_LEAF_TOP[i];
+                if(leafTopAccent && isSafeCameraPosition(camera)
+                    && shouldPlaceCanopyAccentBelowCamera(accentY,camera.y)) {
+                    double underCanopyY=findCanopyAccentUnderCanopyParticleY(
+                        level,x,z,groundY,camera.y,SURFACE_CURSOR);
+                    if(Double.isFinite(underCanopyY) && underCanopyY<accentY) {
+                        double leafTopY=accentY;
+                        accentY=underCanopyY;
+                        if(VERIFY_GROUND_MESH_PROFILES && !canopyUnderCanopyRuntimeLogged) {
+                            com.mojang.logging.LogUtils.getLogger().info(
+                                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED x={} z={} leafTopY={} particleY={} cameraY={} loadedOnly=true radius=48 clientOnly=true",
+                                x,z,leafTopY,accentY,camera.y);
+                            canopyUnderCanopyRuntimeLogged=true;
+                        }
+                    }
+                }
                 boolean liftedAccent=isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);
                 double verticalSpeed=canopyAccentVerticalSpeed(liftedAccent);
                 if(liftedAccent)

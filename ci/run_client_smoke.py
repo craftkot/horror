@@ -7658,6 +7658,15 @@ def capture_test_world():
                       {"markerVerified":particle_log_ring_marker in log_after,
                        "particleLogLines":particle_log_lines,"maximum":256},flush=True)
                 return False
+            if os.environ.get("BF_TEST_NORMAL_CANOPY")=="1":
+                under_canopy_marker=(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
+                    "loadedOnly=true radius=48 clientOnly=true"
+                )
+                if under_canopy_marker not in log_after:
+                    print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive an under-canopy accent",
+                          flush=True)
+                    return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
                 "roundRobinAcrossArms=true stackedPreferredWithinArm=true stableWithinArmClass=true "

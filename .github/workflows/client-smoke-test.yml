@@ -22,6 +22,7 @@ jobs:
         recovery: [normal, sparse, green-phase]
     env:
       BF_TEST_SPARSE_RECOVERY: ${{ matrix.recovery == 'sparse' && '1' || '0' }}
+      BF_TEST_NORMAL_CANOPY: ${{ matrix.recovery == 'normal' && '1' || '0' }}
       BF_TEST_SNOW_BEACON: ${{ matrix.recovery == 'sparse' && '1' || '0' }}
       BF_TEST_GREEN_PHASE_PREVIEW: ${{ matrix.recovery == 'green-phase' && '1' || '0' }}
       CF_API_KEY: ${{ secrets.CF_API_KEY }}
