@@ -968,18 +968,18 @@ public final class RiftClientState {
             new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
         private static final int[] GROUND_CANOPY_ACCENT_VERTICAL_FALLBACK_LOGGED_Y=
             new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];
-        // Vanilla's transition dust animates each mote from a bright violet core to a deep purple edge.
-        // Reuse one immutable-by-convention option; the per-rebuild particle budget remains eight.
-        // Raise the violet midtones slightly so leaf-top accents remain distinct over dark foliage.
+        // Ground motes keep the darker violet palette; lifted canopy motes use a brighter
+        // transition so the fissure remains legible above dense leaves without bypassing depth.
         private static final Vector3f GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.72F,.30F,1.0F);
         private static final Vector3f GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.24F,.045F,.56F);
+        private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_START_COLOR=new Vector3f(.82F,.40F,1.0F);
+        private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.36F,.08F,.72F);
         private static final DustColorTransitionOptions GROUND_CANOPY_ACCENT_DUST=
             new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR,
                 GROUND_CANOPY_ACCENT_PARTICLE_SCALE);
-        // Reuse a second cached option for leaf-top and lifted-bush motes.
         private static final DustColorTransitionOptions GROUND_CANOPY_ACCENT_LIFTED_DUST=
-            new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR,
-                GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE);
+            new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_LIFTED_START_COLOR,
+                GROUND_CANOPY_ACCENT_LIFTED_END_COLOR,GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE);
         private static int groundCanopyAccentCandidateCount;
         private static int groundCanopyAccentFallbackScans;
         private static int groundCanopyAccentFallbackHits;
@@ -3800,20 +3800,21 @@ public final class RiftClientState {
                 && color.z>=0.0F && color.z<=1.0F;
         }
         private static boolean isCanopyAccentTransitionOptionValid(
-                DustColorTransitionOptions option,float expectedScale) {
-            if(option==null || !Float.isFinite(expectedScale) || expectedScale<=0.0F) return false;
+                DustColorTransitionOptions option,float expectedScale,Vector3f expectedStart,Vector3f expectedEnd) {
+            if(option==null || !Float.isFinite(expectedScale) || expectedScale<=0.0F
+                || expectedStart==null || expectedEnd==null) return false;
             Vector3f from=option.getFromColor();
             Vector3f to=option.getToColor();
             return isCanopyAccentTransitionColorValid(from)
                 && isCanopyAccentTransitionColorValid(to)
                 && Float.isFinite(option.getScale())
                 && Math.abs(option.getScale()-expectedScale)<=1.0E-6F
-                && Math.abs(from.x-GROUND_CANOPY_ACCENT_START_COLOR.x)<=1.0E-6F
-                && Math.abs(from.y-GROUND_CANOPY_ACCENT_START_COLOR.y)<=1.0E-6F
-                && Math.abs(from.z-GROUND_CANOPY_ACCENT_START_COLOR.z)<=1.0E-6F
-                && Math.abs(to.x-GROUND_CANOPY_ACCENT_END_COLOR.x)<=1.0E-6F
-                && Math.abs(to.y-GROUND_CANOPY_ACCENT_END_COLOR.y)<=1.0E-6F
-                && Math.abs(to.z-GROUND_CANOPY_ACCENT_END_COLOR.z)<=1.0E-6F;
+                && Math.abs(from.x-expectedStart.x)<=1.0E-6F
+                && Math.abs(from.y-expectedStart.y)<=1.0E-6F
+                && Math.abs(from.z-expectedStart.z)<=1.0E-6F
+                && Math.abs(to.x-expectedEnd.x)<=1.0E-6F
+                && Math.abs(to.y-expectedEnd.y)<=1.0E-6F
+                && Math.abs(to.z-expectedEnd.z)<=1.0E-6F;
         }
 
         // Any stacked plant needs the lifted dust profile, whether found directly or beside the fissure.
@@ -4123,6 +4124,8 @@ public final class RiftClientState {
             boolean particleColorTransitionProfile=
                 isCanopyAccentTransitionColorValid(GROUND_CANOPY_ACCENT_START_COLOR)
                 && isCanopyAccentTransitionColorValid(GROUND_CANOPY_ACCENT_END_COLOR)
+                && isCanopyAccentTransitionColorValid(GROUND_CANOPY_ACCENT_LIFTED_START_COLOR)
+                && isCanopyAccentTransitionColorValid(GROUND_CANOPY_ACCENT_LIFTED_END_COLOR)
                 && GROUND_CANOPY_ACCENT_START_COLOR.x>=.70F
                 && GROUND_CANOPY_ACCENT_START_COLOR.y>=.28F
                 && GROUND_CANOPY_ACCENT_START_COLOR.z==1.0F
@@ -4132,10 +4135,23 @@ public final class RiftClientState {
                 && GROUND_CANOPY_ACCENT_START_COLOR.x>GROUND_CANOPY_ACCENT_END_COLOR.x
                 && GROUND_CANOPY_ACCENT_START_COLOR.y>GROUND_CANOPY_ACCENT_END_COLOR.y
                 && GROUND_CANOPY_ACCENT_START_COLOR.z>GROUND_CANOPY_ACCENT_END_COLOR.z
-                && isCanopyAccentTransitionOptionValid(
-                    GROUND_CANOPY_ACCENT_DUST,GROUND_CANOPY_ACCENT_PARTICLE_SCALE)
-                && isCanopyAccentTransitionOptionValid(
-                    GROUND_CANOPY_ACCENT_LIFTED_DUST,GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE);
+                && GROUND_CANOPY_ACCENT_LIFTED_START_COLOR.x>.80F
+                && GROUND_CANOPY_ACCENT_LIFTED_START_COLOR.y>.38F
+                && GROUND_CANOPY_ACCENT_LIFTED_START_COLOR.z==1.0F
+                && GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.x>.34F
+                && GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.y>.07F
+                && GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.z>.70F
+                && GROUND_CANOPY_ACCENT_LIFTED_START_COLOR.x>GROUND_CANOPY_ACCENT_START_COLOR.x
+                && GROUND_CANOPY_ACCENT_LIFTED_START_COLOR.y>GROUND_CANOPY_ACCENT_START_COLOR.y
+                && GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.x>GROUND_CANOPY_ACCENT_END_COLOR.x
+                && GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.y>GROUND_CANOPY_ACCENT_END_COLOR.y
+                && GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.z>GROUND_CANOPY_ACCENT_END_COLOR.z
+                && isCanopyAccentTransitionOptionValid(GROUND_CANOPY_ACCENT_DUST,
+                    GROUND_CANOPY_ACCENT_PARTICLE_SCALE,GROUND_CANOPY_ACCENT_START_COLOR,
+                    GROUND_CANOPY_ACCENT_END_COLOR)
+                && isCanopyAccentTransitionOptionValid(GROUND_CANOPY_ACCENT_LIFTED_DUST,
+                    GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE,GROUND_CANOPY_ACCENT_LIFTED_START_COLOR,
+                    GROUND_CANOPY_ACCENT_LIFTED_END_COLOR);
             boolean foliageClearanceProfile=particleOffsetBounded
                 && Math.abs((plantTop-70.8D)-GROUND_CANOPY_ACCENT_VERTICAL_OFFSET)<1.0E-9D
                 && Math.abs(groundSurfaceOffset(1.0D,Double.NaN)-1.0D)<1.0E-9D
@@ -4696,7 +4712,7 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_PARTICLE_SCALE,GROUND_CANOPY_ACCENT_VERTICAL_OFFSET,
                 GROUND_CANOPY_ACCENT_VERTICAL_SPEED);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED regularScale={} liftedScale={} leafTopOrStackedPlant=true samePalette=true cachedOptions=true budgetUnchanged=true",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED regularScale={} liftedScale={} leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true",
                 GROUND_CANOPY_ACCENT_PARTICLE_SCALE,GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_MOTION_PROFILE_VERIFIED regularVerticalSpeed={} liftedVerticalSpeed={} leafTopOrStackedPlant=true bounded=true particleBudgetUnchanged=true",
@@ -4712,9 +4728,11 @@ public final class RiftClientState {
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_DRIFT_PROFILE_VERIFIED deterministic=true temporalVariation=true dimensionScoped=true epochTicks={} horizontalMax={} horizontalOnly=true liftedVerticalSeparate=true bounded=true",
                 GROUND_CANOPY_ACCENT_EMISSION_INTERVAL_TICKS,GROUND_CANOPY_ACCENT_HORIZONTAL_SPEED);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_COLOR_TRANSITION_VERIFIED brightVioletToDeepViolet=true cachedOptions=true perParticleUpdate=true budgetUnchanged=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_COLOR_TRANSITION_VERIFIED baseAndLiftedPalettes=true cachedOptions=true perParticleUpdate=true budgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VIOLET_CONTRAST_PROFILE_VERIFIED start=0.72,0.30,1.0 end=0.24,0.045,0.56 startBrighter=true bounded=true cachedOptions=true budgetUnchanged=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_VIOLET_CONTRAST_PROFILE_VERIFIED start=0.82,0.40,1.0 end=0.36,0.08,0.72 brighterThanBase=true bounded=true cachedOptions=true budgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CACHED_TRANSITION_OPTIONS_VERIFIED baseScale={} liftedScale={} fromAndToColorsMatch=true finite=true",
                 GROUND_CANOPY_ACCENT_DUST.getScale(),GROUND_CANOPY_ACCENT_LIFTED_DUST.getScale());

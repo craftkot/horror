@@ -7247,7 +7247,7 @@ def capture_test_world():
                 return False
             canopy_lifted_particle_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
-                "regularScale=1.75 liftedScale=2.35 leafTopOrStackedPlant=true samePalette=true cachedOptions=true budgetUnchanged=true"
+                "regularScale=1.75 liftedScale=2.35 leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true"
             )
             if (canopy_lifted_particle_marker not in log_after
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
@@ -7411,14 +7411,22 @@ def capture_test_world():
                 return False
             canopy_color_transition_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_COLOR_TRANSITION_VERIFIED "
-                "brightVioletToDeepViolet=true cachedOptions=true perParticleUpdate=true budgetUnchanged=true"
+                "baseAndLiftedPalettes=true cachedOptions=true perParticleUpdate=true budgetUnchanged=true"
+            )
+            canopy_lifted_contrast_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_VIOLET_CONTRAST_PROFILE_VERIFIED "
+                "start=0.82,0.40,1.0 end=0.36,0.08,0.72 brighterThanBase=true bounded=true cachedOptions=true budgetUnchanged=true"
             )
             if (canopy_color_transition_marker not in log_after
+                    or canopy_lifted_contrast_marker not in log_after
                     or "import net.minecraft.core.particles.DustColorTransitionOptions;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.72F,.30F,1.0F);" not in camera_source
                     or "GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.24F,.045F,.56F);" not in camera_source
-                    or "new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR," not in camera_source):
-                print("WORLD_CAPTURE_FAIL: animated violet canopy mote color transition was not verified",flush=True)
+                    or "GROUND_CANOPY_ACCENT_LIFTED_START_COLOR=new Vector3f(.82F,.40F,1.0F);" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.36F,.08F,.72F);" not in camera_source
+                    or "new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR," not in camera_source
+                    or "new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_LIFTED_START_COLOR," not in camera_source):
+                print("WORLD_CAPTURE_FAIL: distinct bright-violet canopy transition was not verified",flush=True)
                 return False
             canopy_clearance_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED "
