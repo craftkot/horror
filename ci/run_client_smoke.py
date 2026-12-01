@@ -927,10 +927,15 @@ if (not FIRST_BLOCK_REMOVED_RE.fullmatch(
         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX=1 sampleZ=2 groundY=64.01 plantX=1 plantZ=1 arm=0 segment=5 anchorX=0 anchorZ=0 nextScan=true loadedOnly=true radius=48 plantY=64 plantClearable=true")):
     raise RuntimeError("BLACK FREQUENCY canopy fixture log regex regression")
 
-def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z):
-    # A fixture sample must come from the exact active mesh anchor. A sample from
-    # the initial spawn may still be geometrically inside the later 48-block
-    # fracture, but it is not part of that mesh and cannot be retried there.
+def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z,safe_pad=None,min_candidates=1):
+    # A fixture sample must belong to the exact active mesh anchor. Require a
+    # small candidate window before acting: the first client-side sample can
+    # become stale while the player is being returned to the authoritative pad.
+    # The server-side pad reach is checked again here, not inferred from the
+    # player's earlier client position recorded when the mesh was built.
+    if type(min_candidates) is not int or min_candidates<1:
+        return None
+    matching=[]
     for match in reversed(list(CANOPY_FIXTURE_SAMPLE_RE.finditer(log_text))):
         sample_x,sample_z=map(int,match.groups()[:2])
         plant_x,plant_z=map(int,match.groups()[3:5])
@@ -948,11 +953,17 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z):
         sample_dz=sample_z-anchor_z
         plant_dx=plant_x-anchor_x
         plant_dz=plant_z-anchor_z
-        if (sample_dx*sample_dx+sample_dz*sample_dz<=48*48
-                and plant_dx*plant_dx+plant_dz*plant_dz<=48*48):
-            return match
+        if (sample_dx*sample_dx+sample_dz*sample_dz>48*48
+                or plant_dx*plant_dx+plant_dz*plant_dz>48*48):
+            continue
+        matching.append((match,(plant_x,plant_y,plant_z)))
+    if len(matching)<min_candidates:
+        return None
+    for match,fixture in matching:
+        if safe_pad is not None and canopy_fixture_pair_recenter_plan(safe_pad,fixture) is None:
+            continue
+        return match
     return None
-
 
 GROUND_MESH_RENDERED_RE=re.compile(
     r"BLACK_FREQUENCY_GROUND_MESH_RENDERED segments=(\d+) arms=(\d+) anchorX=(-?\d+) anchorZ=(-?\d+) sampledColumns=(\d+) cacheHits=(\d+)"
@@ -1001,6 +1012,21 @@ _fixture_sample_probe_log=(
 _selected_fixture_sample=find_canopy_fixture_sample_for_anchor(_fixture_sample_probe_log,512,512)
 if _selected_fixture_sample is None or int(_selected_fixture_sample.group(4))!=514:
     raise RuntimeError("BLACK FREQUENCY canopy fixture anchor selection regression")
+
+_fixture_reach_probe_log=(
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=8 sampleZ=4 groundY=65.01 plantX=8 plantZ=3 arm=0 segment=9 "
+    "anchorX=4 anchorZ=4 nextScan=true loadedOnly=true radius=48 plantY=65 plantClearable=true\n"
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=4 sampleZ=8 groundY=67.01 plantX=5 plantZ=8 arm=1 segment=9 "
+    "anchorX=4 anchorZ=4 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true")
+_reachable_fixture_sample=find_canopy_fixture_sample_for_anchor(
+    _fixture_reach_probe_log,4,4,(1,69,7),min_candidates=2)
+if (_reachable_fixture_sample is None
+        or tuple(map(int,_reachable_fixture_sample.groups()[3:5]))!=(5,8)
+        or find_canopy_fixture_sample_for_anchor(
+            _fixture_reach_probe_log.split("\\n",1)[0],4,4,(1,69,7),min_candidates=2) is not None):
+    raise RuntimeError("BLACK FREQUENCY canopy fixture must wait for a second candidate and honor the final safe-pad reach")
 _stale_only_probe=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=510 sampleZ=512 groundY=74.01 plantX=510 plantZ=511 arm=0 segment=5 "
@@ -4275,8 +4301,9 @@ def capture_test_world():
                         first_edit=FIRST_BLOCK_REMOVED_RE.search(logs)
                         if anchor_match and first_edit:
                             anchor_x,anchor_z=map(int,anchor_match.groups())
+                            safe_pad_position=tuple(map(int,safe_pad.groups()))
                             fixture_sample_match=find_canopy_fixture_sample_for_anchor(
-                                logs,anchor_x,anchor_z)
+                                logs,anchor_x,anchor_z,safe_pad_position,min_candidates=2)
                             stale_fixture_samples=[
                                 match for match in CANOPY_FIXTURE_SAMPLE_RE.finditer(logs)
                                 if tuple(map(int,match.groups()[7:9]))!=(anchor_x,anchor_z)
