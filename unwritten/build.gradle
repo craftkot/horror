@@ -19,7 +19,7 @@ neoForge {
             if (providers.gradleProperty('unwrittenClientWorldSmoke').isPresent()) {
                 systemProperty 'unwritten.clientSmoke', 'true'
                 systemProperty 'unwritten.clientWorldSmoke', 'true'
-                programArguments.addAll('--quickPlayMultiplayer', '127.0.0.1:25565', '--username', 'UnwrittenCI')
+                programArguments.addAll('--username', 'UnwrittenCI')
             }
         }
         client2 {
@@ -28,7 +28,7 @@ neoForge {
             if (providers.gradleProperty('unwrittenClientWorldSmokeSecond').isPresent()) {
                 systemProperty 'unwritten.clientSmoke', 'true'
                 systemProperty 'unwritten.clientWorldSmoke', 'true'
-                programArguments.addAll('--quickPlayMultiplayer', '127.0.0.1:25565', '--username', 'UnwrittenCI2')
+                programArguments.addAll('--username', 'UnwrittenCI2')
             }
         }
         server {

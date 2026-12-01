@@ -4,6 +4,9 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -17,6 +20,8 @@ final class ClientSmoke {
  private static boolean reported;
  private static int submitted;
  private static boolean coopReported;
+ private static boolean worldConnectRequested;
+ private static int worldConnectTicks;
  static void rendered(){
   if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
   var mc=Minecraft.getInstance();
@@ -34,6 +39,19 @@ final class ClientSmoke {
    coopReported=true;
    LogUtils.getLogger().info("UNWRITTEN_COOP_CLIENT_OK: received personalized cue {}",contents.getKey());
   }
+ }
+ @SubscribeEvent
+ static void connectWorldSmokeClient(ClientTickEvent.Post event){
+  if(!Boolean.getBoolean("unwritten.clientWorldSmoke")||worldConnectRequested)return;
+  var mc=Minecraft.getInstance();
+  if(mc.level!=null||mc.player!=null||mc.getConnection()!=null)return;
+  if(mc.gui.screen() instanceof ConnectScreen){worldConnectRequested=true;return;}
+  if(++worldConnectTicks<60||mc.gui.screen()==null)return;
+  var address=ServerAddress.parseString("127.0.0.1:25565");
+  var data=new ServerData("EHTID CI","127.0.0.1:25565",ServerData.Type.OTHER);
+  worldConnectRequested=true;
+  LogUtils.getLogger().info("UNWRITTEN_CI_CONNECT_REQUESTED: opening local two-client test server");
+  ConnectScreen.startConnecting(mc.gui.screen(),mc,address,data,false,null);
  }
  @SubscribeEvent
  static void tick(ClientTickEvent.Post event){
