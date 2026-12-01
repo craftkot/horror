@@ -3303,6 +3303,17 @@ def capture_test_world():
     def is_rift_violet_pixel(r,g,b):
         # Reject pale lavender UI/death-screen skies; the rift must be saturated violet.
         return r>55 and b>80 and b>g*1.5 and r>g*1.5 and b-r<150
+    def is_rift_green_pixel(r,g,b):
+        # Green-phase light is blended over violet, so blue can remain close to green.
+        # Require green to beat red and stay within 5% of blue instead of demanding
+        # an unrealistically green-dominant pixel that misses the rendered teal-green rims.
+        return g>r*1.15 and g>b*.95 and g>25
+    if (not is_rift_green_pixel(59,110,95)
+            or is_rift_green_pixel(151,63,219)
+            or is_rift_green_pixel(45,50,80)
+            or not is_rift_violet_pixel(151,63,219)):
+        raise RuntimeError("BLACK FREQUENCY violet/green sky pixel classifiers overlap or reject rendered green rim")
+    print("WORLD_CAPTURE: violet and green-biased sky pixel classifiers verified",flush=True)
     def is_ground_violet_dust_pixel(r,g,b):
         # Base Dust has a low green/red ratio; keep it separate from the brighter accent.
         return (25 <= r <= 125 and g <= r*.32 and b >= 130
@@ -3823,7 +3834,7 @@ def capture_test_world():
                             row_longest=max(row_longest,current_run)
                         else:
                             current_run=0
-                        if g>r*1.15 and g>b*1.15 and g>25:
+                        if is_rift_green_pixel(r,g,b):
                             green+=1
                             row_green+=1
                             green_current_run+=1
