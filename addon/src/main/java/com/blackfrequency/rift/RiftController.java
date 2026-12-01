@@ -520,6 +520,13 @@ public final class RiftController {
             && candidateBytes<=MAX_SNAPSHOT_RETAINED_ESTIMATE_BYTES-retainedBytes;
     }
 
+    // Saved anchors are untrusted NBT coordinates. Widen before abs so Integer.MIN_VALUE
+    // cannot wrap negative and pass the horizontal world-coordinate guard.
+    private static boolean isValidSavedAnchorCoordinates(int x,int z) {
+        return Math.abs((long)x)<=30_000_000L
+            && Math.abs((long)z)<=30_000_000L;
+    }
+
     private static long boundedElapsed(long value) {
         return Math.max(0L,Math.min(DAY*10L,value));
     }
@@ -1665,7 +1672,8 @@ public final class RiftController {
         static State load(CompoundTag n) {
             State s = new State();
             s.elapsed=readBoundedElapsed(n,s);
-            boolean anchorCoordinatesValid=n.contains("x",Tag.TAG_INT)&&n.contains("z",Tag.TAG_INT);
+            boolean anchorCoordinatesValid=n.contains("x",Tag.TAG_INT)&&n.contains("z",Tag.TAG_INT)
+                && isValidSavedAnchorCoordinates(n.getInt("x"),n.getInt("z"));
             // Never let a truncated or mistyped anchor silently default to (0,0).
             // Active fracture state is quarantined below; restoration snapshots remain usable.
             s.x=anchorCoordinatesValid?n.getInt("x"):0;
@@ -4462,6 +4470,21 @@ public final class RiftController {
             && wrongType.x==damagedPos.getX() && wrongType.z==damagedPos.getZ()
             && wrongType.isDirty();
 
+        CompoundTag outOfRangeAnchor=missingAnchor.copy();
+        outOfRangeAnchor.putInt("x",30_000_001);
+        outOfRangeAnchor.putInt("z",Integer.MIN_VALUE);
+        State outOfRange=State.load(outOfRangeAnchor);
+        boolean outOfRangeStopped=outOfRange.finished
+            && outOfRange.centerOutIndex==CENTER_OUT_COLUMN_COUNT
+            && outOfRange.snapshots.size()==1
+            && outOfRange.x==damagedPos.getX() && outOfRange.z==damagedPos.getZ()
+            && outOfRange.isDirty();
+        boolean coordinateBoundsProfile=isValidSavedAnchorCoordinates(0,0)
+            && isValidSavedAnchorCoordinates(30_000_000,-30_000_000)
+            && !isValidSavedAnchorCoordinates(30_000_001,0)
+            && !isValidSavedAnchorCoordinates(0,Integer.MIN_VALUE)
+            && !isValidSavedAnchorCoordinates(Integer.MIN_VALUE,0);
+
         CompoundTag emptyFracture=new CompoundTag();
         emptyFracture.putBoolean("initialized",true);
         emptyFracture.putBoolean("started",true);
@@ -4502,8 +4525,8 @@ public final class RiftController {
         State valid=State.load(validAnchor);
         boolean validUnchanged=valid.x==12 && valid.z==-7 && !valid.isDirty();
 
-        if(!missingStopped || !wrongTypeStopped || !emptyFractureReinitialized
-            || !restoringPreserved || !validUnchanged)
+        if(!missingStopped || !wrongTypeStopped || !outOfRangeStopped || !coordinateBoundsProfile
+            || !emptyFractureReinitialized || !restoringPreserved || !validUnchanged)
             throw new IllegalStateException("CI saved fracture anchor coordinate quarantine regression"
                 +" missingStopped="+missingStopped
                 +" wrongTypeStopped="+wrongTypeStopped
@@ -4511,6 +4534,7 @@ public final class RiftController {
                 +" restoringPreserved="+restoringPreserved
                 +" validUnchanged="+validUnchanged);
         LOGGER.info("BLACK_FREQUENCY_TEST FRACTURE_ANCHOR_COORDINATE_QUARANTINE_VERIFIED missing=true wrongType=true activeFractureStopped=true emptyFractureReinitialized=true restoringPreserved=true validUnchanged=true fallbackBeacon=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST FRACTURE_ANCHOR_COORDINATE_RANGE_GUARD_VERIFIED maxAbs=30000000 widenedAbs=true outOfRangeRejected=true snapshotFallback=true activeScanStopped=true");
     }
 
     private static void verifyMalformedInitializedFlagQuarantine() {
