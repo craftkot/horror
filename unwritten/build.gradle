@@ -36,6 +36,9 @@ neoForge {
             if (providers.gradleProperty('unwrittenStoryIntegration').isPresent()) {
                 systemProperty 'unwritten.storyIntegrationTest', 'true'
             }
+            if (providers.gradleProperty('unwrittenClientWorldSmokeServer').isPresent()) {
+                systemProperty 'unwritten.clientWorldSmokeServer', 'true'
+            }
         }
         gameTestServer {
             type = 'gameTestServer'

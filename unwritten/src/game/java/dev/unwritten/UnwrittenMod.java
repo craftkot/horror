@@ -61,17 +61,18 @@ public final class UnwrittenMod {
     private final SocialAnomalies social = new SocialAnomalies();
     private static final TagKey<Block> ORES=TagKey.create(Registries.BLOCK,Identifier.fromNamespaceAndPath("c","ores"));
     public UnwrittenMod(net.neoforged.bus.api.IEventBus modBus, ModContainer modContainer) {
-        if (ModList.get().isLoaded("testframework")) {
-            GameTestBootstrap.init(modBus, modContainer);
-            if (!net.neoforged.fml.loading.FMLEnvironment.isProduction()
-                    && Boolean.getBoolean("unwritten.storyIntegrationTest")) {
-                NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
-                    DedicatedStoryIntegration.register(event, returns, dimensions, shrineTrials, landmarkLore, epilogue, chases, coop, this::session));
-                LogUtils.getLogger().info("Unwritten: dedicated story integration command enabled.");
-            }
-        } else {
-            LogUtils.getLogger().info("Unwritten: test framework absent; normal gameplay mode.");
+        boolean hasTestFramework=ModList.get().isLoaded("testframework");
+        if(hasTestFramework)GameTestBootstrap.init(modBus,modContainer);
+        boolean storyIntegration=!net.neoforged.fml.loading.FMLEnvironment.isProduction()
+            &&hasTestFramework&&Boolean.getBoolean("unwritten.storyIntegrationTest");
+        boolean clientWorldSmoke=!net.neoforged.fml.loading.FMLEnvironment.isProduction()
+            &&Boolean.getBoolean("unwritten.clientWorldSmokeServer");
+        if(storyIntegration||clientWorldSmoke){
+            NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
+                DedicatedStoryIntegration.register(event,returns,dimensions,shrineTrials,landmarkLore,epilogue,chases,coop,this::session));
+            LogUtils.getLogger().info("Unwritten: dedicated integration commands enabled.");
         }
+        if(!hasTestFramework)LogUtils.getLogger().info("Unwritten: test framework absent; normal gameplay mode.");
         WorldgenFeatureRegistry.register(modBus);
         StalkerEntityRegistry.register(modBus);
         StorySounds.register(modBus);
