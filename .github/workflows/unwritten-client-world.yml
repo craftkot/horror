@@ -1,0 +1,81 @@
+name: Unwritten in-world client
+on:
+  push:
+    branches: [unwritten-world-client]
+    paths: ['unwritten/**', '.github/workflows/unwritten-client-world.yml']
+  workflow_dispatch:
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Install software graphics
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 mesa-vulkan-drivers vulkan-tools mesa-utils
+      - name: Connect actual client to disposable local server and render Stalker
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+          SDL_VIDEO_DRIVER: 'x11'
+          SDL_VIDEO_X11_FORCE_EGL: '1'
+          MESA_LOADER_DRIVER_OVERRIDE: 'llvmpipe'
+        run: |
+          set -euo pipefail
+          mkdir -p unwritten/run/server unwritten/run/client
+          printf 'eula=true\n' > unwritten/run/server/eula.txt
+          printf 'server-ip=127.0.0.1\nserver-port=25565\nonline-mode=false\nenforce-secure-profile=false\nwhite-list=false\nenable-rcon=true\nrcon.password=unwritten-local-client-ci\nrcon.port=25575\nbroadcast-rcon-to-ops=false\nlevel-name=client-ci-world\nlevel-seed=26031201\nview-distance=4\nsimulation-distance=4\nspawn-protection=0\n' > unwritten/run/server/server.properties
+          printf 'lang:en_us\nfullscreen:false\nrenderDistance:4\n' > unwritten/run/client/options.txt
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          setsid gradle -p unwritten -PunwrittenWithoutTestFramework runServer --no-daemon </dev/null >/tmp/unwritten-world-server.log 2>&1 &
+          server_pid=$!
+          client_pid=""
+          fixture_pid=""
+          cleanup() {
+            for pid in "$fixture_pid" "$client_pid" "$server_pid"; do
+              if [[ -n "$pid" ]]; then kill -- -"$pid" 2>/dev/null || true; fi
+            done
+          }
+          trap cleanup EXIT
+          ready=0
+          for _ in $(seq 1 240); do
+            if grep -Fq 'The Unwritten story dimensions are ready' /tmp/unwritten-world-server.log; then ready=1; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat /tmp/unwritten-world-server.log; exit 1; fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenClientWorldSmoke -PunwrittenWithoutTestFramework runClient --no-daemon >/tmp/unwritten-world-client.log 2>&1 &
+          client_pid=$!
+          setsid python3 unwritten/tools/client-world-fixture.py >/tmp/unwritten-world-fixture.log 2>&1 &
+          fixture_pid=$!
+          for _ in $(seq 1 600); do
+            if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client.log; then
+              echo 'Actual client joined the isolated server and submitted the Stalker renderer repeatedly.'
+              exit 0
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$client_pid" 2>/dev/null; then break; fi
+            if ! kill -0 "$fixture_pid" 2>/dev/null && ! grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log; then break; fi
+            sleep 1
+          done
+          cat /tmp/unwritten-world-fixture.log /tmp/unwritten-world-client.log /tmp/unwritten-world-server.log
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unwritten-world-client-logs
+          path: |
+            /tmp/unwritten-world-client.log
+            /tmp/unwritten-world-server.log
+            /tmp/unwritten-world-fixture.log
+            unwritten/run/client/crash-reports
+          if-no-files-found: warn
