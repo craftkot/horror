@@ -71,8 +71,8 @@ final class DedicatedStoryIntegration {
                         check(dim.equals("unwritten:help")||dim.equals("unwritten:sacrifice"),"Natural verification needs a story dimension");
                         int x=IntegerArgumentType.getInteger(ctx,"x"),z=IntegerArgumentType.getInteger(ctx,"z");
                         boolean help=dim.equals("unwritten:help");
-                        for(int cx=(x-20)>>4;cx<=(x+20)>>4;cx++)
-                            for(int cz=(z-20)>>4;cz<=(z+20)>>4;cz++)level.getChunk(cx,cz);
+                        for(int cx=(x-48)>>4;cx<=(x+48)>>4;cx++)
+                            for(int cz=(z-48)>>4;cz<=(z+48)>>4;cz++)level.getChunk(cx,cz);
                         verifyJigsawAt(ctx.getSource().getServer(),help?"help":"sacrifice",-1,
                             help?Blocks.CHISELED_QUARTZ_BLOCK:Blocks.GILDED_BLACKSTONE,
                             help?Blocks.LODESTONE:Blocks.CHISELED_NETHER_BRICKS,x,z,true);
@@ -125,7 +125,8 @@ final class DedicatedStoryIntegration {
         var mainMarkers=new ArrayList<BlockPos>();var annexMarkers=new ArrayList<BlockPos>();
         int minY=y<0?level.getMinY():y-2;
         int maxY=y<0?level.getMaxY():y+5;
-        for(int x=centerX-20;x<=centerX+20;x++)for(int z=centerZ-20;z<=centerZ+20;z++)for(int scanY=minY;scanY<maxY;scanY++){
+        int radius=natural?48:20;
+        for(int x=centerX-radius;x<=centerX+radius;x++)for(int z=centerZ-radius;z<=centerZ+radius;z++)for(int scanY=minY;scanY<maxY;scanY++){
             BlockPos p=new BlockPos(x,scanY,z);
             var state=level.getBlockState(p);
             if(state.is(main))mainMarkers.add(p);
