@@ -23,7 +23,7 @@ final class StalkerRenderer extends MobRenderer<UnwrittenStalker,StalkerRenderSt
   if(Boolean.getBoolean("unwritten.clientSmoke"))model.verifyAnimation();
   return model;
  }
- @Override public Identifier getTextureLocation(StalkerRenderState state){return TEXTURE;}
+ @Override public Identifier getTextureLocation(StalkerRenderState state){ClientSmoke.rendered();return TEXTURE;}
  @Override public StalkerRenderState createRenderState(){return new StalkerRenderState();}
  @Override public void extractRenderState(UnwrittenStalker mob,StalkerRenderState state,float partialTick){
   super.extractRenderState(mob,state,partialTick);

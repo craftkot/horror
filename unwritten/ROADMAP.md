@@ -47,3 +47,6 @@ The dedicated-server CI verifies both custom dimensions, generated safe arrival 
 Prioritize a playable two-player alpha, existing assets, safe world changes and actual co-op pacing over public-release polish. Both dimension-events and reconnect server integration passed in isolated branches; combined regression pending.
 
 Co-op segment: an optional paired Null-related scare presents distinct sound and text cues to two nearby players. Both are excluded from ordinary random events during the short sequence; cancellation affects the pair, with a two-minute online cooldown. A calm epilogue no longer requires solitude. No additional models or world edits. Separate CI pending.
+
+## In-world graphical client validation
+The isolated world-client segment starts a real offline-mode dedicated server bound only to localhost in CI, connects an actual software-rendered client, teleports the test account onto a disposable platform and summons the existing Stalker. The opt-in client marker requires repeated texture/render-path calls with a live world and player. This does not evaluate artistic quality or assert subjective sound playback. No original model changes. Verification pending.

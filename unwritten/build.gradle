@@ -16,6 +16,11 @@ neoForge {
             if (providers.gradleProperty('unwrittenClientSmoke').isPresent()) {
                 systemProperty 'unwritten.clientSmoke', 'true'
             }
+            if (providers.gradleProperty('unwrittenClientWorldSmoke').isPresent()) {
+                systemProperty 'unwritten.clientSmoke', 'true'
+                systemProperty 'unwritten.clientWorldSmoke', 'true'
+                programArguments.addAll('--quickPlayMultiplayer', '127.0.0.1:25565', '--username', 'UnwrittenCI')
+            }
         }
         server {
             server(); gameDirectory = project.file('run/server'); programArgument '--nogui'
