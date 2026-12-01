@@ -923,8 +923,8 @@ public final class RiftClientState {
         private static final int GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS=2;
         // Lift canopy motes clear of the leaf billboard edge; the eight-particle emission budget stays unchanged.
         private static final float GROUND_CANOPY_ACCENT_PARTICLE_SCALE=1.75F;
-        // A slightly larger cached Dust option strengthens leaf-top and lifted-bush silhouettes without adding particles.
-        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.05F;
+        // A larger cached Dust option makes canopy accents survive the dense-leaf view without adding particles.
+        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.35F;
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_OFFSET=.40D;
         // Keep canopy accents close to the fissure instead of letting them drift above the foliage.
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_SPEED=.003D;
@@ -4042,8 +4042,8 @@ public final class RiftClientState {
                 && GROUND_CANOPY_ACCENT_PARTICLE_SCALE>=1.65F
                 && GROUND_CANOPY_ACCENT_PARTICLE_SCALE<=1.80F;
             boolean liftedParticleScaleBounded=Float.isFinite(GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE)
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=1.90F
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.10F;
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.25F
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.40F;
             boolean particleOffsetBounded=Double.isFinite(GROUND_CANOPY_ACCENT_VERTICAL_OFFSET)
                 && GROUND_CANOPY_ACCENT_VERTICAL_OFFSET>=.36D
                 && GROUND_CANOPY_ACCENT_VERTICAL_OFFSET<=.44D;
@@ -4193,8 +4193,8 @@ public final class RiftClientState {
             boolean foliageVisibilityProfile=
                 GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.30D
                 && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.38D
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.00F
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.10F
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.25F
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.40F
                 && GROUND_CANOPY_ACCENT_PARTICLE_BUDGET==8
                 && GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET==32
                 && Math.abs(GROUND_CANOPY_ACCENT_VERTICAL_OFFSET
