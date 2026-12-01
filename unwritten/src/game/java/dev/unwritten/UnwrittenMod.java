@@ -70,7 +70,8 @@ public final class UnwrittenMod {
         if(storyIntegration||clientWorldSmoke){
             NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
                 DedicatedStoryIntegration.register(event,returns,dimensions,shrineTrials,landmarkLore,epilogue,chases,coop,this::session));
-            LogUtils.getLogger().info("Unwritten: dedicated integration commands enabled.");
+            if(storyIntegration)LogUtils.getLogger().info("Unwritten: dedicated story integration command enabled.");
+            if(clientWorldSmoke)LogUtils.getLogger().info("Unwritten: client-world smoke commands enabled.");
         }
         if(!hasTestFramework)LogUtils.getLogger().info("Unwritten: test framework absent; normal gameplay mode.");
         WorldgenFeatureRegistry.register(modBus);
