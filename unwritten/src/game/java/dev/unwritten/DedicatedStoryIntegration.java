@@ -40,6 +40,12 @@ import org.jspecify.annotations.Nullable;
  * ExtendedGameTestHelper pattern; no external client or account is required.
  */
 final class DedicatedStoryIntegration {
+    private record DeathRecoveryFixture(MinecraftServer server,DimensionReturnManager returns,List<Connected> live,
+                                        ServerPlayer help,ServerPlayer sacrifice,ServerPlayer vanilla,
+                                        PlayerHistory.ReturnAnchor helpAnchor,PlayerHistory.ReturnAnchor sacrificeAnchor,
+                                        PlayerHistory.ReturnAnchor vanillaAnchor,
+                                        Function<ServerPlayer,PlayerStateStore.State> state){}
+    private static DeathRecoveryFixture pendingDeathRecovery;
     static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
                          DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, StoryEpilogue epilogue, ChaseEncounter chases, CoopHaunts coop,
                          Function<ServerPlayer,PlayerStateStore.State> state) {
@@ -60,6 +66,28 @@ final class DedicatedStoryIntegration {
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
                 reconnectRecovery(ctx.getSource().getServer(),returns,travel,state);
+                return 1;
+            }));
+        event.getDispatcher().register(Commands.literal("unwritten_ci_death_verify")
+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+            .executes(ctx -> {
+                var fixture=pendingDeathRecovery;
+                check(fixture!=null,"Story-death recovery fixture must be pending verification");
+                verifyReturn(fixture.help(),fixture.helpAnchor(),fixture.state());
+                verifyReturn(fixture.sacrifice(),fixture.sacrificeAnchor(),fixture.state());
+                check(!fixture.returns().hasPendingRecovery(fixture.help().getUUID())
+                    &&!fixture.returns().hasPendingRecovery(fixture.sacrifice().getUUID()),
+                    "Story-death recovery queue must be empty after successful return");
+                check(fixture.vanilla().level()==fixture.server().overworld(),
+                    "A death outside a story dimension must not redirect to an unrelated anchor");
+                check(fixture.state().apply(fixture.vanilla()).history().returnAnchor()
+                    .filter(fixture.vanillaAnchor()::equals).isPresent(),
+                    "Unrelated anchor must remain untouched after vanilla death");
+                String marker="UNWRITTEN_DEATH_RECOVERY_OK: real kill/respawn events, independent story origins, vanilla-death isolation";
+                LogUtils.getLogger().info(marker);
+                ctx.getSource().sendSuccess(()->Component.literal(marker),false);
+                for(var connected:fixture.live())disconnectNow(fixture.server(),connected);
+                pendingDeathRecovery=null;
                 return 1;
             }));
         event.getDispatcher().register(Commands.literal("unwritten_ci_real_coop")
@@ -659,12 +687,14 @@ final class DedicatedStoryIntegration {
     private static void storyDeathRecovery(MinecraftServer server,DimensionReturnManager returns,
                                            DimensionTravelManager travel,
                                            Function<ServerPlayer,PlayerStateStore.State> state){
+        check(pendingDeathRecovery==null,"Previous story-death fixture must be cleared");
         var overworld=server.overworld();
         var nether=server.getLevel(Level.NETHER);
         var help=storyLevel(server,"help");
         var sacrifice=storyLevel(server,"sacrifice");
         check(nether!=null,"Nether must be available for death recovery");
         var live=new ArrayList<Connected>();
+        boolean handedOff=false;
         try{
             var a=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-death-help"));live.add(a);
             var b=connect(server,nether,new GameProfile(UUID.randomUUID(),"uw-ci-death-sacrifice"));live.add(b);
@@ -717,16 +747,12 @@ final class DedicatedStoryIntegration {
             check(!returns.hasPendingRecovery(respawnControl.getUUID()),
                 "Vanilla death outside a story dimension must not schedule story recovery");
 
-            for(int i=0;i<101;i++)returns.tick(server);
-            verifyReturn(respawnA,anchorA,state);
-            verifyReturn(respawnB,anchorB,state);
-            check(respawnControl.level()==overworld,
-                "A death outside a story dimension must not redirect to an unrelated anchor");
-            check(state.apply(respawnControl).history().returnAnchor().filter(controlAnchor::equals).isPresent(),
-                "Unrelated anchor must remain untouched after vanilla death");
-            LogUtils.getLogger().info("UNWRITTEN_DEATH_RECOVERY_OK: real kill/respawn events, independent story origins, vanilla-death isolation");
+            pendingDeathRecovery=new DeathRecoveryFixture(server,returns,live,respawnA,respawnB,respawnControl,
+                anchorA,anchorB,controlAnchor,state);
+            handedOff=true;
+            LogUtils.getLogger().info("UNWRITTEN_DEATH_RECOVERY_STARTED: waiting for normal server ticks");
         } finally {
-            for(var connected:live)disconnectNow(server,connected);
+            if(!handedOff)for(var connected:live)disconnectNow(server,connected);
         }
     }
 

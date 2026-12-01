@@ -106,6 +106,11 @@ jobs:
                   return response
               try:
                   for command in sys.argv[1:]:
+                      if command.startswith("@wait:"):
+                          delay=float(command.split(":",1)[1])
+                          time.sleep(delay)
+                          print(command + ": elapsed", flush=True)
+                          continue
                       if command != "@natural":
                           execute(command)
                           continue
@@ -158,6 +163,8 @@ jobs:
           UNWRITTEN_STORY_TEST=1 run_server /tmp/unwritten-story-ci.log \
             'unwritten_ci_roundtrip' \
             'unwritten_ci_recovery' \
+            '@wait:3' \
+            'unwritten_ci_death_verify' \
             'unwritten_ci_follow' \
             'execute in unwritten:help run forceload add 80 80 127 127' \
             'execute in unwritten:sacrifice run forceload add 80 80 127 127' \
