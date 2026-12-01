@@ -959,11 +959,12 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z,safe_pad=No
         matching.append((match,(plant_x,plant_y,plant_z)))
     if len(matching)<min_candidates:
         return None
-    for match,fixture in matching:
-        if safe_pad is not None and canopy_fixture_pair_recenter_plan(safe_pad,fixture) is None:
-            continue
-        return match
-    return None
+    # Never fall back to an older client sample: it may already have been
+    # changed by the server's fracture scan while a newer mesh is being built.
+    match,fixture=matching[0]
+    if safe_pad is not None and canopy_fixture_pair_recenter_plan(safe_pad,fixture) is None:
+        return None
+    return match
 
 GROUND_MESH_RENDERED_RE=re.compile(
     r"BLACK_FREQUENCY_GROUND_MESH_RENDERED segments=(\d+) arms=(\d+) anchorX=(-?\d+) anchorZ=(-?\d+) sampledColumns=(\d+) cacheHits=(\d+)"
@@ -1027,6 +1028,16 @@ if (_reachable_fixture_sample is None
         or find_canopy_fixture_sample_for_anchor(
             _fixture_reach_probe_log.split("\n",1)[0],4,4,(1,69,7),min_candidates=2) is not None):
     raise RuntimeError("BLACK FREQUENCY canopy fixture must wait for a second candidate and honor the final safe-pad reach")
+_latest_out_of_reach_probe=(
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=4 sampleZ=8 groundY=67.01 plantX=5 plantZ=8 arm=1 segment=9 "
+    "anchorX=4 anchorZ=4 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true\\n"
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=8 sampleZ=4 groundY=65.01 plantX=8 plantZ=3 arm=0 segment=9 "
+    "anchorX=4 anchorZ=4 nextScan=true loadedOnly=true radius=48 plantY=65 plantClearable=true")
+if find_canopy_fixture_sample_for_anchor(
+        _latest_out_of_reach_probe,4,4,(1,69,7),min_candidates=2) is not None:
+    raise RuntimeError("BLACK FREQUENCY canopy fixture must not fall back to a stale reachable sample")
 _stale_only_probe=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=510 sampleZ=512 groundY=74.01 plantX=510 plantZ=511 arm=0 segment=5 "
