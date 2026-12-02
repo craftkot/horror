@@ -3482,11 +3482,12 @@ def capture_test_world():
     camera_sender_end=camera_input_source.find("\n    def aim_camera_at_beacon(",camera_sender_start+1)
     camera_sender=(camera_input_source[camera_sender_start:camera_sender_end]
                    if camera_sender_start>=0 and camera_sender_end>camera_sender_start else "")
-    if ('"/"+command,r"Teleported .* to ",' not in camera_sender
-            or '"set exact disposable-world camera rotation",timeout=10.0' not in camera_sender
+    if ('"/"+command,None,"set exact disposable-world camera rotation",required=False' not in camera_sender
+            or "read_client_camera_rotation()" not in camera_sender
+            or "chatAcknowledgementNotRequired=true" not in camera_sender
             or 'key("/",focus=False)' in camera_sender
             or '["xdotool","type","--clearmodifiers","--delay","1",command]' in camera_sender):
-        raise RuntimeError("BLACK FREQUENCY disposable camera rotation must use slash-safe isolated chat input")
+        raise RuntimeError("BLACK FREQUENCY disposable camera rotation must use slash-safe isolated chat input and rendered-pose confirmation")
     print("WORLD_CAPTURE: disposable camera rotation uses slash-safe isolated chat input",flush=True)
     try:
         camera_rotation_command(0.0,float("nan"))
