@@ -662,8 +662,7 @@ def canopy_fixture_camera_aim(safe_pad,fixture):
         return None
     safe_x,safe_y,safe_z=safe
     fixture_x,fixture_y,fixture_z=target
-    if (safe_y< -64 or safe_y>319 or fixture_y< -64 or fixture_y>317
-            or (safe_x>>4)!=(fixture_x>>4) or (safe_z>>4)!=(fixture_z>>4)):
+    if safe_y< -64 or safe_y>319 or fixture_y< -64 or fixture_y>317:
         return None
     dx=fixture_x-safe_x
     dy=fixture_y+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET-(safe_y+LEAF_EDGE_CAMERA_EYE_HEIGHT)
@@ -737,51 +736,68 @@ def canopy_fixture_pair_recenter_plan(safe_pad,fixture):
 
 def verify_canopy_fixture_pair_recenter_profile():
     plan=canopy_fixture_pair_recenter_plan((516,77,518),(520,76,511))
+    cross_chunk=canopy_fixture_pair_recenter_plan((-5,67,11),(0,67,7))
     boundary=canopy_fixture_pair_recenter_plan((0,0,0),(6,-1,6))
     if (plan!=("/tp @s 516.5 77.0 518.5",65.25)
+            or cross_chunk!=("/tp @s -4.5 67.0 11.5",41.25)
             or boundary!=("/tp @s 0.5 0.0 0.5",72.25)
             or canopy_fixture_pair_recenter_plan((0,0,0),(6,-1,7)) is not None
             or canopy_fixture_pair_recenter_plan((0,0,0),(1.5,1,1)) is not None
             or canopy_fixture_pair_recenter_plan(None,(1,1,1)) is not None):
         raise RuntimeError("BLACK FREQUENCY canopy-pair safe-pad recenter reach profile regression")
-    print("CANOPY_FIXTURE_PAIR_RECENTER_PROFILE_VERIFIED centeredSafePad=true fixtureCenter=true boundaryInclusive=true outsideRejected=true invalidRejected=true noChunkForce=true",flush=True)
+    print("CANOPY_FIXTURE_PAIR_RECENTER_PROFILE_VERIFIED centeredSafePad=true fixtureCenter=true boundaryInclusive=true crossChunkWithinReach=true outsideRejected=true invalidRejected=true noChunkForce=true",flush=True)
 
 
 def verify_canopy_fixture_mesh_refresh_profile():
     safe_pad=(516,77,518)
-    # Keep the fixture in the safe pad's loaded chunk; z=511 crossed into chunk 31.
+    # The sample marker is emitted only after a loaded-only chunk probe. The fixture may
+    # sit in the adjacent loaded chunk; keep the player on the already-loaded safe pad.
     fixture=(520,76,519)
     aim=canopy_fixture_camera_aim(safe_pad,fixture)
     commands=canopy_fixture_mesh_refresh_commands(safe_pad,fixture)
     expected=(
         "/tp @s 516.5 79.0 518.5 -75.9638 3.0543",
         "/tp @s 516.5 77.0 518.5 -75.9638 3.0543")
+    cross_chunk_fixture=(520,76,511)
+    cross_chunk_aim=canopy_fixture_camera_aim(safe_pad,cross_chunk_fixture)
+    cross_chunk_commands=canopy_fixture_mesh_refresh_commands(safe_pad,cross_chunk_fixture)
     if (aim is None or commands!=expected
-            or canopy_fixture_camera_aim(safe_pad,(520,76,511)) is not None):
-        raise RuntimeError("BLACK FREQUENCY stacked-plant fixture camera must face the exact lifted mote")
+            or cross_chunk_aim is None or cross_chunk_commands is None
+            or (safe_pad[2]>>4)==(cross_chunk_fixture[2]>>4)):
+        raise RuntimeError("BLACK FREQUENCY stacked-plant fixture must accept a loaded adjacent-chunk target")
     yaw,pitch=map(math.radians,aim)
     look=(-math.sin(yaw)*math.cos(pitch),-math.sin(pitch),math.cos(yaw)*math.cos(pitch))
     delta=(fixture[0]-safe_pad[0],
            fixture[1]+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET-(safe_pad[1]+LEAF_EDGE_CAMERA_EYE_HEIGHT),
            fixture[2]-safe_pad[2])
     forward_dot=sum(a*b for a,b in zip(delta,look))
+    cross_yaw,cross_pitch=map(math.radians,cross_chunk_aim)
+    cross_look=(-math.sin(cross_yaw)*math.cos(cross_pitch),-math.sin(cross_pitch),
+                math.cos(cross_yaw)*math.cos(cross_pitch))
+    cross_delta=(cross_chunk_fixture[0]-safe_pad[0],
+                 cross_chunk_fixture[1]+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET
+                    -(safe_pad[1]+LEAF_EDGE_CAMERA_EYE_HEIGHT),
+                 cross_chunk_fixture[2]-safe_pad[2])
+    cross_forward_dot=sum(a*b for a,b in zip(cross_delta,cross_look))
     if (not math.isfinite(forward_dot) or forward_dot<=0.0
+            or not math.isfinite(cross_forward_dot) or cross_forward_dot<=0.0
             or canopy_fixture_mesh_refresh_commands(safe_pad,(532,76,518)) is not None
             or canopy_fixture_mesh_refresh_commands(safe_pad,(528,76,518)) is not None
             or canopy_fixture_mesh_refresh_commands(None,fixture) is not None
-            or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in commands)
+            or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH
+                   for command in commands+cross_chunk_commands)
             or any("setblock" in command.lower() or "forceload" in command.lower()
-                   for command in commands)):
-        raise RuntimeError("BLACK FREQUENCY fixture camera aim escaped its bounded loaded chunk")
-    print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 absoluteReturn=true cameraFacesLiftedMote=true sameColumn=true sameChunk=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
+                   for command in commands+cross_chunk_commands)):
+        raise RuntimeError("BLACK FREQUENCY fixture camera aim escaped its bounded loaded-chunk reach")
+    print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 absoluteReturn=true cameraFacesLiftedMote=true sameColumn=true loadedChunkCrossing=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
 
 def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
     values=(x,y,z,anchor_x,anchor_z)
     if any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1 for value in values):
         return None
-    # Put the spectator camera just below the leaf plane so the under-canopy
-    # fallback is exercised from the same loaded chunk and bounded mesh envelope.
-    if y < -63 or y > 313 or x==-(1<<31) or z==-(1<<31):
+    # Put the leaf roof three blocks above the sample: the player's eye is y+1.62,
+    # so the camera is genuinely below the leaf top at y+4 rather than above the canopy.
+    if y < -63 or y > 315 or x==-(1<<31) or z==-(1<<31):
         return None
     candidate_dx=x-anchor_x
     candidate_dz=z-anchor_z
@@ -827,7 +843,7 @@ def leaf_edge_fixture_touched_positions(x,y,z,anchor_x,anchor_z):
     primary,first_fallback,alternate,_=positions
     # Include every block the fixture writes or clears, not only its visible leaf cell.
     return {
-        (x,y-1,z),(x,y,z),(x,y+1,z),(x,y+2,z),
+        (x,y-1,z),(x,y+1,z),(x,y+2,z),(x,y+3,z),(x,y+4,z),
         primary,first_fallback,alternate,
     }
 
@@ -1029,32 +1045,35 @@ def leaf_edge_fixture_commands(x,y,z,anchor_x,anchor_z):
     mutations=(
         (f"/execute unless block {support[0]} {support[1]} {support[2]} minecraft:grass_block "
          f"run setblock {support[0]} {support[1]} {support[2]} minecraft:grass_block"),
-        (f"/execute unless block {x} {y} {z} minecraft:oak_leaves[persistent=true] "
-         f"run setblock {x} {y} {z} minecraft:oak_leaves[persistent=true]"),
         (f"/execute unless block {x} {y+1} {z} minecraft:air "
          f"run setblock {x} {y+1} {z} minecraft:air"),
+        (f"/execute unless block {x} {y+2} {z} minecraft:air "
+         f"run setblock {x} {y+2} {z} minecraft:air"),
+        (f"/execute unless block {x} {y+3} {z} minecraft:oak_leaves[persistent=true] "
+         f"run setblock {x} {y+3} {z} minecraft:oak_leaves[persistent=true]"),
         (f"/execute unless block {primary[0]} {primary[1]} {primary[2]} minecraft:barrier "
          f"run setblock {primary[0]} {primary[1]} {primary[2]} minecraft:barrier"),
         (f"/execute unless block {first_fallback[0]} {first_fallback[1]} {first_fallback[2]} minecraft:barrier "
          f"run setblock {first_fallback[0]} {first_fallback[1]} {first_fallback[2]} minecraft:barrier"),
         (f"/execute unless block {alternate[0]} {alternate[1]} {alternate[2]} minecraft:barrier "
          f"run setblock {alternate[0]} {alternate[1]} {alternate[2]} minecraft:barrier"),
-        (f"/execute unless block {x} {y+2} {z} minecraft:air "
-         f"run setblock {x} {y+2} {z} minecraft:air"),
+        (f"/execute unless block {x} {y+4} {z} minecraft:air "
+         f"run setblock {x} {y+4} {z} minecraft:air"),
     )
     checks=(
         (f"/execute if block {support[0]} {support[1]} {support[2]} minecraft:grass_block "
-         f"if block {x} {y} {z} minecraft:oak_leaves[persistent=true] "
-         f"if block {x} {y+1} {z} minecraft:air run say BF_CANOPY_LEAF_EDGE_BASE_VERIFIED",
-         r"BF_CANOPY_LEAF_EDGE_BASE_VERIFIED","verify leaf support, candidate, and vertical headroom"),
+         f"if block {x} {y+3} {z} minecraft:oak_leaves[persistent=true] "
+         f"if block {x} {y+1} {z} minecraft:air "
+         f"if block {x} {y+2} {z} minecraft:air run say BF_CANOPY_LEAF_EDGE_BASE_VERIFIED",
+         r"BF_CANOPY_LEAF_EDGE_BASE_VERIFIED","verify support, overhead leaf plane, and under-canopy air cells"),
         (f"/execute if block {primary[0]} {primary[1]} {primary[2]} minecraft:barrier "
          f"if block {first_fallback[0]} {first_fallback[1]} {first_fallback[2]} minecraft:barrier "
          f"if block {alternate[0]} {alternate[1]} {alternate[2]} minecraft:barrier "
          f"run say BF_CANOPY_LEAF_EDGE_BLOCKED_CELLS_VERIFIED",
          r"BF_CANOPY_LEAF_EDGE_BLOCKED_CELLS_VERIFIED","verify all three horizontal fallback cells are blocked"),
-        (f"/execute if block {x} {y+2} {z} minecraft:air "
+        (f"/execute if block {x} {y+4} {z} minecraft:air "
          f"run say BF_CANOPY_LEAF_EDGE_VERTICAL_AIR_VERIFIED",
-         r"BF_CANOPY_LEAF_EDGE_VERTICAL_AIR_VERIFIED","verify same-column vertical fallback target air cell"),
+         r"BF_CANOPY_LEAF_EDGE_VERTICAL_AIR_VERIFIED","verify headroom above the overhead leaf"),
     )
     return mutations,checks,positions
 
@@ -1064,9 +1083,9 @@ def verify_leaf_edge_fixture_command_profile():
     safe_positions=(leaf_edge_fixture_positions(
         safe_origin[0],safe_origin[1],safe_origin[2],512,512)
         if safe_origin is not None else None)
-    upper_bound_positions=leaf_edge_fixture_positions(514,313,511,512,512)
-    if (upper_bound_positions is None or upper_bound_positions[3][1]!=313.0
-            or leaf_edge_fixture_positions(514,314,511,512,512) is not None):
+    upper_bound_positions=leaf_edge_fixture_positions(514,315,511,512,512)
+    if (upper_bound_positions is None or upper_bound_positions[3][1]!=315.0
+            or leaf_edge_fixture_positions(514,316,511,512,512) is not None):
         raise RuntimeError("BLACK FREQUENCY elevated canopy camera build-height boundary regression")
     if (safe_origin!=(514,74,511) or safe_positions is None
             or safe_positions[0]!=(515,75,510)
@@ -1078,7 +1097,7 @@ def verify_leaf_edge_fixture_command_profile():
             or any((target[0]>>4)!=(safe_origin[0]>>4)
                    or (target[2]>>4)!=(safe_origin[2]>>4)
                    for target in safe_positions[:3])
-            or leaf_edge_fixture_safe_origin(514,314,511,512,512) is not None
+            or leaf_edge_fixture_safe_origin(514,316,511,512,512) is not None
             or leaf_edge_fixture_safe_origin(570,74,511,512,512) is not None):
         raise RuntimeError("BLACK FREQUENCY same-loaded-chunk leaf-edge origin regression")
     positions=leaf_edge_fixture_positions(514,74,518,512,512)
@@ -1110,7 +1129,10 @@ def verify_leaf_edge_fixture_command_profile():
         sample_relative_marker.replace(
             f"cameraDeltaX={sample_camera_delta_x:.1f}",
             f"cameraDeltaX={sample_camera_delta_x+1.0:.1f}"))
+    camera_eye_y=camera[1]+LEAF_EDGE_CAMERA_EYE_HEIGHT
+    leaf_top_y=74.0+4.0
     if (fixture_pose is None or safe_pad_pose is None or expected_pitch is None
+            or not leaf_top_y>camera_eye_y
             or not math.isclose(sample_camera_delta_x,5.0,rel_tol=0.0,abs_tol=1.0E-9)
             or not math.isclose(sample_camera_delta_z,-5.0,rel_tol=0.0,abs_tol=1.0E-9)
             or not math.isclose(LEAF_EDGE_CAMERA_VERTICAL_LIFT,0.0,rel_tol=0.0,abs_tol=1.0E-9)
@@ -1133,7 +1155,7 @@ def verify_leaf_edge_fixture_command_profile():
             or alternate!=(514,75,519) or camera!=(518.5,74.0,522.5,135.0)
             or leaf_edge_fixture_positions(520,74,518,512,512) is None
             or leaf_edge_fixture_positions(514,74,520,512,512) is None
-            or leaf_edge_fixture_positions(514,314,518,512,512) is not None
+            or leaf_edge_fixture_positions(514,316,518,512,512) is not None
             or leaf_edge_fixture_positions(570,74,518,512,512) is not None):
         raise RuntimeError("BLACK FREQUENCY diagonal leaf-edge fixture bounds regression")
     for candidate in (positions,leaf_edge_fixture_positions(520,74,518,512,512),
@@ -1165,13 +1187,14 @@ def verify_leaf_edge_fixture_command_profile():
         raise RuntimeError("BLACK FREQUENCY diagonal leaf-edge fixture command regression")
     mutations,checks,returned_positions=commands
     all_commands=mutations+tuple(check[0] for check in checks)
-    if (returned_positions!=positions or len(mutations)!=7 or len(checks)!=3
+    if (returned_positions!=positions or len(mutations)!=8 or len(checks)!=3
             or any(not command.startswith("/") or len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH
                    for command in all_commands)
-            or any("minecraft:barrier" not in mutations[index] for index in (3,4,5))
+            or any("minecraft:barrier" not in mutations[index] for index in (4,5,6))
+            or "minecraft:air" not in mutations[1]
             or "minecraft:air" not in mutations[2]
-            or "minecraft:air" not in mutations[6]
-            or "minecraft:oak_leaves[persistent=true]" not in mutations[1]
+            or "minecraft:air" not in mutations[7]
+            or "minecraft:oak_leaves[persistent=true]" not in mutations[3]
             or any(confirmation not in command for command,confirmation,_ in checks)
             or not any("BF_CANOPY_LEAF_EDGE_VERTICAL_AIR_VERIFIED" in command for command,_,_ in checks)):
         raise RuntimeError("BLACK FREQUENCY vertical canopy fallback fixture command regression")
@@ -1182,7 +1205,7 @@ def verify_leaf_edge_fixture_command_profile():
           "sampleOffset=1,1","cameraPitch",round(expected_pitch,4),
           "loadedOnly=true","radius=48","returnPose=true",flush=True)
     print("CI_PROFILE: mesh-local leaf fixture blocks all horizontal cells and reserves same-column vertical air",
-          "mutations=7","checks=3","maxCommandLength=256","verticalRefresh=2",
+          "mutations=8","checks=3","maxCommandLength=256","verticalRefresh=2",
           "primary=515,75,519","firstFallback=515,75,518",
           "alternate=514,75,519","vertical=514,76,518","cameraDelta=4,4",
           "cameraLift=4","loadedChunkOnly=true","radius=48",flush=True)
@@ -1364,6 +1387,14 @@ _fixture_sample_probe_log=(
 _selected_fixture_sample=find_canopy_fixture_sample_for_anchor(_fixture_sample_probe_log,512,512)
 if _selected_fixture_sample is None or int(_selected_fixture_sample.group(4))!=514:
     raise RuntimeError("BLACK FREQUENCY canopy fixture anchor selection regression")
+_cross_chunk_fixture_probe_log=(
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=0 sampleZ=7 groundY=67.01 plantX=0 plantZ=7 arm=0 segment=9 "
+    "anchorX=0 anchorZ=0 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true")
+_cross_chunk_fixture_sample=find_canopy_fixture_sample_for_anchor(
+    _cross_chunk_fixture_probe_log,0,0,safe_pad=(-5,67,11))
+if _cross_chunk_fixture_sample is None:
+    raise RuntimeError("BLACK FREQUENCY loaded adjacent-chunk canopy sample was rejected despite bounded reach")
 
 _fixture_reach_probe_log=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
@@ -8126,8 +8157,13 @@ def capture_test_world():
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_HORIZONTAL_REACH_PROFILE_VERIFIED "
                     "maxDistance=10.0 boundaryInclusive=true outsideRejected=true invalidRejected=true"
                 )
+                camera_below_leaf_marker=(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_BELOW_LEAF_PLANE_GUARD_VERIFIED "
+                    "strictBoundary=true aboveRejected=true invalidRejected=true"
+                )
                 if (under_canopy_profile_marker not in log_after
                         or camera_reach_profile_marker not in log_after
+                        or camera_below_leaf_marker not in log_after
                         or not canopy_under_canopy_runtime_marker_matches(log_after)):
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           flush=True)
