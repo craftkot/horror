@@ -26,7 +26,7 @@ final class ClientSmoke {
  private static boolean worldConnectRequested;
  private static int worldConnectTicks;
  private static UUID ghostId,copyId;
- private static boolean ghostSeen,ghostCleared,hiddenSeen,copySeen,hideCleared,leakReported;
+ private static boolean ghostSeen,ghostCleared,hiddenSeen,copySeen,hideCleared,leakReported,friendFallbackReported;
  @SubscribeEvent
  static void socialWorldSmoke(ClientTickEvent.Post event){
   if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
@@ -51,6 +51,10 @@ final class ClientSmoke {
    if(projection!=null&&ghost.getSkin().equals(peer.getSkin())){
     ghostId=id;ghostSeen=true;
     LogUtils.getLogger().info("UNWRITTEN_CI_GHOST_OK: listed identity, live projection and donor skin");
+    if(SocialPolicy.isFictionalName(ghost.getProfile().name())&&!friendFallbackReported){
+     friendFallbackReported=true;
+     LogUtils.getLogger().info("UNWRITTEN_CI_FRIEND_FALLBACK_OK: no Essential friend data, built-in alias used");
+    }
    }
   }
   if(ghostSeen&&!ghostCleared&&connection.getPlayerInfo(ghostId)==null

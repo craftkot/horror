@@ -1,7 +1,7 @@
 name: Unwritten in-world client
 on:
   push:
-    branches: [the-unwritten-26.3, unwritten-world-client, unwritten-social-26.3]
+    branches: [the-unwritten-26.3, unwritten-world-client, unwritten-social-26.3, unwritten-essential-friends-26.3]
     paths: ['unwritten/**', '.github/workflows/unwritten-client-world.yml']
   workflow_dispatch:
 jobs:

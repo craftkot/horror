@@ -36,6 +36,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @Mod("unwritten")
 public final class UnwrittenMod {
@@ -80,6 +81,17 @@ public final class UnwrittenMod {
         modBus.addListener(SocialPayload::register);
         modBus.addListener(TabPayload::register);
         modBus.addListener(SkinPayload::register);
+        modBus.addListener(FriendAliasRequestPayload::register);
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").playToServer(
+            FriendAliasPayload.TYPE,FriendAliasPayload.CODEC,(payload,context) ->
+                context.enqueueWork(() -> {
+                    var viewer=context.player();
+                    social.acceptFriendAlias(viewer,payload.requestId(),payload.name(),
+                        viewer.level().getServer().getPlayerList().getPlayers());
+                }).exceptionally(error -> {
+                    LogUtils.getLogger().warn("Unwritten: rejected Essential friend alias response",error);
+                    return null;
+                })));
         NeoForge.EVENT_BUS.addListener(returns::registerCommands);
         NeoForge.EVENT_BUS.addListener(dimensions::registerCommands);
         NeoForge.EVENT_BUS.addListener(StructurePlacementJournal::onServerStarted);

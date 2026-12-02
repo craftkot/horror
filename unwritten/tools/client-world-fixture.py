@@ -78,6 +78,7 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     wait_marker(client2, "UNWRITTEN_COOP_CLIENT_OK: received personalized cue event.unwritten.coop.breath")
     require("unwritten_ci_social_join UnwrittenCI", "UNWRITTEN_CI_SOCIAL_JOIN")
     wait_marker(client1, "UNWRITTEN_CI_GHOST_OK")
+    wait_marker(client1, "UNWRITTEN_CI_FRIEND_FALLBACK_OK")
     require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
     wait_marker(client1, "UNWRITTEN_CI_GHOST_CLEAN_OK")
     execute("forceload add 32 -16 47 15")

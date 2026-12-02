@@ -13,20 +13,54 @@ import net.neoforged.neoforge.network.PacketDistributor;
 final class SocialAnomalies {
  private record Ghost(ServerPlayer viewer,UUID id,String name,ServerPlayer skinSource,Object world,int age,boolean started){}
  private final Map<UUID,Ghost> active=new HashMap<>();
+ private record Pending(ServerPlayer viewer,UUID requestId,int age){}
+ private final Map<UUID,Pending> pending=new HashMap<>();
  private record Hidden(ServerPlayer viewer,ServerPlayer target,Object world,UUID copyId,int age,boolean started){}
  private final Map<UUID,Hidden> hidden=new HashMap<>();
  private final Random rng=new Random();
- boolean busy(ServerPlayer viewer){return active.containsKey(viewer.getUUID())||hidden.containsKey(viewer.getUUID());}
+ boolean busy(ServerPlayer viewer){return pending.containsKey(viewer.getUUID())||active.containsKey(viewer.getUUID())||hidden.containsKey(viewer.getUUID());}
  void join(ServerPlayer viewer,List<ServerPlayer> online){
-  if(busy(viewer))return;
-  var names=online.stream().map(p->p.getGameProfile().name()).toList();
-  SocialPolicy.choose(names,rng).ifPresent(name->{
-   UUID id=UUID.randomUUID();
-   var source=MimicEncounter.chooseSource(viewer,online,rng);
-   MimicEncounter.sendProfile(viewer,id,name,source,true);
-   viewer.sendSystemMessage(Component.translatable("multiplayer.player.joined",Component.literal(name)).withStyle(ChatFormatting.YELLOW));
-   active.put(viewer.getUUID(),new Ghost(viewer,id,name,source,viewer.level(),0,false));
-  });
+  if(busy(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator())return;
+  UUID requestId=UUID.randomUUID();
+  pending.put(viewer.getUUID(),new Pending(viewer,requestId,0));
+  PacketDistributor.sendToPlayer(viewer,new FriendAliasRequestPayload(requestId));
+ }
+ Optional<UUID> pendingRequestId(ServerPlayer viewer){
+  var request=pending.get(viewer.getUUID());
+  return request!=null&&request.viewer()==viewer?Optional.of(request.requestId()):Optional.empty();
+ }
+ String activeName(ServerPlayer viewer){
+  var ghost=active.get(viewer.getUUID());
+  return ghost==null?null:ghost.name();
+ }
+ void acceptFriendAlias(ServerPlayer viewer,UUID requestId,String alias,List<ServerPlayer> online){
+  var request=pending.get(viewer.getUUID());
+  if(request==null||request.viewer()!=viewer||!request.requestId().equals(requestId))return;
+  pending.remove(viewer.getUUID());
+  if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator())return;
+  startGhost(viewer,online,alias);
+ }
+ private void startGhost(ServerPlayer viewer,List<ServerPlayer> online,String alias){
+  var occupied=online.stream().map(p->p.getGameProfile().name()).toList();
+  String name=FriendAliasPolicy.accept(alias,occupied).orElseGet(()->SocialPolicy.choose(occupied,rng).orElse(null));
+  if(name==null)return;
+  UUID id=UUID.randomUUID();
+  var source=MimicEncounter.chooseSource(viewer,online,rng);
+  MimicEncounter.sendProfile(viewer,id,name,source,true);
+  viewer.sendSystemMessage(Component.translatable("multiplayer.player.joined",Component.literal(name)).withStyle(ChatFormatting.YELLOW));
+  active.put(viewer.getUUID(),new Ghost(viewer,id,name,source,viewer.level(),0,false));
+ }
+ private void tickPending(List<ServerPlayer> online){
+  var it=pending.entrySet().iterator();
+  while(it.hasNext()){
+   var entry=it.next();var request=entry.getValue();var viewer=request.viewer();
+   if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator()){
+    it.remove();continue;
+   }
+   if(request.age()+1>=FriendAliasPolicy.REQUEST_TIMEOUT_TICKS){
+    it.remove();startGhost(viewer,online,"");
+   }else entry.setValue(new Pending(viewer,request.requestId(),request.age()+1));
+  }
  }
  void hideReal(ServerPlayer viewer,List<ServerPlayer> online){
   if(busy(viewer))return;
@@ -37,6 +71,7 @@ final class SocialAnomalies {
   PacketDistributor.sendToPlayer(viewer,new TabPayload(target.getUUID(),true,false));
  }
  void tick(List<ServerPlayer> online,MimicEncounter mimics,ChaseEncounter chases,Apparitions apparitions){
+  tickPending(online);
   tickHidden(online,mimics,chases,apparitions);
   var it=active.entrySet().iterator();
   while(it.hasNext()){
@@ -96,6 +131,6 @@ final class SocialAnomalies {
   recipient.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(g.id())));
   if(announce)recipient.sendSystemMessage(Component.translatable("multiplayer.player.left",Component.literal(g.name())).withStyle(ChatFormatting.YELLOW));
  }
- void restoreAll(){active.values().forEach(g->remove(g,false));active.clear();hidden.values().forEach(h->PacketDistributor.sendToPlayer(h.viewer(),new TabPayload(h.target().getUUID(),false,false)));hidden.clear();}
- void clear(){active.clear();hidden.clear();}
+ void restoreAll(){pending.clear();active.values().forEach(g->remove(g,false));active.clear();hidden.values().forEach(h->PacketDistributor.sendToPlayer(h.viewer(),new TabPayload(h.target().getUUID(),false,false)));hidden.clear();}
+ void clear(){pending.clear();active.clear();hidden.clear();}
 }

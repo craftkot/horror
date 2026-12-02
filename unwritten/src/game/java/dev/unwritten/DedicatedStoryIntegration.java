@@ -527,7 +527,13 @@ final class DedicatedStoryIntegration {
             var social=new SocialAnomalies();
             position(first,firstOrigin,0,0);
             social.join(first,players);
-            check(social.busy(first)&&!social.busy(second),"fake join only targets the first viewer");
+            check(social.busy(first)&&!social.busy(second),"fake join request only targets the first viewer");
+            var aliasRequest=social.pendingRequestId(first).orElseThrow();
+            social.acceptFriendAlias(second,aliasRequest,"WrongViewer",players);
+            social.acceptFriendAlias(first,UUID.randomUUID(),"StaleFriend",players);
+            check(social.pendingRequestId(first).filter(aliasRequest::equals).isPresent(),"wrong viewer and stale nonce cannot consume the request");
+            social.acceptFriendAlias(first,aliasRequest,"FriendAlias",players);
+            check("FriendAlias".equals(social.activeName(first)),"valid Essential friend alias becomes the private fake identity");
             for(int tick=0;tick<=SocialPolicy.MIMIC_AT;tick++)social.tick(players,mimics,chases,apparitions);
             check(mimics.active(first)&&!mimics.active(second),"fictional join reveals a linked projection");
             for(int tick=SocialPolicy.MIMIC_AT+1;tick<=SocialPolicy.DURATION;tick++){
@@ -535,6 +541,11 @@ final class DedicatedStoryIntegration {
             }
             check(!social.busy(first)&&!mimics.active(first),"fake join expires and removes linked projection");
             chases.clear();
+            social.join(first,players);
+            var collisionRequest=social.pendingRequestId(first).orElseThrow();
+            social.acceptFriendAlias(first,collisionRequest,second.getGameProfile().name(),players);
+            check(SocialPolicy.isFictionalName(social.activeName(first)),"real server name collision falls back to a safe fictional identity");
+            social.restoreAll();
             check(server.getPlayerList().getPlayer(first.getUUID())==first&&server.getPlayerList().getPlayer(second.getUUID())==second,
                 "fictional join and leave never alter server player membership");
             social.hideReal(first,players);
