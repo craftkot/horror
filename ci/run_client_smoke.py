@@ -7577,7 +7577,7 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: bounded canopy accent particle profile was not verified",flush=True)
                 return False
             under_canopy_camera_method=re.search(
-                r"private static double findCanopyAccentUnderCanopyParticleY\\([\\s\\S]*?(?=\\n        private static )",
+                r"private static double findCanopyAccentUnderCanopyParticleY\([\s\S]*?(?=\n        private static )",
                 camera_source)
             if (not numeric_marker_profile_matches(
                     CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.85))
