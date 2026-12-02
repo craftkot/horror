@@ -32,6 +32,7 @@ final class ClientSmoke {
   if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
   var mc=Minecraft.getInstance();var connection=mc.getConnection();
   if(mc.level==null||mc.player==null||connection==null)return;
+  if (!mc.level.getEntitiesOfClass(UnwrittenStalker.class, mc.player.getBoundingBox().inflate(64)).isEmpty()) rendered();
   var listed=new ArrayList<>(connection.getListedOnlinePlayers());
   var visible=TabPresentation.filter(listed);
   var ghost=listed.stream().filter(info->SocialPolicy.isFictionalName(info.getProfile().name())).findFirst().orElse(null);
@@ -88,7 +89,7 @@ final class ClientSmoke {
   var mc=Minecraft.getInstance();
   if(mc.level!=null&&mc.player!=null&&mc.gui.overlay()==null&&++submitted>=20&&!reported){
    reported=true;
-   LogUtils.getLogger().info("UNWRITTEN_CLIENT_WORLD_OK: live server connection and Stalker render submissions");
+   LogUtils.getLogger().info("UNWRITTEN_CLIENT_WORLD_OK: live connection and original Alex's Caves Watcher entity loaded near the player");
   }
  }
  @SubscribeEvent

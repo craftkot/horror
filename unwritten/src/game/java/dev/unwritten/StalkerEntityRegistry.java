@@ -1,5 +1,6 @@
 package dev.unwritten;
 
+import com.github.alexmodguy.alexscaves.server.entity.living.WatcherEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -7,7 +8,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.zombie.Husk;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -26,7 +26,7 @@ final class StalkerEntityRegistry {
  static final DeferredHolder<EntityType<?>, EntityType<UnwrittenStalker>> STALKER =
      TYPES.register("stalker", () -> EntityType.Builder
          .of(UnwrittenStalker::new, MobCategory.MONSTER)
-         .sized(.6f, 1.95f)
+         .sized(.9f, 1.9f)
          .clientTrackingRange(8)
          .build(ResourceKey.create(Registries.ENTITY_TYPE,
              Identifier.fromNamespaceAndPath(MOD_ID, "stalker"))));
@@ -37,7 +37,7 @@ final class StalkerEntityRegistry {
  }
 
  private static void attributes(EntityAttributeCreationEvent event) {
-  event.put(STALKER.get(), Husk.createAttributes()
+  event.put(STALKER.get(), WatcherEntity.createAttributes()
       .add(Attributes.MOVEMENT_SPEED, .28)
       .add(Attributes.MAX_HEALTH, 24.0)
       .add(Attributes.ATTACK_DAMAGE, 4.0)

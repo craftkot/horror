@@ -26,6 +26,7 @@ final class ChaseEncounter {
   Mob mob=StalkerEntityRegistry.STALKER.get().create(level,EntitySpawnReason.EVENT);
   if(mob==null)return false;
   mob.setPos(point.x,point.y,point.z);
+  if (mob instanceof UnwrittenStalker stalker) stalker.setRunning(false);
   if(!level.noCollision(mob))return false;
   mob.getPersistentData().putBoolean(MARK,true);mob.setCanPickUpLoot(false);
   owners.put(mob.getUUID(),p.getUUID());
@@ -53,6 +54,7 @@ final class ChaseEncounter {
    int lost=visible||heard?0:c.lost()+1;
    var last=visible||heard?p.position():c.lastSeen();
    var mode=ChasePolicy.mode(visible,heard,lost);
+   if (mob instanceof UnwrittenStalker stalker) stalker.setRunning(mode == ChasePolicy.Mode.PURSUIT);
    if(ChasePolicy.ends(c.age(),lost,distance,eligible,same)){remove(c);it.remove();continue;}
    if(c.age()%10==0||mode!=c.mode()){
     if(mode==ChasePolicy.Mode.PURSUIT){

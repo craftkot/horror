@@ -1,14 +1,38 @@
 package dev.unwritten;
 
+import com.github.alexmodguy.alexscaves.server.entity.living.WatcherEntity;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
-/** Non-persistent story mob. Its chase lifetime is controlled by ChaseEncounter. */
-final class UnwrittenStalker extends Husk {
- UnwrittenStalker(EntityType<? extends Husk> type,Level level){
-  super(type,level);
+/**
+ * Uses Alex's Caves' original Watcher entity/model/animation contract.
+ * Possession is explicitly disabled; chase ownership stays in ChaseEncounter.
+ */
+final class UnwrittenStalker extends WatcherEntity {
+ UnwrittenStalker(EntityType<? extends WatcherEntity> type, Level level) {
+  super(type, level);
   setCanPickUpLoot(false);
  }
- @Override public boolean shouldBeSaved(){return false;}
+
+ @Override
+ protected void registerGoals() {
+  // ChaseEncounter owns all targeting and navigation for this temporary story mob.
+ }
+
+ @Override
+ public boolean canPossessTargetEntity(Entity entity) {
+  return false;
+ }
+
+ @Override
+ public boolean attemptPossession(LivingEntity living) {
+  return false;
+ }
+
+ @Override
+ public boolean shouldBeSaved() {
+  return false;
+ }
 }

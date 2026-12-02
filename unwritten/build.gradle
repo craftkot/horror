@@ -47,8 +47,18 @@ neoForge {
     }
     mods { unwritten { sourceSet(sourceSets.main) } }
 }
-repositories { maven { url = 'https://maven.neoforged.net/releases' }; mavenCentral() }
+repositories {
+    maven { url = 'https://api.modrinth.com/maven' }
+    maven { url = 'https://maven.neoforged.net/releases' }
+    mavenCentral()
+}
 dependencies {
+    // Use the original Watcher renderer/model from the 26.3 port of Alex's Caves.
+    // These are runtime mods, not assets copied into The Unwritten.
+    compileOnly 'maven.modrinth:cO2CvXug:Iecn4oWC'
+    runtimeOnly 'maven.modrinth:cO2CvXug:Iecn4oWC'
+    runtimeOnly 'maven.modrinth:6oyMM4yX:sODLTfFT'
+
     // The test framework is not a dependency of normal installed gameplay.
     compileOnly 'net.neoforged:testframework:26.3.0.118'
     if (!providers.gradleProperty('unwrittenWithoutTestFramework').isPresent()) {
