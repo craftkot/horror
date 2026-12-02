@@ -643,7 +643,33 @@ def verify_stacked_plant_fixture_command_profile():
           "pairChecks=2","maxPairCommand=160","atomicPairCommand=true","buildBounds=true",flush=True)
 
 
-def canopy_fixture_mesh_refresh_commands(safe_pad):
+def canopy_fixture_camera_aim(safe_pad,fixture):
+    safe=tuple(safe_pad) if isinstance(safe_pad,(tuple,list)) else ()
+    target=tuple(fixture) if isinstance(fixture,(tuple,list)) else ()
+    if (len(safe)!=3 or len(target)!=3
+            or any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1
+                   for value in safe+target)):
+        return None
+    safe_x,safe_y,safe_z=safe
+    fixture_x,fixture_y,fixture_z=target
+    if (safe_y< -64 or safe_y>319 or fixture_y< -64 or fixture_y>317
+            or (safe_x>>4)!=(fixture_x>>4) or (safe_z>>4)!=(fixture_z>>4)):
+        return None
+    dx=fixture_x-safe_x
+    dy=fixture_y+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET-(safe_y+LEAF_EDGE_CAMERA_EYE_HEIGHT)
+    dz=fixture_z-safe_z
+    horizontal=math.hypot(dx,dz)
+    if not math.isfinite(horizontal) or horizontal<=1.0E-6:
+        return None
+    yaw=(math.degrees(math.atan2(-dx,dz))+180.0)%360.0-180.0
+    pitch=-math.degrees(math.atan2(dy,horizontal))
+    if (not math.isfinite(yaw) or not math.isfinite(pitch)
+            or pitch< -90.0 or pitch>90.0):
+        return None
+    return yaw,pitch
+
+
+def canopy_fixture_mesh_refresh_commands(safe_pad,fixture):
     delta=CANOPY_FIXTURE_MESH_REFRESH_VERTICAL_DELTA
     if (not isinstance(safe_pad,(tuple,list)) or len(safe_pad)!=3
             or any(type(value) is not int for value in safe_pad)
@@ -653,9 +679,18 @@ def canopy_fixture_mesh_refresh_commands(safe_pad):
     if (x<-(1<<31) or x>(1<<31)-1 or z<-(1<<31) or z>(1<<31)-1
             or y< -64 or y+delta>319):
         return None
-    # Absolute return coordinates prevent gravity during chat input from shifting the safe pad.
-    return (f"/tp @s {x+.5:.1f} {y+delta:.1f} {z+.5:.1f}",
-            f"/tp @s {x+.5:.1f} {y:.1f} {z+.5:.1f}")
+    aim=canopy_fixture_camera_aim(safe_pad,fixture)
+    if aim is None:
+        return None
+    yaw,pitch=aim
+    # Absolute return coordinates preserve both the safe pad and the camera's aim at the real fixture.
+    commands=(
+        f"/tp @s {x+.5:.1f} {y+delta:.1f} {z+.5:.1f} {yaw:.4f} {pitch:.4f}",
+        f"/tp @s {x+.5:.1f} {y:.1f} {z+.5:.1f} {yaw:.4f} {pitch:.4f}")
+    if any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH or "forceload" in command.lower()
+           for command in commands):
+        return None
+    return commands
 
 
 def canopy_fixture_pair_recenter_plan(safe_pad,fixture):
@@ -698,14 +733,29 @@ def verify_canopy_fixture_pair_recenter_profile():
 
 
 def verify_canopy_fixture_mesh_refresh_profile():
-    commands=canopy_fixture_mesh_refresh_commands((516,77,518))
-    expected=("/tp @s 516.5 79.0 518.5","/tp @s 516.5 77.0 518.5")
-    if (commands!=expected
+    safe_pad=(516,77,518)
+    fixture=(520,76,511)
+    aim=canopy_fixture_camera_aim(safe_pad,fixture)
+    commands=canopy_fixture_mesh_refresh_commands(safe_pad,fixture)
+    expected=(
+        "/tp @s 516.5 79.0 518.5 -150.2551 1.5631",
+        "/tp @s 516.5 77.0 518.5 -150.2551 1.5631")
+    if aim is None or commands!=expected:
+        raise RuntimeError("BLACK FREQUENCY stacked-plant fixture camera must face the exact lifted mote")
+    yaw,pitch=map(math.radians,aim)
+    look=(-math.sin(yaw)*math.cos(pitch),-math.sin(pitch),math.cos(yaw)*math.cos(pitch))
+    delta=(fixture[0]-safe_pad[0],
+           fixture[1]+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET-(safe_pad[1]+LEAF_EDGE_CAMERA_EYE_HEIGHT),
+           fixture[2]-safe_pad[2])
+    forward_dot=sum(a*b for a,b in zip(delta,look))
+    if (not math.isfinite(forward_dot) or forward_dot<=0.0
+            or canopy_fixture_mesh_refresh_commands(safe_pad,(532,76,518)) is not None
+            or canopy_fixture_mesh_refresh_commands(None,fixture) is not None
             or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in commands)
             or any("setblock" in command.lower() or "forceload" in command.lower()
                    for command in commands)):
-        raise RuntimeError("BLACK FREQUENCY stacked-plant fixture must force a bounded same-column mesh rebuild")
-    print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 absoluteReturn=true sameColumn=true sameChunk=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
+        raise RuntimeError("BLACK FREQUENCY fixture camera aim escaped its bounded loaded chunk")
+    print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 absoluteReturn=true cameraFacesLiftedMote=true sameColumn=true sameChunk=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
 
 
 def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
@@ -4834,7 +4884,8 @@ def capture_test_world():
                             canopy_fixture_position=(fixture_x,fixture_y,fixture_z)
                             canopy_fixture_refresh_started_at=time.monotonic()
                             refresh_commands=canopy_fixture_mesh_refresh_commands(
-                                tuple(map(int,safe_pad.groups())) if safe_pad else None)
+                                tuple(map(int,safe_pad.groups())) if safe_pad else None,
+                                canopy_fixture_position)
                             if refresh_commands is None:
                                 terrain_capture_failed=True
                                 print("WORLD_CAPTURE_FAIL: stacked-plant fixture mesh refresh commands were invalid",flush=True)
@@ -4857,8 +4908,10 @@ def capture_test_world():
                                    "segment":int(fixture_sample_match.group(7)),
                                    "radiusSquared":dx*dx+dz*dz,"loadedOnly":True,
                                    "afterVerticalCull":True},flush=True)
-                            print("WORLD_CAPTURE: forced a two-block camera-height rebuild after fixture edits; absolute return preserved the safe-pad column",
-                                  flush=True)
+                            print("WORLD_CAPTURE: forced a two-block camera-height rebuild after fixture edits; absolute return preserved the safe pad and aimed at the stacked mote",
+                                  {"cameraAim":tuple(round(value,4) for value in canopy_fixture_camera_aim(
+                                      tuple(map(int,safe_pad.groups())) if safe_pad else None,
+                                      canopy_fixture_position))},flush=True)
                             time.sleep(.25)
                             return
                     if canopy_fixture_seeded and not canopy_fixture_verified:
