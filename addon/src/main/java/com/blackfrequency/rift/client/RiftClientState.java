@@ -904,8 +904,8 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_MAX_HORIZONTAL_DISTANCE_SQR=
             GROUND_CANOPY_ACCENT_MAX_HORIZONTAL_DISTANCE*GROUND_CANOPY_ACCENT_MAX_HORIZONTAL_DISTANCE;
         private static final double GROUND_CANOPY_ACCENT_MAX_GROUND_DELTA=.35D;
-        // Lift leaf-top motes farther beyond the leaf plane so the fissure remains readable under dense canopies.
-        private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.34D;
+        // Lift leaf-top motes almost one block above the leaf plane so the fissure survives dense canopy occlusion.
+        private static final double GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.48D;
         // Treat a camera just below the leaf-top mote as under the canopy; half a block hid this case.
         private static final double GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE=.05D;
         // Re-home a canopy mote into the highest already-loaded air cell below the camera.
@@ -934,7 +934,7 @@ public final class RiftClientState {
         // Lift canopy motes clear of the leaf billboard edge; the eight-particle emission budget stays unchanged.
         private static final float GROUND_CANOPY_ACCENT_PARTICLE_SCALE=1.75F;
         // A larger cached Dust option makes canopy accents survive the dense-leaf view without adding particles.
-        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.60F;
+        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.80F;
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_OFFSET=.40D;
         // Keep canopy accents close to the fissure instead of letting them drift above the foliage.
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_SPEED=.003D;
@@ -4580,8 +4580,8 @@ public final class RiftClientState {
                 && GROUND_CANOPY_ACCENT_PARTICLE_SCALE>=1.65F
                 && GROUND_CANOPY_ACCENT_PARTICLE_SCALE<=1.80F;
             boolean liftedParticleScaleBounded=Float.isFinite(GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE)
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.55F
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.65F;
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.75F
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.85F;
             boolean particleOffsetBounded=Double.isFinite(GROUND_CANOPY_ACCENT_VERTICAL_OFFSET)
                 && GROUND_CANOPY_ACCENT_VERTICAL_OFFSET>=.36D
                 && GROUND_CANOPY_ACCENT_VERTICAL_OFFSET<=.44D;
@@ -4781,10 +4781,10 @@ public final class RiftClientState {
             double stackedLeafAccent=canopyAccentLeafParticleY(
                 canopyAccentPlantSurfaceParticleY(70,.8D,1),1);
             boolean leafAccentClearanceProfile=Double.isFinite(GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET)
-                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.30D
-                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.38D
-                && Math.abs(directLeafAccent-71.74D)<1.0E-9D
-                && Math.abs(stackedLeafAccent-72.74D)<1.0E-9D
+                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.45D
+                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.50D
+                && Math.abs(directLeafAccent-71.88D)<1.0E-9D
+                && Math.abs(stackedLeafAccent-72.88D)<1.0E-9D
                 && Math.abs(canopyAccentPlantSurfaceParticleY(70,.8D,1)-72.40D)<1.0E-9D
                 && Double.isNaN(canopyAccentLeafParticleY(Double.NaN,0))
                 && Double.isNaN(canopyAccentLeafParticleY(Double.POSITIVE_INFINITY,1))
@@ -4792,14 +4792,14 @@ public final class RiftClientState {
                 && Double.isNaN(canopyAccentLeafParticleY(70.0D,GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS+1))
                 && Double.isNaN(canopyAccentLeafParticleY(Double.MAX_VALUE,0));
             boolean foliageVisibilityProfile=
-                GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.30D
-                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.38D
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.55F
-                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.65F
+                GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET>=.45D
+                && GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET<=.50D
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.75F
+                && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.85F
                 && GROUND_CANOPY_ACCENT_PARTICLE_BUDGET==8
                 && GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET==32
                 && Math.abs(GROUND_CANOPY_ACCENT_VERTICAL_OFFSET
-                    +GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET-.74D)<1.0E-9D;
+                    +GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET-.88D)<1.0E-9D;
             double eastLeafEdgeX=canopyAccentLeafEdgeOffset(8.0D,0.0D,true);
             double eastLeafEdgeZ=canopyAccentLeafEdgeOffset(8.0D,0.0D,false);
             double diagonalLeafEdgeX=canopyAccentLeafEdgeOffset(3.0D,4.0D,true);
