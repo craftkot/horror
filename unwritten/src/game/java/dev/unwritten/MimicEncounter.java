@@ -1,5 +1,6 @@
 package dev.unwritten;
 import java.util.*;
+import com.mojang.logging.LogUtils;
 import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.BlockPos;
@@ -92,7 +93,11 @@ final class MimicEncounter {
    float pitch=phase==MimicPolicy.Phase.MIRROR?MimicPolicy.pitch(p.getXRot()):0;
    p.connection.send(new ClientboundAddEntityPacket(entityId,id,v.x,v.y,v.z,pitch,yaw,type,0,Vec3.ZERO,yaw));
    var e=new Echo(p,p.level(),entityId,id,ownProfile,source,pattern,v,0,null,phase,0);
-   active.put(p.getUUID(),e);appearance(e);if(phase==MimicPolicy.Phase.MIRROR)motion(e);return true;
+   active.put(p.getUUID(),e);
+   if(Boolean.getBoolean("unwritten.clientWorldSmokeServer"))
+    LogUtils.getLogger().info("UNWRITTEN_CINEMATIC_MIMIC_START viewer={} alias={} source={} phase={} x={} y={} z={}",
+      p.getGameProfile().name(),name,source.getGameProfile().name(),phase,v.x,v.y,v.z);
+   appearance(e);if(phase==MimicPolicy.Phase.MIRROR)motion(e);return true;
   }
   return false;
  }
@@ -146,6 +151,9 @@ final class MimicEncounter {
     v=target;
     if(!clearPosition(p,v)){remove(e);it.remove();continue;}
    }
+   if(Boolean.getBoolean("unwritten.clientWorldSmokeServer")&&phase!=e.phase())
+    LogUtils.getLogger().info("UNWRITTEN_CINEMATIC_MIMIC_PHASE viewer={} phase={} x={} y={} z={}",
+      p.getGameProfile().name(),phase,v.x,v.y,v.z);
    if(MimicPolicy.reveal(phase,age,e.pattern().duration())){
     var reveal=v;remove(e);it.remove();chases.start(p,reveal);continue;
    }

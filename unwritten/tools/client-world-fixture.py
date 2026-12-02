@@ -1,6 +1,7 @@
 """Drive only the isolated localhost CI server. No external accounts or servers."""
 from pathlib import Path
 import re
+import math
 import socket
 import struct
 import time
@@ -98,4 +99,110 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     if not re.search(r"\bUnwrittenCI\b", online) or not re.search(r"\bUnwrittenCI2\b", online):
         raise RuntimeError("Social presentation changed real server membership")
     print("UNWRITTEN_CLIENT_SOCIAL_OK: two clients, shared identity, private projection and cleanup", flush=True)
+
+    def wait_log_line(path, predicate, seconds=60):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if path.exists():
+                for line in reversed(path.read_text(errors="replace").splitlines()):
+                    if predicate(line):
+                        return line
+            time.sleep(0.25)
+        raise RuntimeError(f"Missing server event in {path} after {seconds}s")
+
+    def parse_xyz(line):
+        match = re.search(r"x=([-+0-9.eE]+) y=([-+0-9.eE]+) z=([-+0-9.eE]+)", line)
+        if not match:
+            raise RuntimeError(f"Could not parse event coordinates: {line}")
+        return tuple(float(value) for value in match.groups())
+
+    def aim_at(px, pz, tx, tz):
+        # Minecraft yaw: atan2(-dx, dz) points the first-person camera at the target.
+        return math.degrees(math.atan2(-(tx - px), tz - pz))
+
+    # Build a sealed, dim ritual chamber in the disposable CI world.
+    # A full floor gives the mimic valid spawn positions; the central lane stays clear for its chase.
+    execute("forceload add 80 80 144 112")
+    execute("fill 80 200 80 144 200 112 minecraft:polished_blackstone_bricks")
+    execute("fill 80 201 80 144 207 112 minecraft:air")
+    execute("fill 80 201 80 144 207 80 minecraft:deepslate_bricks")
+    execute("fill 80 201 112 144 207 112 minecraft:deepslate_bricks")
+    execute("fill 80 201 81 80 207 111 minecraft:deepslate_bricks")
+    execute("fill 144 201 81 144 207 111 minecraft:deepslate_bricks")
+    execute("fill 80 208 80 144 208 112 minecraft:polished_blackstone_bricks")
+    for x, z in ((96, 86), (96, 106), (128, 86), (128, 106)):
+        execute(f"fill {x} 201 {z} {x} 206 {z} minecraft:polished_blackstone_bricks")
+    for x, y, z in ((92, 201, 88), (132, 201, 88), (92, 201, 104), (132, 201, 104)):
+        execute(f"setblock {x} {y} {z} minecraft:soul_torch")
+    execute("setblock 136 201 96 minecraft:crying_obsidian")
+    execute("gamerule doDaylightCycle false")
+    execute("gamerule doWeatherCycle false")
+    execute("gamerule doMobSpawning false")
+    execute("time set midnight")
+    execute("weather thunder 6000")
+    execute("difficulty hard")
+    execute("gamemode survival UnwrittenCI")
+    execute("gamemode survival UnwrittenCI2")
+    execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
+    execute("effect give UnwrittenCI2 minecraft:resistance 180 4 true")
+    require("tp UnwrittenCI 112.5 201 96.5 -90 0", "Teleported")
+    require("tp UnwrittenCI2 84.5 201 96.5 -90 0", "Teleported")
+
+    # The real partner stays elsewhere in the chamber. The synthetic friend will borrow their skin.
+    print("UNWRITTEN_CINEMATIC_RECORDING_START", flush=True)
+    time.sleep(2)
+    require("unwritten_ci_social_join UnwrittenCI", "UNWRITTEN_CI_SOCIAL_JOIN")
+
+    mimic_start = wait_log_line(server_log, lambda line: "UNWRITTEN_CINEMATIC_MIMIC_START" in line, 45)
+    mimic_start_pos = parse_xyz(mimic_start)
+    start_yaw = aim_at(112.5, 96.5, mimic_start_pos[0], mimic_start_pos[2])
+    require(f"tp UnwrittenCI 112.5 201 96.5 {start_yaw:.2f} 0", "Teleported")
+    time.sleep(3)
+
+    if "phase=MIRROR" in mimic_start:
+        mimic_mirror = mimic_start
+    else:
+        mimic_mirror = wait_log_line(
+            server_log,
+            lambda line: "UNWRITTEN_CINEMATIC_MIMIC_PHASE" in line and "phase=MIRROR" in line,
+            25,
+        )
+    mirror_pos = parse_xyz(mimic_mirror)
+    mirror_yaw = aim_at(112.5, 96.5, mirror_pos[0], mirror_pos[2])
+    require(f"tp UnwrittenCI 112.5 201 96.5 {mirror_yaw:.2f} 0", "Teleported")
+    time.sleep(3)
+
+    # After the mirrored friend has watched and copied the player, the actual Stalker takes its place.
+    chase_line = wait_log_line(
+        server_log,
+        lambda line: "UNWRITTEN_CINEMATIC_CHASE_START" in line,
+        50,
+    )
+    chase_pos = parse_xyz(chase_line)
+    execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
+    first_yaw = aim_at(112.5, 96.5, chase_pos[0], chase_pos[2])
+    require(f"tp UnwrittenCI 112.5 201 96.5 {first_yaw:.2f} 0", "Teleported")
+    time.sleep(2)
+
+    # A short controlled retreat keeps the Stalker in the camera while it pathfinds naturally.
+    for next_x in (116.5, 120.5, 124.5, 128.5):
+        response = execute("data get entity @e[type=unwritten:stalker,limit=1,sort=nearest] Pos")
+        pos_match = re.search(
+            r"\[\s*([-+0-9.eE]+)d?,\s*([-+0-9.eE]+)d?,\s*([-+0-9.eE]+)d?\s*\]",
+            response,
+        )
+        mob_x, mob_z = chase_pos[0], chase_pos[2]
+        if pos_match:
+            mob_x, _, mob_z = (float(value) for value in pos_match.groups())
+        yaw = aim_at(next_x, 96.5, mob_x, mob_z)
+        require(f"tp UnwrittenCI {next_x} 201 96.5 {yaw:.2f} 0", "Teleported")
+        time.sleep(2.5)
+
+    time.sleep(4)
+    require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
+    time.sleep(1)
+    online = execute("list")
+    if not re.search(r"\bUnwrittenCI\b", online) or not re.search(r"\bUnwrittenCI2\b", online):
+        raise RuntimeError("Cinematic event changed real server membership")
+    print("UNWRITTEN_CINEMATIC_EVENT_OK: friend alias, mirrored player, Stalker reveal and chase", flush=True)
     print("UNWRITTEN_CLIENT_FIXTURE_OK", flush=True)

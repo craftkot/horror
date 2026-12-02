@@ -1,5 +1,6 @@
 package dev.unwritten;
 import java.util.*;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -30,6 +31,9 @@ final class ChaseEncounter {
   owners.put(mob.getUUID(),p.getUUID());
   if(!level.addFreshEntity(mob)){owners.remove(mob.getUUID());return false;}
   active.put(p.getUUID(),new Chase(p,mob,0,0,p.position(),p.position(),ChasePolicy.Mode.LAST_KNOWN));
+  if(Boolean.getBoolean("unwritten.clientWorldSmokeServer"))
+   LogUtils.getLogger().info("UNWRITTEN_CINEMATIC_CHASE_START viewer={} x={} y={} z={}",
+     p.getGameProfile().name(),point.x,point.y,point.z);
   if(mob.getSensing().hasLineOfSight(p))mob.setTarget(p);
   p.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
     net.minecraft.core.Holder.direct(StorySounds.REVEAL.get()),net.minecraft.sounds.SoundSource.HOSTILE,

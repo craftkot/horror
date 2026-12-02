@@ -67,8 +67,7 @@ jobs:
             # Start a real X11 capture as soon as both Minecraft clients reach the world.
             (
               for _ in $(seq 1 600); do
-                if grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client1.log \
-                    && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client2.log; then
+                if grep -Fq 'UNWRITTEN_CINEMATIC_RECORDING_START' /tmp/unwritten-world-fixture.log; then
                   ffmpeg -y -hide_banner -loglevel warning -f x11grab -framerate 20 -video_size 1280x720 -i "$DISPLAY" \
                     -c:v libx264 -preset ultrafast -crf 27 -pix_fmt yuv420p -movflags +faststart \
                     /tmp/unwritten-gameplay.mp4 >/tmp/unwritten-gameplay-ffmpeg.log 2>&1 &
@@ -91,6 +90,7 @@ jobs:
           fixture_pid=$!
           for _ in $(seq 1 600); do
             if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log \
+                && grep -Fq 'UNWRITTEN_CINEMATIC_EVENT_OK' /tmp/unwritten-world-fixture.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_SOCIAL_OK' /tmp/unwritten-world-fixture.log \
                 && grep -Fq 'UNWRITTEN_CI_FRIEND_ALIAS_RESPONSE_OK' /tmp/unwritten-world-server.log \
                 && grep -Fq 'UNWRITTEN_REAL_COOP_OK' /tmp/unwritten-world-server.log \
