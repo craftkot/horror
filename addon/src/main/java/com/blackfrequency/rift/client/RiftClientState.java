@@ -4165,7 +4165,7 @@ public final class RiftClientState {
                                         leafEdgeFallbackUsed=alternateTargetSafe;
                                         if(alternateTargetSafe) {
                                             leafEdgeAlternateApplied++;
-                                            if(VERIFY_GROUND_MESH_PROFILES) {
+                                            if(VERIFY_GROUND_MESH_PROFILES && !canopyAccentLeafEdgeFallbackRuntimeLogged) {
                                                 com.mojang.logging.LogUtils.getLogger().info(
                                                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED x={} z={} cameraDeltaX={} cameraDeltaZ={} primaryTargetX={} primaryTargetY={} primaryTargetZ={} firstFallbackTargetX={} firstFallbackTargetY={} firstFallbackTargetZ={} alternateTargetX={} alternateTargetY={} alternateTargetZ={} primarySafe=false firstFallbackSafe=false alternateSafe=true loadedOnly=true radius=48",
                                                     x,z,cameraDeltaX,cameraDeltaZ,

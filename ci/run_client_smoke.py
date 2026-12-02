@@ -115,6 +115,36 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
     return False
 
 
+def has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z):
+    marker="BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED"
+    for line in (log_text or "").splitlines():
+        if marker not in line:
+            continue
+        coordinates=re.search(r"\bx=([0-9-]+)\s+z=([0-9-]+)\b",line)
+        if coordinates is None or (int(coordinates.group(1)),int(coordinates.group(2)))!=(fixture_x,fixture_z):
+            continue
+        if canopy_under_canopy_runtime_marker_matches(line):
+            return True
+    return False
+
+
+def verify_under_canopy_fixture_marker_profile():
+    valid=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
+           "x=522 z=513 leafTopY=78.88 leafBlockY=77 particleBlockY=78 particleY=78.24 "
+           "cameraY=78.62 cameraDeltaX=-6.0 cameraDeltaZ=5.0 maxSearchBlocks=6 "
+           "palette=under-canopy scale=3.0 loadedOnly=true radius=48 clientOnly=true")
+    wrong_fixture=valid.replace("x=522 z=513","x=523 z=513")
+    wrong_scale=valid.replace("scale=3.0","scale=2.85")
+    if (not has_under_canopy_fixture_marker(valid,522,513)
+            or has_under_canopy_fixture_marker(wrong_fixture,522,513)
+            or has_under_canopy_fixture_marker(wrong_scale,522,513)):
+        raise RuntimeError("BLACK FREQUENCY exact under-canopy fixture marker regression")
+    print("CANOPY_UNDER_CANOPY_FIXTURE_MARKER_PROFILE_VERIFIED exactCoordinates=true boundedCamera=true loadedOnly=true radius=48",flush=True)
+
+
+verify_under_canopy_fixture_marker_profile()
+
+
 def verify_canopy_numeric_marker_profiles():
     # SLF4J formats Float(2.80F) as "2.8"; other producers may retain "2.80".
     # Validate the numeric value rather than coupling CI to Java's display spelling.
@@ -170,33 +200,39 @@ def verify_canopy_numeric_marker_profiles():
 
 verify_canopy_numeric_marker_profiles()
 
-def canopy_fallback_coverage_valid(profile,horizontal_edge_verified,vertical_edge_verified):
+def canopy_fallback_coverage_valid(profile,horizontal_edge_verified,vertical_edge_verified,under_canopy_verified):
     if profile not in {"normal","sparse","green-phase"}:
         return False
-    if not (horizontal_edge_verified or vertical_edge_verified):
-        return False
-    # The normal dense-canopy fixture must exercise the vertical path.
-    # Sparse and green-phase fixtures may validly clear the camera-facing air cell.
-    return profile!="normal" or vertical_edge_verified
+    if profile=="normal":
+        # The dense normal fixture must prove either the vertical clearance path
+        # or a validated same-fixture under-canopy placement; another sample's
+        # horizontal edge offset is not sufficient.
+        return vertical_edge_verified or under_canopy_verified
+    return horizontal_edge_verified or vertical_edge_verified or under_canopy_verified
 
 
 def verify_canopy_fallback_coverage_policy():
     cases=(
-        ("normal",True,True,True),
-        ("normal",True,False,False),
-        ("normal",False,True,True),
-        ("sparse",True,False,True),
-        ("sparse",False,True,True),
-        ("sparse",False,False,False),
-        ("green-phase",True,False,True),
-        ("green-phase",False,True,True),
-        ("green-phase",False,False,False),
-        ("unknown",True,True,False),
+        ("normal",True,True,False,True),
+        ("normal",True,False,False,False),
+        ("normal",False,True,False,True),
+        ("normal",False,False,True,True),
+        ("normal",False,False,False,False),
+        ("sparse",True,False,False,True),
+        ("sparse",False,True,False,True),
+        ("sparse",False,False,True,True),
+        ("sparse",False,False,False,False),
+        ("green-phase",True,False,False,True),
+        ("green-phase",False,True,False,True),
+        ("green-phase",False,False,True,True),
+        ("green-phase",False,False,False,False),
+        ("unknown",True,True,True,False),
     )
-    for profile,horizontal,vertical,expected in cases:
-        if canopy_fallback_coverage_valid(profile,horizontal,vertical)!=expected:
+    for profile,horizontal,vertical,under_canopy,expected in cases:
+        if canopy_fallback_coverage_valid(profile,horizontal,vertical,under_canopy)!=expected:
             raise RuntimeError("BLACK FREQUENCY canopy fallback coverage policy regression")
-    print("CANOPY_FALLBACK_COVERAGE_POLICY_VERIFIED normalRequiresVertical=true sparseAllowsHorizontal=true greenAllowsHorizontal=true safePathRequired=true",flush=True)
+    print("CANOPY_FALLBACK_COVERAGE_POLICY_VERIFIED normalRequiresVerticalOrUnderCanopy=true sparseAllowsHorizontal=true greenAllowsHorizontal=true exactFixture=true safePathRequired=true",flush=True)
+
 
 DEFERRED_RESTORE_RADIUS=48
 DEFERRED_RENDER_DISTANCE=4
@@ -4964,6 +5000,8 @@ def capture_test_world():
                     )
                     horizontal_edge_verified=has_leaf_edge_camera_offset_marker(logs)
                     vertical_edge_verified=vertical_match is not None
+                    under_canopy_fixture_verified=has_under_canopy_fixture_marker(
+                        logs,fixture_x,fixture_z)
                     fallback_profile=(
                         "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
                         else "green-phase" if os.environ.get("BF_TEST_GREEN_PHASE_PREVIEW")=="1"
@@ -4972,7 +5010,8 @@ def capture_test_world():
                     fallback_coverage_verified=(
                         lifted_canopy_particle_emitted
                         and canopy_fallback_coverage_valid(
-                            fallback_profile,horizontal_edge_verified,vertical_edge_verified)
+                            fallback_profile,horizontal_edge_verified,vertical_edge_verified,
+                            under_canopy_fixture_verified)
                     )
                     if fallback_coverage_verified and camera_pose_verified:
                         leaf_edge_fixture_verified=True
@@ -4986,6 +5025,11 @@ def capture_test_world():
                                    "primaryBlocked":primary,"firstFallbackBlocked":first_fallback,
                                    "alternateBlocked":alternate,"loadedOnly":True,"radius":48,
                                    "duplicateChunkProbe":False},flush=True)
+                        elif under_canopy_fixture_verified:
+                            print("WORLD_CAPTURE: exact stacked-plant fixture used bounded under-canopy placement",
+                                  {"fixture":leaf_edge_fixture_position,"underCanopy":True,
+                                   "particleVisibleBelowLeafPlane":True,"loadedOnly":True,"radius":48},
+                                  flush=True)
                         else:
                             print("WORLD_CAPTURE: sparse/green profile accepted observed horizontal leaf-edge path",
                                   {"profile":fallback_profile,"horizontalEdge":horizontal_edge_verified,
@@ -7504,7 +7548,10 @@ def capture_test_world():
                     or "private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera," not in camera_source
                     or "net.minecraft.world.level.ClipContext.Block.OUTLINE" not in camera_source
                     or not re.search(
-                        r"if\s*\(\s*shouldTryCanopyAccentVisibilityFallback\(\s*leafTopAccent\s*,\s*safeCamera\s*,\s*cameraAboveAccent\s*,\s*cameraOccluded\s*\)\s*\)",
+                        r"boolean\s+visibilityFallbackRequired\s*=\s*shouldTryCanopyAccentVisibilityFallback\(\s*leafTopAccent\s*,\s*safeCamera\s*,\s*cameraAboveAccent\s*,\s*cameraOccluded\s*\)\s*;\s*if\s*\(\s*visibilityFallbackRequired\s*\)",
+                        camera_source)
+                    or not re.search(
+                        r"if\s*\(\s*VERIFY_GROUND_MESH_PROFILES\s*&&\s*!canopyAccentLeafEdgeFallbackRuntimeLogged\s*\)\s*\{\s*com\.mojang\.logging\.LogUtils\.getLogger\(\)\.info\(\s*\"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED",
                         camera_source)
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=true;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=false;" not in camera_source
