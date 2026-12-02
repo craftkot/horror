@@ -911,6 +911,11 @@ public final class RiftClientState {
         // Re-home a canopy mote into the highest already-loaded air cell below the camera.
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET=.24D;
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;
+        // Keep under-canopy fallback motes within a predictable camera-facing horizontal envelope.
+        private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE=10.0D;
+        private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE_SQUARED=
+            GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE
+                *GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE;
         private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS=6;
         // Preserve the original three-cell cardinal search; diagonals extend coverage with
         // a cheaper two-cell window so the extra directions do not double the probe budget.
@@ -3335,6 +3340,16 @@ public final class RiftClientState {
                 && hit.getLocation().distanceToSqr(target)>.04D;
         }
 
+        private static boolean isCanopyAccentUnderCanopyWithinCameraReach(
+                Vec3 camera,double targetX,double targetZ) {
+            if(!isSafeCameraPosition(camera) || !Double.isFinite(targetX) || !Double.isFinite(targetZ))
+                return false;
+            double dx=camera.x-targetX,dz=camera.z-targetZ;
+            double distanceSquared=dx*dx+dz*dz;
+            return Double.isFinite(distanceSquared)
+                && distanceSquared<=GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE_SQUARED;
+        }
+
         private static double canopyAccentUnderCanopyParticleY(
                 int supportBlockY,int skippedPlants,double groundY) {
             if(!Double.isFinite(groundY) || skippedPlants<0
@@ -3432,7 +3447,8 @@ public final class RiftClientState {
                 if(targetXValue<Integer.MIN_VALUE || targetXValue>Integer.MAX_VALUE
                     || targetZValue<Integer.MIN_VALUE || targetZValue>Integer.MAX_VALUE) continue;
                 int targetX=(int)targetXValue,targetZ=(int)targetZValue;
-                if(!isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ))
+                if(!isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)
+                    || !isCanopyAccentUnderCanopyWithinCameraReach(camera,targetX+.5D,targetZ+.5D))
                     continue;
                 cursor.set(targetX,targetBlockY,targetZ);
                 if(!level.getWorldBorder().isWithinBounds(cursor)) continue;
@@ -3499,6 +3515,8 @@ public final class RiftClientState {
                             double particleY=canopyAccentUnderCanopyParticleY((int)candidateY-1,0,groundY);
                             if(Double.isFinite(particleY)
                                 && particleY<camera.y-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                                && isCanopyAccentUnderCanopyWithinCameraReach(
+                                    camera,blockX+.5D,blockZ+.5D)
                                 && !isCanopyAccentParticleOccluded(level,camera,
                                     blockX+.5D,particleY,blockZ+.5D))
                                 return particleY;
@@ -3516,6 +3534,7 @@ public final class RiftClientState {
                 double fallback=canopyAccentUnderCanopyParticleY(supportBlockY,skippedPlants,groundY);
                 if(Double.isFinite(fallback)
                     && fallback<camera.y-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                    && isCanopyAccentUnderCanopyWithinCameraReach(camera,blockX+.5D,blockZ+.5D)
                     && !isCanopyAccentParticleOccluded(level,camera,
                         blockX+.5D,fallback,blockZ+.5D)) {
                     cursor.set(blockX,(int)Math.floor(fallback),blockZ);
@@ -3591,7 +3610,14 @@ public final class RiftClientState {
                 && !shouldEmitCanopyAccentInCameraView(.5D,1.0D,-1.5D,.5D,1.0D,.5D,0.0D,0.0D,1.0D)
                 && !shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,0.0D,0.0D,1.0D)
                 && shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,Double.NaN,0.0D,0.0D);
-            boolean valid=visibilityFallbackProfile && visibilityEmissionProfile && cameraFacingEmissionProfile
+            boolean cameraReachProfile=
+                isCanopyAccentUnderCanopyWithinCameraReach(new Vec3(.5D,70.0D,.5D),9.0D,.5D)
+                && !isCanopyAccentUnderCanopyWithinCameraReach(
+                    new Vec3(.5D,70.0D,.5D),Math.nextUp(9.0D),.5D)
+                && !isCanopyAccentUnderCanopyWithinCameraReach(
+                    new Vec3(.5D,70.0D,.5D),Double.NaN,.5D);
+            boolean valid=visibilityFallbackProfile && visibilityEmissionProfile
+                && cameraFacingEmissionProfile && cameraReachProfile
                 && Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
                 && Math.abs(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE-.05D)<1.0E-9D
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE-.25D)<1.0E-9D
@@ -3637,6 +3663,8 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_HORIZONTAL_REACH_PROFILE_VERIFIED maxDistance=10.0 boundaryInclusive=true outsideRejected=true invalidRejected=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_PROFILE_VERIFIED leafTopOnly=true cameraAboveOrOccluded=true sameChunkRay=true loadedOnly=true radiusBounded=true particleBudgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
@@ -5834,6 +5862,23 @@ public final class RiftClientState {
                 && distanceSquared<=CANOPY_ACCENT_CI_FIXTURE_MAX_DISTANCE_SQUARED;
         }
 
+        private static boolean isCanopyAccentCiFixtureCameraChunkMatch(
+                int playerBlockX,int playerBlockZ,int fixtureBlockX,int fixtureBlockZ) {
+            return (playerBlockX>>4)==(fixtureBlockX>>4)
+                && (playerBlockZ>>4)==(fixtureBlockZ>>4);
+        }
+
+        private static boolean isCanopyAccentCiFixtureCameraChunkMatch(
+                net.minecraft.client.multiplayer.ClientLevel level,int fixtureBlockX,int fixtureBlockZ) {
+            Minecraft minecraft=Minecraft.getInstance();
+            var player=minecraft.player;
+            if(level==null || player==null || player.level()!=level
+                || !player.isAlive() || player.isRemoved() || player.isSpectator()) return false;
+            BlockPos playerPosition=player.blockPosition();
+            return isCanopyAccentCiFixtureCameraChunkMatch(
+                playerPosition.getX(),playerPosition.getZ(),fixtureBlockX,fixtureBlockZ);
+        }
+
         private static void verifyCanopyAccentCiFixtureReachProfile() {
             double near=canopyAccentCiFixturePlayerDistanceSquared(1.5D,69.0D,7.5D,8,65,5);
             double outside=canopyAccentCiFixturePlayerDistanceSquared(1.5D,69.0D,7.5D,8,65,3);
@@ -5844,11 +5889,17 @@ public final class RiftClientState {
                 || !isCanopyAccentCiFixtureDistanceAllowed(CANOPY_ACCENT_CI_FIXTURE_MAX_DISTANCE_SQUARED)
                 || isCanopyAccentCiFixtureDistanceAllowed(Math.nextUp(CANOPY_ACCENT_CI_FIXTURE_MAX_DISTANCE_SQUARED))
                 || isCanopyAccentCiFixtureDistanceAllowed(Double.NaN)
-                || isCanopyAccentCiFixtureDistanceAllowed(Double.POSITIVE_INFINITY)) {
+                || isCanopyAccentCiFixtureDistanceAllowed(Double.POSITIVE_INFINITY)
+                || !isCanopyAccentCiFixtureCameraChunkMatch(-5,11,-4,7)
+                || !isCanopyAccentCiFixtureCameraChunkMatch(-16,0,-1,0)
+                || isCanopyAccentCiFixtureCameraChunkMatch(-5,11,0,7)
+                || isCanopyAccentCiFixtureCameraChunkMatch(15,0,16,0)) {
                 throw new IllegalStateException("CI canopy fixture player-reach profile regression");
             }
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CI_FIXTURE_REACH_PROFILE_VERIFIED maxDistance=8.5 near=65.25 outside=77.25 inclusiveBoundary=true invalidRejected=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CI_FIXTURE_CAMERA_CHUNK_PROFILE_VERIFIED negativeFloor=true sameChunkAccepted=true boundaryRejected=true crossChunkRejected=true");
         }
 
         private static void scanCanopyAccentNeighborSamples(
@@ -5934,9 +5985,10 @@ public final class RiftClientState {
                                     double fixturePlayerDistanceSquared=canopyAccentCiFixturePlayerDistanceSquared(
                                         level,neighborX,fixturePlantY,neighborZ);
                                     if(fixturePlantClearable && level.getWorldBorder().isWithinBounds(cursor)
+                                        && isCanopyAccentCiFixtureCameraChunkMatch(level,neighborX,neighborZ)
                                         && isCanopyAccentCiFixtureDistanceAllowed(fixturePlayerDistanceSquared)) {
                                         com.mojang.logging.LogUtils.getLogger().info(
-                                            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX={} sampleZ={} groundY={} plantX={} plantZ={} arm={} segment={} anchorX={} anchorZ={} nextScan=true loadedOnly=true radius=48 plantY={} plantClearable=true playerDistanceSquared={} maxDistance=8.5",
+                                            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED sampleX={} sampleZ={} groundY={} plantX={} plantZ={} arm={} segment={} anchorX={} anchorZ={} nextScan=true loadedOnly=true radius=48 plantY={} plantClearable=true playerDistanceSquared={} maxDistance=8.5 cameraChunk=true",
                                             blockX,blockZ,sampleGroundY,neighborX,neighborZ,arm,segment,
                                             worldAnchorX,worldAnchorZ,fixturePlantY,fixturePlayerDistanceSquared);
                                         canopyAccentFixtureSampleAnchorX=worldAnchorX;
