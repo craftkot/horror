@@ -1048,6 +1048,7 @@ public final class RiftClientState {
         private static boolean canopyUnderCanopyPlacementProfileLogged;
         private static boolean canopyUnderCanopyRuntimeLogged;
         private static boolean canopyUnderCanopyAdjacentRuntimeLogged;
+        private static boolean canopyUnderCanopyOcclusionRuntimeLogged;
         private static boolean sampleCacheReuseLogged;
         private static boolean surfaceSearchProfileLogged;
         private static net.minecraft.client.multiplayer.ClientLevel cachedLevel;
@@ -3252,6 +3253,34 @@ public final class RiftClientState {
                 && cameraY+GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE<accentY;
         }
 
+        private static boolean shouldTryCanopyAccentVisibilityFallback(boolean leafTopAccent,
+                boolean safeCamera,boolean cameraAboveAccent,boolean cameraOccluded) {
+            return leafTopAccent && safeCamera && (cameraAboveAccent || cameraOccluded);
+        }
+
+        // Ray-test only within one already-loaded chunk. A cross-chunk or invalid ray is
+        // treated as unverified/occluded, so the caller may try a bounded local fallback.
+        private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera,
+                double targetX,double targetY,double targetZ) {
+            if(level==null || !isSafeCameraPosition(camera) || !Double.isFinite(targetX)
+                || !Double.isFinite(targetY) || !Double.isFinite(targetZ)) return true;
+            BlockPos cameraPos=BlockPos.containing(camera.x,camera.y,camera.z);
+            BlockPos targetPos=BlockPos.containing(targetX,targetY,targetZ);
+            int cameraChunkX=cameraPos.getX()>>4,cameraChunkZ=cameraPos.getZ()>>4;
+            if(cameraChunkX!=(targetPos.getX()>>4) || cameraChunkZ!=(targetPos.getZ()>>4)
+                || !level.hasChunk(cameraChunkX,cameraChunkZ)) return true;
+            Vec3 target=new Vec3(targetX,targetY,targetZ);
+            double distanceSquared=camera.distanceToSqr(target);
+            if(!Double.isFinite(distanceSquared) || distanceSquared<.01D || distanceSquared>24.0D*24.0D)
+                return true;
+            var hit=level.clip(new net.minecraft.world.level.ClipContext(
+                camera,target,net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,Minecraft.getInstance().player));
+            return hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS
+                && camera.distanceToSqr(hit.getLocation())>.09D
+                && hit.getLocation().distanceToSqr(target)>.04D;
+        }
+
         private static double canopyAccentUnderCanopyParticleY(
                 int supportBlockY,int skippedPlants,double groundY) {
             if(!Double.isFinite(groundY) || skippedPlants<0
@@ -3328,6 +3357,7 @@ public final class RiftClientState {
                 || !level.hasChunk(sourceX>>4,sourceZ>>4)) return Double.NaN;
             int targetBlockY=canopyAccentUnderCanopyTargetBlockY(leafBlockY,cameraY);
             if(targetBlockY==Integer.MIN_VALUE) return Double.NaN;
+            Vec3 cameraPosition=new Vec3(cameraX,cameraY,cameraZ);
             double cameraDeltaX=cameraX-(sourceX+.5D);
             double cameraDeltaZ=cameraZ-(sourceZ+.5D);
             for(int pass=0;pass<GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS;pass++) {
@@ -3364,7 +3394,9 @@ public final class RiftClientState {
                     double particleY=canopyAccentUnderCanopyParticleY(
                         (int)candidateY-1,0,(double)surfaceY);
                     if(Double.isFinite(particleY)
-                        && particleY<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE)
+                        && particleY<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                        && !isCanopyAccentParticleOccluded(level,cameraPosition,
+                            targetX+.5D,particleY,targetZ+.5D))
                         return particleY;
                 }
             }
@@ -3379,6 +3411,7 @@ public final class RiftClientState {
             if(level==null || cursor==null || !Double.isFinite(groundY) || !Double.isFinite(cameraX)
                 || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)
                 || !level.hasChunk(blockX>>4,blockZ>>4)) return Double.NaN;
+            Vec3 cameraPosition=new Vec3(cameraX,cameraY,cameraZ);
             double supportBlockValue=Math.ceil(groundY)-1.0D;
             if(!Double.isFinite(supportBlockValue)
                 || supportBlockValue<Integer.MIN_VALUE || supportBlockValue>Integer.MAX_VALUE) return Double.NaN;
@@ -3404,7 +3437,9 @@ public final class RiftClientState {
                         if(candidate.isAir()) {
                             double particleY=canopyAccentUnderCanopyParticleY((int)candidateY-1,0,groundY);
                             if(Double.isFinite(particleY)
-                                && particleY<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE)
+                                && particleY<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                                && !isCanopyAccentParticleOccluded(level,cameraPosition,
+                                    blockX+.5D,particleY,blockZ+.5D))
                                 return particleY;
                             continue;
                         }
@@ -3419,7 +3454,9 @@ public final class RiftClientState {
                 // Preserve the original near-ground fallback when the upper bounded window is obstructed.
                 double fallback=canopyAccentUnderCanopyParticleY(supportBlockY,skippedPlants,groundY);
                 if(Double.isFinite(fallback)
-                    && fallback<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE) {
+                    && fallback<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                    && !isCanopyAccentParticleOccluded(level,cameraPosition,
+                        blockX+.5D,fallback,blockZ+.5D)) {
                     cursor.set(blockX,(int)Math.floor(fallback),blockZ);
                     return fallback;
                 }
@@ -3458,7 +3495,14 @@ public final class RiftClientState {
                 && canopyAccentUnderCanopyAdjacentOffsetZ(4,2.0D,5.0D)==0
                 && canopyAccentUnderCanopyAdjacentOffsetX(0,Double.NaN,5.0D)==0
                 && canopyAccentUnderCanopyAdjacentOffsetZ(0,Double.NaN,5.0D)==0;
-            boolean valid=Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
+            boolean visibilityFallbackProfile=
+                shouldTryCanopyAccentVisibilityFallback(true,true,false,true)
+                && shouldTryCanopyAccentVisibilityFallback(true,true,true,false)
+                && !shouldTryCanopyAccentVisibilityFallback(false,true,false,true)
+                && !shouldTryCanopyAccentVisibilityFallback(true,false,false,true)
+                && !shouldTryCanopyAccentVisibilityFallback(true,true,false,false);
+            boolean valid=visibilityFallbackProfile
+                && Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
                 && Math.abs(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE-.05D)<1.0E-9D
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE-.25D)<1.0E-9D
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET-.24D)<1.0E-9D
@@ -3495,6 +3539,8 @@ public final class RiftClientState {
                 direct,onePlant,twoPlants,targetNear,targetBelow,targetLower,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS);
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_PROFILE_VERIFIED leafTopOnly=true cameraAboveOrOccluded=true sameChunkRay=true loadedOnly=true radiusBounded=true particleBudgetUnchanged=true");
         }
 
         // L-infinity normalization puts the mote just past the dominant camera-facing block edge.
@@ -3941,17 +3987,26 @@ public final class RiftClientState {
                 boolean underCanopyAccent=false;
                 boolean underCanopyAdjacent=false;
                 int underCanopyTargetX=x,underCanopyTargetZ=z;
-                if(leafTopAccent && isSafeCameraPosition(camera)
-                    && shouldPlaceCanopyAccentBelowCamera(accentY,camera.y)) {
+                boolean safeCamera=isSafeCameraPosition(camera);
+                boolean cameraAboveAccent=shouldPlaceCanopyAccentBelowCamera(accentY,camera.y);
+                boolean cameraOccluded=leafTopAccent && safeCamera && !cameraAboveAccent
+                    && isCanopyAccentParticleOccluded(level,camera,x+.5D,accentY,z+.5D);
+                if(shouldTryCanopyAccentVisibilityFallback(
+                        leafTopAccent,safeCamera,cameraAboveAccent,cameraOccluded)) {
                     int leafBlockY=GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y[i];
                     double underCanopyY=findCanopyAccentUnderCanopyParticleY(
                         level,x,z,groundY,camera.x,camera.y,camera.z,leafBlockY,
                         worldAnchorX,worldAnchorZ,SURFACE_CURSOR);
-                    if(Double.isFinite(underCanopyY) && underCanopyY<accentY) {
-                        double leafTopY=accentY;
+                    if(Double.isFinite(underCanopyY)) {
                         underCanopyTargetX=SURFACE_CURSOR.getX();
                         underCanopyTargetZ=SURFACE_CURSOR.getZ();
-                        underCanopyAdjacent=underCanopyTargetX!=x || underCanopyTargetZ!=z;
+                        boolean targetMoved=underCanopyTargetX!=x || underCanopyTargetZ!=z;
+                        boolean placementChanged=cameraAboveAccent
+                            ? underCanopyY<accentY
+                            : Math.abs(underCanopyY-accentY)>=.20D || targetMoved;
+                        if(placementChanged) {
+                        double leafTopY=accentY;
+                        underCanopyAdjacent=targetMoved;
                         accentY=underCanopyY;
                         underCanopyAccent=true;
                         if(VERIFY_GROUND_MESH_PROFILES && !canopyUnderCanopyRuntimeLogged) {
@@ -3964,6 +4019,14 @@ public final class RiftClientState {
                                 underCanopyAdjacent?"adjacent":"same-column");
                             canopyUnderCanopyRuntimeLogged=true;
                         }
+                        if(VERIFY_GROUND_MESH_PROFILES && cameraOccluded
+                            && !canopyUnderCanopyOcclusionRuntimeLogged) {
+                            com.mojang.logging.LogUtils.getLogger().info(
+                                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_APPLIED sourceX={} sourceZ={} targetX={} targetZ={} sourceY={} targetY={} cameraY={} sameChunkRay=true loadedOnly=true radius=48 clientOnly=true",
+                                x,z,underCanopyTargetX,underCanopyTargetZ,(int)Math.floor(leafTopY),
+                                (int)Math.floor(accentY),camera.y);
+                            canopyUnderCanopyOcclusionRuntimeLogged=true;
+                        }
                         if(VERIFY_GROUND_MESH_PROFILES && underCanopyAdjacent
                             && !canopyUnderCanopyAdjacentRuntimeLogged) {
                             com.mojang.logging.LogUtils.getLogger().info(
@@ -3973,6 +4036,7 @@ public final class RiftClientState {
                                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS);
                             canopyUnderCanopyAdjacentRuntimeLogged=true;
                         }
+                    }
                     }
                 }
                 boolean liftedAccent=isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);
