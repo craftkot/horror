@@ -103,8 +103,17 @@ final class Apparitions {
         var it=active.entrySet().iterator();
         while(it.hasNext()){
             var e=it.next();var g=e.getValue();var p=g.player();
-            if(!players.contains(p)){it.remove();continue;}
-            if(p.level()!=g.level()){it.remove();continue;}
+            if(!players.contains(p)){
+                // Respawn replaces ServerPlayer but retains the network connection.
+                // Remove the viewer-only entity from that exact session; never send it to a fresh login.
+                var replacement=MimicEncounter.replacementViewer(p,players);
+                if(replacement!=null)replacement.connection.send(new ClientboundRemoveEntitiesPacket(g.id()));
+                it.remove();continue;
+            }
+            if(p.level()!=g.level()){
+                p.connection.send(new ClientboundRemoveEntitiesPacket(g.id()));
+                it.remove();continue;
+            }
             if(!eligible(p)||!supported(p,g.point(),g.mine())){
                 p.connection.send(new ClientboundRemoveEntitiesPacket(g.id()));it.remove();continue;
             }

@@ -835,6 +835,8 @@ final class DedicatedStoryIntegration {
             check(!ghostId.equals(deadControl.getUUID()),"social fixture uses a synthetic UUID");
             for(int i=0;i<=SocialPolicy.MIMIC_AT;i++)social.tick(List.of(deadControl),mimic,chase,watcher);
             check(mimic.activeIdentity(deadControl,ghostId),"linked mimic must exist before actual respawn");
+            check(watcher.startAt(deadControl,net.minecraft.world.phys.Vec3.atBottomCenterOf(originA.offset(2,0,0)),false,false),
+                "private apparition must exist before actual respawn");
             forceDeath(deadControl,"Vanilla control player");
             var respawnControl=server.getPlayerList().respawn(deadControl,false,Entity.RemovalReason.KILLED);
             live.set(2,new Connected(respawnControl,control.connection()));
@@ -848,12 +850,14 @@ final class DedicatedStoryIntegration {
             socialPackets.clear();
             mimic.tick(List.of(respawnControl),chase);
             social.tick(List.of(respawnControl),mimic,chase,watcher);
-            check(!social.busy(respawnControl)&&!mimic.active(respawnControl),"respawn clears both private lifetimes");
+            watcher.tick(List.of(respawnControl),chase);
+            check(!social.busy(respawnControl)&&!mimic.active(respawnControl)&&!watcher.hasWatcher(respawnControl),
+                "respawn clears social, mimic and apparition lifetimes");
             check(socialPackets.stream().filter(ClientboundPlayerInfoRemovePacket.class::isInstance)
                 .map(ClientboundPlayerInfoRemovePacket.class::cast).anyMatch(packet->packet.profileIds().contains(ghostId)),
                 "same-session replacement must receive the exact synthetic TAB removal");
-            check(socialPackets.stream().anyMatch(ClientboundRemoveEntitiesPacket.class::isInstance),
-                "same-world replacement must receive the synthetic entity removal");
+            check(socialPackets.stream().filter(ClientboundRemoveEntitiesPacket.class::isInstance).count()>=2,
+                "same-session replacement must receive both mimic and apparition entity removals");
             LogUtils.getLogger().info("UNWRITTEN_SOCIAL_RESPAWN_OK: exact private profile and entity cleanup after real respawn");
 
             pendingDeathRecovery=new DeathRecoveryFixture(server,returns,live,respawnA,respawnB,respawnControl,
