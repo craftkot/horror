@@ -51,7 +51,13 @@ final class MemoryHaunts {
         var it=active.entrySet().iterator();
         while(it.hasNext()) {
             var entry=it.next();var echo=entry.getValue();var p=echo.player();
-            if(!players.contains(p)){it.remove();continue;}
+            if(!players.contains(p)){
+                // A respawn creates a new ServerPlayer while preserving this connection.
+                // Remove the old private projection only from that same session.
+                var replacement=MimicEncounter.replacementViewer(p,players);
+                if(replacement!=null&&echo.projection()!=null)removeProjection(replacement,echo.level(),echo.projection());
+                it.remove();continue;
+            }
             if(!eligible(p)||p.level()!=echo.level()||directThreat.test(p)) {remove(echo);it.remove();continue;}
             var projection=echo.projection();
             int looked=echo.looked(),age=echo.age();

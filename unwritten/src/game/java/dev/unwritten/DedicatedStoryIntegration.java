@@ -22,6 +22,7 @@ import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -643,7 +644,8 @@ final class DedicatedStoryIntegration {
                 super.send(packet,listeners,flush);
                 if(captured!=null&&(packet instanceof ClientboundPlayerInfoUpdatePacket
                     ||packet instanceof ClientboundPlayerInfoRemovePacket
-                    ||packet instanceof ClientboundRemoveEntitiesPacket))captured.add(packet);
+                    ||packet instanceof ClientboundRemoveEntitiesPacket
+                    ||packet instanceof ClientboundSetTimePacket))captured.add(packet);
                 if (packet instanceof ClientboundKeepAlivePacket keepalive)
                     player.connection.handleKeepAlive(new ServerboundKeepAlivePacket(keepalive.getId()));
             }
@@ -825,6 +827,8 @@ final class DedicatedStoryIntegration {
             var mimic=new MimicEncounter();
             var chase=new ChaseEncounter();
             var watcher=new Apparitions();
+            var timeAnomalies=new TimeAnomalies();
+            var memoryHaunts=new MemoryHaunts();
             socialPackets.clear();
             social.join(deadControl,List.of(deadControl));
             var aliasRequest=social.pendingRequestId(deadControl).orElseThrow();
@@ -837,6 +841,21 @@ final class DedicatedStoryIntegration {
             check(mimic.activeIdentity(deadControl,ghostId),"linked mimic must exist before actual respawn");
             check(watcher.startAt(deadControl,net.minecraft.world.phys.Vec3.atBottomCenterOf(originA.offset(2,0,0)),false,false),
                 "private apparition must exist before actual respawn");
+            check(timeAnomalies.start(deadControl,true),"private clock anomaly must start before actual respawn");
+            var memoryHistory=state.apply(deadControl).history();
+            var trail=memoryHistory.trail();
+            for(int z:new int[]{-27,-23,-19,-15,-11,-7})trail.observe(new MemoryTrail.Point("minecraft:overworld",8,originA.getY(),z));
+            for(int x:new int[]{12,16,20,24})trail.observe(new MemoryTrail.Point("minecraft:overworld",x,originA.getY(),-7));
+            for(int i=0;i<120;i++)trail.second();
+            var memoryLevel=deadControl.level();
+            memoryLevel.getChunk(0,-1);
+            for(int z:new int[]{-15,-11,-7}){
+                memoryLevel.setBlock(new BlockPos(8,originA.getY()-1,z),Blocks.STONE.defaultBlockState(),3);
+                for(int dy=0;dy<=3;dy++)memoryLevel.setBlock(new BlockPos(8,originA.getY()+dy,z),Blocks.AIR.defaultBlockState(),3);
+            }
+            check(memoryHaunts.start(deadControl,memoryHistory,true),"private route-memory echo must start before actual respawn");
+            for(int i=0;i<=MemoryTrail.REVEAL_AT;i++)memoryHaunts.tick(List.of(deadControl),p->false);
+            check(memoryHaunts.visualActive(deadControl),"route-memory projection must exist before actual respawn");
             forceDeath(deadControl,"Vanilla control player");
             var respawnControl=server.getPlayerList().respawn(deadControl,false,Entity.RemovalReason.KILLED);
             live.set(2,new Connected(respawnControl,control.connection()));
@@ -848,16 +867,22 @@ final class DedicatedStoryIntegration {
             check(MimicEncounter.replacementViewer(deadControl,List.of(respawnControl))==respawnControl,
                 "respawn replacement shares the original network connection");
             socialPackets.clear();
+            int timePacketsBefore=(int)socialPackets.stream().filter(ClientboundSetTimePacket.class::isInstance).count();
+            timeAnomalies.tick(List.of(respawnControl));
             mimic.tick(List.of(respawnControl),chase);
             social.tick(List.of(respawnControl),mimic,chase,watcher);
             watcher.tick(List.of(respawnControl),chase);
-            check(!social.busy(respawnControl)&&!mimic.active(respawnControl)&&!watcher.hasWatcher(respawnControl),
-                "respawn clears social, mimic and apparition lifetimes");
+            memoryHaunts.tick(List.of(respawnControl),p->false);
+            check(!social.busy(respawnControl)&&!mimic.active(respawnControl)&&!watcher.hasWatcher(respawnControl)
+                &&!memoryHaunts.busy(respawnControl)&&!timeAnomalies.busy(respawnControl),
+                "respawn clears social, mimic, apparition, route-memory and clock lifetimes");
+            check(socialPackets.stream().filter(ClientboundSetTimePacket.class::isInstance).count()>timePacketsBefore,
+                "same-session replacement must receive the real clock state after a frozen-time illusion");
             check(socialPackets.stream().filter(ClientboundPlayerInfoRemovePacket.class::isInstance)
                 .map(ClientboundPlayerInfoRemovePacket.class::cast).anyMatch(packet->packet.profileIds().contains(ghostId)),
                 "same-session replacement must receive the exact synthetic TAB removal");
-            check(socialPackets.stream().filter(ClientboundRemoveEntitiesPacket.class::isInstance).count()>=2,
-                "same-session replacement must receive both mimic and apparition entity removals");
+            check(socialPackets.stream().filter(ClientboundRemoveEntitiesPacket.class::isInstance).count()>=3,
+                "same-session replacement must receive mimic, apparition and route-memory entity removals");
             LogUtils.getLogger().info("UNWRITTEN_SOCIAL_RESPAWN_OK: exact private profile and entity cleanup after real respawn");
 
             pendingDeathRecovery=new DeathRecoveryFixture(server,returns,live,respawnA,respawnB,respawnControl,

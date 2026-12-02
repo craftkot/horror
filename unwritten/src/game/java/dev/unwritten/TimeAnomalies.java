@@ -34,7 +34,12 @@ final class TimeAnomalies {
   var it=active.entrySet().iterator();
   while(it.hasNext()){
    var e=it.next();var s=e.getValue();var p=s.player();
-   if(!players.contains(p)){it.remove();continue;}
+   if(!players.contains(p)){
+    // The client keeps the same network session across respawn; restore its real clock state.
+    var replacement=MimicEncounter.replacementViewer(p,players);
+    if(replacement!=null)restore(replacement);
+    it.remove();continue;
+   }
    if(p.level()!=s.world()||!eligible(p)||TimePolicy.expired(s.age()+1,s.freeze())){restore(p);it.remove();continue;}
    var next=new State(p,s.world(),s.clock(),s.time(),s.freeze(),s.age()+1);
    if(next.age()%20==0)send(next);
