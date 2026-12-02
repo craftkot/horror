@@ -1,7 +1,7 @@
 name: Unwritten in-world client
 on:
   push:
-    branches: [the-unwritten-26.3, unwritten-world-client, unwritten-social-26.3]
+    branches: [the-unwritten-26.3, unwritten-world-client, unwritten-social-26.3, unwritten-essential-friends-26.3]
     paths: ['unwritten/**', '.github/workflows/unwritten-client-world.yml']
   workflow_dispatch:
 jobs:
@@ -78,6 +78,7 @@ jobs:
           for _ in $(seq 1 600); do
             if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_SOCIAL_OK' /tmp/unwritten-world-fixture.log \
+                && grep -Fq 'UNWRITTEN_CI_FRIEND_ALIAS_RESPONSE_OK' /tmp/unwritten-world-server.log \
                 && grep -Fq 'UNWRITTEN_REAL_COOP_OK' /tmp/unwritten-world-server.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client1.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client2.log \
