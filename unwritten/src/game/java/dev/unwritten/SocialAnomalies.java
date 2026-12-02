@@ -41,7 +41,11 @@ final class SocialAnomalies {
   var it=active.entrySet().iterator();
   while(it.hasNext()){
    var e=it.next();var ghost=e.getValue();var p=ghost.viewer();
-   if(!online.contains(p)){it.remove();continue;}
+   if(!online.contains(p)){
+    var replacement=MimicEncounter.replacementViewer(p,online);
+    if(replacement!=null)remove(ghost,replacement,false);
+    it.remove();continue;
+   }
    boolean conflict=online.stream().anyMatch(real->real.getGameProfile().name().equalsIgnoreCase(ghost.name()));
    if(!p.isAlive()||p.isCreative()||p.isSpectator()||p.level()!=ghost.world()||conflict||SocialPolicy.expired(ghost.age()+1)){
     mimics.cancelIdentity(p,ghost.id());
@@ -60,7 +64,11 @@ final class SocialAnomalies {
   var it=hidden.entrySet().iterator();
   while(it.hasNext()){
    var entry=it.next();var h=entry.getValue();var p=h.viewer();var target=h.target();
-   if(!online.contains(p)){it.remove();continue;}
+   if(!online.contains(p)){
+    var replacement=MimicEncounter.replacementViewer(p,online);
+    if(replacement!=null)PacketDistributor.sendToPlayer(replacement,new TabPayload(target.getUUID(),false,false));
+    it.remove();continue;
+   }
    boolean connected=online.contains(target);
    boolean eligible=p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&p.level()==h.world();
    boolean far=connected&&target.isAlive()&&!target.isSpectator()&&SocialPolicy.canHide(false,p.level()==target.level(),p.distanceToSqr(target));
@@ -83,9 +91,10 @@ final class SocialAnomalies {
   viewer.sendSystemMessage(Component.translatable("commands.message.display.incoming",
    Component.literal(name),Component.translatable(key)).withStyle(ChatFormatting.GRAY,ChatFormatting.ITALIC));
  }
- private void remove(Ghost g,boolean announce){
-  g.viewer().connection.send(new ClientboundPlayerInfoRemovePacket(List.of(g.id())));
-  if(announce)g.viewer().sendSystemMessage(Component.translatable("multiplayer.player.left",Component.literal(g.name())).withStyle(ChatFormatting.YELLOW));
+ private void remove(Ghost g,boolean announce){remove(g,g.viewer(),announce);}
+ private void remove(Ghost g,ServerPlayer recipient,boolean announce){
+  recipient.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(g.id())));
+  if(announce)recipient.sendSystemMessage(Component.translatable("multiplayer.player.left",Component.literal(g.name())).withStyle(ChatFormatting.YELLOW));
  }
  void restoreAll(){active.values().forEach(g->remove(g,false));active.clear();hidden.values().forEach(h->PacketDistributor.sendToPlayer(h.viewer(),new TabPayload(h.target().getUUID(),false,false)));hidden.clear();}
  void clear(){active.clear();hidden.clear();}

@@ -119,7 +119,13 @@ final class MimicEncounter {
   var it=active.entrySet().iterator();
   while(it.hasNext()){
    var entry=it.next();var e=entry.getValue();var p=e.viewer();
-   if(!players.contains(p)){it.remove();continue;}
+   if(!players.contains(p)){
+    // A respawn replaces ServerPlayer but may retain its network connection.
+    // Never send stale cleanup to a new login.
+    var replacement=replacementViewer(p,players);
+    if(replacement!=null)remove(e,replacement);
+    it.remove();continue;
+   }
    if(p.level()!=e.world()||!p.isAlive()||p.isCreative()||p.isSpectator()||chases.hasChase(p)
        ||!MimicPolicy.visibleRange(e.phase(),e.point().distanceToSqr(p.position()))){remove(e);it.remove();continue;}
    int age=e.ticks()+1,blocked=e.blocked();
@@ -163,9 +169,14 @@ final class MimicEncounter {
   var e=active.get(p.getUUID());
   if(e!=null&&e.profileId().equals(profileId)){remove(e);active.remove(p.getUUID());}
  }
- private void remove(Echo e){
-  if(e.viewer().level()==e.world())e.viewer().connection.send(new ClientboundRemoveEntitiesPacket(e.entityId()));
-  if(e.ownProfile())e.viewer().connection.send(new ClientboundPlayerInfoRemovePacket(List.of(e.profileId())));
+ static ServerPlayer replacementViewer(ServerPlayer previous,List<ServerPlayer> online){
+  return online.stream().filter(p->p!=previous&&p.getUUID().equals(previous.getUUID())
+      &&p.connection!=null&&p.connection==previous.connection).findFirst().orElse(null);
+ }
+ private void remove(Echo e){remove(e,e.viewer());}
+ private void remove(Echo e,ServerPlayer recipient){
+  if(recipient.level()==e.world())recipient.connection.send(new ClientboundRemoveEntitiesPacket(e.entityId()));
+  if(e.ownProfile())recipient.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(e.profileId())));
  }
  void restoreAll(){active.values().forEach(this::remove);active.clear();}
  void clear(){active.clear();nextId=-1000000000;}
