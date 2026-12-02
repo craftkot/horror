@@ -989,9 +989,9 @@ public final class RiftClientState {
         private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.36F,.08F,.72F);
         // Under-canopy motes sit near the ground plane, so give this rare fallback a stronger
         // cached violet transition instead of increasing the shared eight-particle budget.
-        private static final float GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE=2.85F;
-        private static final Vector3f GROUND_CANOPY_ACCENT_UNDER_CANOPY_START_COLOR=new Vector3f(.90F,.48F,1.0F);
-        private static final Vector3f GROUND_CANOPY_ACCENT_UNDER_CANOPY_END_COLOR=new Vector3f(.46F,.12F,.78F);
+        private static final float GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE=3.0F;
+        private static final Vector3f GROUND_CANOPY_ACCENT_UNDER_CANOPY_START_COLOR=new Vector3f(.98F,.62F,1.0F);
+        private static final Vector3f GROUND_CANOPY_ACCENT_UNDER_CANOPY_END_COLOR=new Vector3f(.58F,.18F,.92F);
         private static final DustColorTransitionOptions GROUND_CANOPY_ACCENT_DUST=
             new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR,
                 GROUND_CANOPY_ACCENT_PARTICLE_SCALE);

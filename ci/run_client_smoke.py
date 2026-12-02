@@ -110,7 +110,7 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
                 and particle_y<camera_y-.25
                 and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z<=8.5*8.5
                 and search_limit==6
-                and math.isclose(scale,2.85,rel_tol=0.0,abs_tol=1.0E-6)):
+                and math.isclose(scale,3.0,rel_tol=0.0,abs_tol=1.0E-6)):
             return True
     return False
 
@@ -155,13 +155,15 @@ def verify_canopy_numeric_marker_profiles():
         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
         "x=514 z=513 leafTopY=79.74 leafBlockY=78 particleBlockY=77 particleY=77.24 "
         "cameraY=79.62 cameraDeltaX=3.0 cameraDeltaZ=4.0 maxSearchBlocks=6 "
-        "palette=under-canopy scale=2.85 loadedOnly=true radius=48 clientOnly=true"
+        "palette=under-canopy scale=3.0 loadedOnly=true radius=48 clientOnly=true"
     )
     invalid_particle_block=valid_runtime.replace("particleBlockY=77","particleBlockY=78")
     invalid_camera_distance=valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=9.0")
+    invalid_scale=valid_runtime.replace("scale=3.0","scale=2.85")
     if (not canopy_under_canopy_runtime_marker_matches(valid_runtime)
             or canopy_under_canopy_runtime_marker_matches(invalid_particle_block)
-            or canopy_under_canopy_runtime_marker_matches(invalid_camera_distance)):
+            or canopy_under_canopy_runtime_marker_matches(invalid_camera_distance)
+            or canopy_under_canopy_runtime_marker_matches(invalid_scale)):
         raise RuntimeError("BLACK FREQUENCY under-canopy runtime marker parser regression")
     print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.8 fixedDecimal=2.80 numeric=true leafExtra=0.48 effective=0.88 underCanopySearch=6 verified=true",flush=True)
 
