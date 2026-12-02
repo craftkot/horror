@@ -20,7 +20,7 @@ jobs:
       - name: Install software graphics
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 mesa-vulkan-drivers vulkan-tools mesa-utils
+          sudo apt-get install -y xvfb xauth ffmpeg libgl1-mesa-dri libglx-mesa0 libopenal1 mesa-vulkan-drivers vulkan-tools mesa-utils
       - name: Connect actual client to disposable local server and render Stalker
         shell: bash
         env:
@@ -64,6 +64,20 @@ jobs:
           # Separate Gradle processes are still required because runClient tasks are long-lived.
           setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' bash -c '
             glxinfo -B >/tmp/unwritten-world-glxinfo.log 2>&1 || true
+            # Start a real X11 capture as soon as both Minecraft clients reach the world.
+            (
+              for _ in $(seq 1 600); do
+                if grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client1.log \
+                    && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client2.log; then
+                  ffmpeg -y -hide_banner -loglevel warning -f x11grab -framerate 20 -video_size 1280x720 -i "$DISPLAY" \
+                    -c:v libx264 -preset ultrafast -crf 27 -pix_fmt yuv420p -movflags +faststart \
+                    /tmp/unwritten-gameplay.mp4 >/tmp/unwritten-gameplay-ffmpeg.log 2>&1 &
+                  echo $! >/tmp/unwritten-gameplay-ffmpeg.pid
+                  exit 0
+                fi
+                sleep 1
+              done
+            ) &
             gradle -p /tmp/unwritten-client1 -PunwrittenClientWorldSmoke -PunwrittenWithoutTestFramework runClient --no-daemon >/tmp/unwritten-world-client1.log 2>&1 &
             client1=$!
             gradle -p /tmp/unwritten-client2 -PunwrittenClientWorldSmokeSecond -PunwrittenWithoutTestFramework runClient2 --no-daemon >/tmp/unwritten-world-client2.log 2>&1 &
@@ -85,6 +99,11 @@ jobs:
                 && grep -Fq 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-client1.log \
                 && grep -Fq 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-client2.log; then
               echo 'Two actual clients received distinct co-op cues and verified private social identity, projection, skin and cleanup.'
+              if [[ -f /tmp/unwritten-gameplay-ffmpeg.pid ]]; then
+                kill -INT "$(cat /tmp/unwritten-gameplay-ffmpeg.pid)" 2>/dev/null || true
+                sleep 3
+              fi
+              test -s /tmp/unwritten-gameplay.mp4
               exit 0
             fi
             if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$clients_pid" 2>/dev/null; then break; fi
@@ -96,8 +115,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: unwritten-world-client-logs
+          name: unwritten-gameplay-recording
           path: |
+            /tmp/unwritten-gameplay.mp4
+            /tmp/unwritten-gameplay-ffmpeg.log
             /tmp/unwritten-world-client1.log
             /tmp/unwritten-world-client2.log
             /tmp/unwritten-world-launcher.log
