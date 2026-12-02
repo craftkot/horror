@@ -34,8 +34,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 /** Ten days after installing this addon in a world, its finale begins. CI-only fixtures are permission- and radius-bounded. */
 public final class RiftController {
     private static final org.slf4j.Logger LOGGER = com.mojang.logging.LogUtils.getLogger();
-    // Time-only anomaly phases are shared by every player query in the same finale tick.
-    // The field is evaluated on the logical server thread; a tick change refreshes this transient cache.
+    // Time phases and world-seed offsets are shared by player queries with the same tick/seed pair.
+    // The logical-server cache refreshes only when either key changes.
     private static int gravityFieldCachedTick=Integer.MIN_VALUE;
     private static long gravityFieldCachedWorldSeed=Long.MIN_VALUE;
     private static long gravityFieldCacheRefreshCount;
@@ -612,18 +612,16 @@ public final class RiftController {
             player.isFallFlying(),player.isPassenger());
     }
 
-    /**
-     * One bounded field drives both player impulses and their visible cues.
-     * A diagonal cross-wave and a smaller time-warped spatial wave shear the broad
-     * lift/sink bands into irregular drifting pockets without changing impulse caps.
-     * The micro-wave borrows the cross-wave phase, adding nonlinear local variation at no extra trig cost.
-     */
-    /** Preserve the unseeded profile for callers that do not have a level seed. */
+    // Preserve the unseeded profile for callers that do not have a level seed.
     private static void updateGravityFieldPhaseCache(int ticks) {
         updateGravityFieldPhaseCache(ticks,0L);
     }
 
-    /** Cache time phases once per distinct finale tick and world seed. */
+    /**
+     * Cache time phases once per distinct finale tick and world seed.
+     * One bounded field drives player impulses and visible cues; cross and micro waves add
+     * irregular drift without changing impulse caps or adding per-player trigonometric work.
+     */
     private static void updateGravityFieldPhaseCache(int ticks,long worldSeed) {
         int time=Math.max(0,ticks);
         if(gravityFieldCachedTick==time && gravityFieldCachedWorldSeed==worldSeed) return;
