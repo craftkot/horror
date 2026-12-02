@@ -1809,6 +1809,10 @@ def verify_restoration_particle_source():
             or "private static double gravityAnomalyField(double x,double z,int ticks,long worldSeed)" not in source
             or "private static void verifyGravityAnomalyWorldSeedProfile()" not in source
             or "gravityAnomalyLatticeHash(int cellX,int cellZ,long worldSeed)" not in source
+            or "private static double gravityAnomalySinkCrossShear(double zone)" not in source
+            or "double sinkShear=gravityAnomalySinkCrossShear(zone);" not in source
+            or "double draggedX=boundedSinkDrag(v.x,drag);" not in source
+            or "double draggedZ=boundedSinkDrag(v.z,drag);" not in source
             or "worldSeed^0xD1B54A32D192ED03L" not in source
             or "ANOMALY_FIELD_WORLD_SEED_PROFILE_VERIFIED worldSeedScoped=true deterministic=true distinctWorlds=true bounded=true noRandomAllocation=true" not in source
             or "GRAVITY_APERIODIC_TURBULENCE_AMPLITUDE=.045D;" not in source
@@ -8294,6 +8298,9 @@ def capture_test_world():
                     return False
                 if "BLACK_FREQUENCY_TEST GRAVITY_ZONE_SERVER_PLAYER_RAMP_VERIFIED" not in log_after:
                     print("WORLD_CAPTURE_FAIL: real ServerPlayer lift/sink activation ramps were not verified",flush=True)
+                    return False
+                if "BLACK_FREQUENCY_TEST GRAVITY_ZONE_SINK_CROSS_CURRENT_VERIFIED nonZero=true bounded=true loadedChunksOnly=true" not in log_after:
+                    print("WORLD_CAPTURE_FAIL: sink anomaly did not apply bounded horizontal cross-current to the real ServerPlayer",flush=True)
                     return False
                 if "BLACK_FREQUENCY_TEST GRAVITY_TRAJECTORY_PROBE_POSITION_VERIFIED" not in log_after:
                     print("WORLD_CAPTURE_FAIL: trajectory probe did not stay inside an already-loaded chunk",flush=True)
