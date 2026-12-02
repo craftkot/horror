@@ -912,10 +912,10 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET=.24D;
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;
         private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS=6;
-        // If the source column is blocked by a trunk or low foliage, inspect only four
-        // camera-ordered cardinal neighbors and at most three already-loaded air cells.
-        private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS=4;
-        private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS=3;
+        // If the source column is blocked, inspect four cardinal cells first, then four
+        // camera-facing diagonals; each column is limited to two already-loaded air cells.
+        private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS=8;
+        private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS=2;
         // Push lifted motes deeper into the adjacent air cell so their billboards clear dense leaf edges.
         // The 0.85-block clearance stays inside one neighboring cell and remains loaded-air/radius bounded.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.35D;
@@ -3370,32 +3370,35 @@ public final class RiftClientState {
         private static int canopyAccentUnderCanopyAdjacentOffsetX(int pass,double cameraDeltaX,double cameraDeltaZ) {
             if(pass<0 || pass>=GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS
                 || !Double.isFinite(cameraDeltaX) || !Double.isFinite(cameraDeltaZ)) return 0;
-            int towardX=cameraDeltaX>0.0D?1:cameraDeltaX<0.0D?-1:0;
-            int towardZ=cameraDeltaZ>0.0D?1:cameraDeltaZ<0.0D?-1:0;
+            // A zero camera component still needs both sides of that axis to remain searchable.
+            int towardX=cameraDeltaX>=0.0D?1:-1;
+            int towardZ=cameraDeltaZ>=0.0D?1:-1;
             boolean xDominant=Math.abs(cameraDeltaX)>=Math.abs(cameraDeltaZ);
             if(xDominant) {
                 if(pass==0) return towardX;
                 if(pass==3) return -towardX;
+                if(pass==4 || pass==5) return towardX;
+                if(pass==6 || pass==7) return -towardX;
                 return 0;
             }
-            if(pass==1) return towardX;
-            if(pass==2) return -towardX;
+            if(pass==1 || pass==4 || pass==6) return towardX;
+            if(pass==2 || pass==5 || pass==7) return -towardX;
             return 0;
         }
 
         private static int canopyAccentUnderCanopyAdjacentOffsetZ(int pass,double cameraDeltaX,double cameraDeltaZ) {
             if(pass<0 || pass>=GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS
                 || !Double.isFinite(cameraDeltaX) || !Double.isFinite(cameraDeltaZ)) return 0;
-            int towardX=cameraDeltaX>0.0D?1:cameraDeltaX<0.0D?-1:0;
-            int towardZ=cameraDeltaZ>0.0D?1:cameraDeltaZ<0.0D?-1:0;
+            int towardX=cameraDeltaX>=0.0D?1:-1;
+            int towardZ=cameraDeltaZ>=0.0D?1:-1;
             boolean xDominant=Math.abs(cameraDeltaX)>=Math.abs(cameraDeltaZ);
             if(xDominant) {
-                if(pass==1) return towardZ;
-                if(pass==2) return -towardZ;
+                if(pass==1 || pass==4 || pass==6) return towardZ;
+                if(pass==2 || pass==5 || pass==7) return -towardZ;
                 return 0;
             }
-            if(pass==0) return towardZ;
-            if(pass==3) return -towardZ;
+            if(pass==0 || pass==4 || pass==5) return towardZ;
+            if(pass==3 || pass==6 || pass==7) return -towardZ;
             return 0;
         }
 
@@ -3414,7 +3417,7 @@ public final class RiftClientState {
             for(int pass=0;pass<GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS;pass++) {
                 int offsetX=canopyAccentUnderCanopyAdjacentOffsetX(pass,cameraDeltaX,cameraDeltaZ);
                 int offsetZ=canopyAccentUnderCanopyAdjacentOffsetZ(pass,cameraDeltaX,cameraDeltaZ);
-                if(Math.abs(offsetX)+Math.abs(offsetZ)!=1) continue;
+                if((offsetX==0 && offsetZ==0) || Math.abs(offsetX)>1 || Math.abs(offsetZ)>1) continue;
                 long targetXValue=(long)sourceX+offsetX;
                 long targetZValue=(long)sourceZ+offsetZ;
                 if(targetXValue<Integer.MIN_VALUE || targetXValue>Integer.MAX_VALUE
@@ -3532,6 +3535,14 @@ public final class RiftClientState {
                 && canopyAccentUnderCanopyAdjacentOffsetZ(2,2.0D,5.0D)==0
                 && canopyAccentUnderCanopyAdjacentOffsetX(3,2.0D,5.0D)==0
                 && canopyAccentUnderCanopyAdjacentOffsetZ(3,2.0D,5.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetX(4,2.0D,5.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(4,2.0D,5.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetX(5,2.0D,5.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(5,2.0D,5.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetX(6,2.0D,5.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(6,2.0D,5.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetX(7,2.0D,5.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(7,2.0D,5.0D)==-1
                 && canopyAccentUnderCanopyAdjacentOffsetX(0,-5.0D,2.0D)==-1
                 && canopyAccentUnderCanopyAdjacentOffsetZ(0,-5.0D,2.0D)==0
                 && canopyAccentUnderCanopyAdjacentOffsetX(1,-5.0D,2.0D)==0
@@ -3540,8 +3551,20 @@ public final class RiftClientState {
                 && canopyAccentUnderCanopyAdjacentOffsetZ(2,-5.0D,2.0D)==-1
                 && canopyAccentUnderCanopyAdjacentOffsetX(3,-5.0D,2.0D)==1
                 && canopyAccentUnderCanopyAdjacentOffsetZ(3,-5.0D,2.0D)==0
-                && canopyAccentUnderCanopyAdjacentOffsetX(4,2.0D,5.0D)==0
-                && canopyAccentUnderCanopyAdjacentOffsetZ(4,2.0D,5.0D)==0
+                && canopyAccentUnderCanopyAdjacentOffsetX(4,-5.0D,2.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(4,-5.0D,2.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetX(5,-5.0D,2.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(5,-5.0D,2.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetX(6,-5.0D,2.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(6,-5.0D,2.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetX(7,-5.0D,2.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(7,-5.0D,2.0D)==-1
+                && canopyAccentUnderCanopyAdjacentOffsetX(8,2.0D,5.0D)==0
+                && canopyAccentUnderCanopyAdjacentOffsetZ(8,2.0D,5.0D)==0
+                && canopyAccentUnderCanopyAdjacentOffsetX(0,0.0D,5.0D)==0
+                && canopyAccentUnderCanopyAdjacentOffsetZ(0,0.0D,5.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetX(1,0.0D,5.0D)==1
+                && canopyAccentUnderCanopyAdjacentOffsetZ(1,0.0D,5.0D)==0
                 && canopyAccentUnderCanopyAdjacentOffsetX(0,Double.NaN,5.0D)==0
                 && canopyAccentUnderCanopyAdjacentOffsetZ(0,Double.NaN,5.0D)==0;
             boolean visibilityFallbackProfile=
@@ -3566,8 +3589,8 @@ public final class RiftClientState {
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE-.25D)<1.0E-9D
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET-.24D)<1.0E-9D
                 && GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS==6
-                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS==4
-                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS==3
+                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS==8
+                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS==2
                 && adjacentCameraOrder
                 && shouldPlaceCanopyAccentBelowCamera(81.74D,78.62D)
                 && shouldPlaceCanopyAccentBelowCamera(78.74D,78.62D)
