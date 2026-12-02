@@ -5,6 +5,8 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 MC=ROOT/"client"
 MOUSE_SENSITIVITY=0.6
 MAX_ISOLATED_CHAT_COMMAND_LENGTH=256
+ISOLATED_CHAT_LONG_COMMAND_THRESHOLD=120
+ISOLATED_CHAT_LONG_COMMAND_DELAY_MS=12
 CANOPY_FIXTURE_MESH_REFRESH_VERTICAL_DELTA=2
 CAMERA_ROTATION_LOG_THRESHOLD_DEGREES=0.25
 CAMERA_INPUT_PROBE_PIXELS=4
@@ -44,6 +46,20 @@ CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE=re.compile(
     r"offset=([-+0-9.eE]+) particleScale=([-+0-9.eE]+) liftedParticleScale=([-+0-9.eE]+) "
     r"baseRibbonUnchanged=true bounded=true"
 )
+CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED "
+    r"cameraBelowLeafPlane=true cameraClearance=([-+0-9.eE]+) verticalOffset=([-+0-9.eE]+) "
+    r"maxSearchBlocks=([-+0-9.eE]+) nearPlane=true directY=([-+0-9.eE]+) "
+    r"onePlantY=([-+0-9.eE]+) twoPlantsY=([-+0-9.eE]+) targetNear=([-+0-9.eE]+) "
+    r"targetBelow=([-+0-9.eE]+) targetLower=([-+0-9.eE]+) bounded=true finite=true loadedColumnOnly=true"
+)
+CANOPY_UNDER_CANOPY_RUNTIME_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
+    r"[^\r\n]*leafTopY=([-+0-9.eE]+) leafBlockY=(-?[0-9]+) targetBlockY=(-?[0-9]+) "
+    r"particleY=([-+0-9.eE]+) cameraY=([-+0-9.eE]+) maxSearchBlocks=([0-9]+) "
+    r"palette=under-canopy scale=([-+0-9.eE]+) loadedOnly=true radius=48 clientOnly=true"
+)
+
 
 
 def numeric_marker_profile_matches(pattern,log_text,expected_values):
@@ -60,6 +76,27 @@ def numeric_marker_profile_matches(pattern,log_text,expected_values):
     )
 
 
+def canopy_under_canopy_runtime_marker_matches(log_text):
+    for match in reversed(list(CANOPY_UNDER_CANOPY_RUNTIME_RE.finditer(log_text or ""))):
+        try:
+            leaf_top=float(match.group(1))
+            leaf_block=int(match.group(2))
+            target_block=int(match.group(3))
+            particle_y=float(match.group(4))
+            camera_y=float(match.group(5))
+            search_limit=int(match.group(6))
+            scale=float(match.group(7))
+        except (TypeError,ValueError,OverflowError):
+            continue
+        if (all(math.isfinite(value) for value in (leaf_top,particle_y,camera_y,scale))
+                and leaf_top>camera_y and target_block<leaf_block
+                and math.isclose(particle_y,target_block+.24,rel_tol=0.0,abs_tol=1.0E-6)
+                and particle_y<camera_y-.25 and search_limit==6
+                and math.isclose(scale,2.85,rel_tol=0.0,abs_tol=1.0E-6)):
+            return True
+    return False
+
+
 def verify_canopy_numeric_marker_profiles():
     # SLF4J formats Float(2.60F) as "2.6"; other producers may retain "2.60".
     # Validate the numeric value rather than coupling CI to Java's display spelling.
@@ -74,10 +111,28 @@ def verify_canopy_numeric_marker_profiles():
             f"offset=0.4 particleScale=1.75 liftedParticleScale={scale_text} "
             "baseRibbonUnchanged=true bounded=true"
         )
+        under_canopy_marker=(
+            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED "
+            "cameraBelowLeafPlane=true cameraClearance=0.25 verticalOffset=0.24 maxSearchBlocks=6 "
+            "nearPlane=true directY=75.24 onePlantY=76.24 twoPlantsY=77.24 "
+            "targetNear=77 targetBelow=77 targetLower=76 bounded=true finite=true loadedColumnOnly=true"
+        )
         if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.60))
-                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.60))):
+                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.60))
+                or not numeric_marker_profile_matches(CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE,under_canopy_marker,
+                    (0.25,0.24,6,75.24,76.24,77.24,77,77,76))):
             raise RuntimeError("BLACK FREQUENCY canopy numeric marker parser regression")
-    print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.6 fixedDecimal=2.60 numeric=true",flush=True)
+    valid_runtime=(
+        "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
+        "x=514 z=513 leafTopY=79.74 leafBlockY=78 targetBlockY=77 particleY=77.24 "
+        "cameraY=79.62 maxSearchBlocks=6 palette=under-canopy scale=2.85 "
+        "loadedOnly=true radius=48 clientOnly=true"
+    )
+    invalid_runtime=valid_runtime.replace("targetBlockY=77","targetBlockY=78")
+    if (not canopy_under_canopy_runtime_marker_matches(valid_runtime)
+            or canopy_under_canopy_runtime_marker_matches(invalid_runtime)):
+        raise RuntimeError("BLACK FREQUENCY under-canopy runtime marker parser regression")
+    print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.6 fixedDecimal=2.60 numeric=true underCanopySearch=6 verified=true",flush=True)
 
 
 verify_canopy_numeric_marker_profiles()
@@ -148,8 +203,10 @@ def isolated_chat_input_payload(command):
 def type_isolated_chat_text(command,type_runner=subprocess.run,sleeper=time.sleep):
     if not isinstance(command,str) or not command.startswith("/"):
         return False
+    delay_ms=(ISOLATED_CHAT_LONG_COMMAND_DELAY_MS
+        if len(command)>ISOLATED_CHAT_LONG_COMMAND_THRESHOLD else 5)
     typed=type_runner(
-        ["xdotool","type","--clearmodifiers","--delay","5",command],check=False)
+        ["xdotool","type","--clearmodifiers","--delay",str(delay_ms),command],check=False)
     if typed.returncode!=0:
         return False
     sleeper(0.35)
@@ -159,6 +216,9 @@ def type_isolated_chat_text(command,type_runner=subprocess.run,sleeper=time.slee
 def verify_isolated_chat_type_profile():
     events=[]
     command="/gamemode creative @s"
+    long_command=("/execute if block -11 66 8 minecraft:grass_block "
+        "if block -11 67 8 minecraft:oak_leaves[persistent=true] "
+        "if block -11 68 8 minecraft:air run say BF_CANOPY_LEAF_EDGE_BASE_VERIFIED")
     def probe_type(args,check=False):
         events.append(("type",args,check))
         return type("ProbeTypeResult",(),{"returncode":0})()
@@ -170,8 +230,15 @@ def verify_isolated_chat_type_profile():
             or events[0][1]!=["xdotool","type","--clearmodifiers","--delay","5",command]
             or events[0][2] is not False
             or events[1]!=("sleep",0.35)):
-        raise RuntimeError("BLACK FREQUENCY direct chat typing must preserve the slash and use bounded key delay")
-    print("ISOLATED_CHAT_TYPE_PROFILE_VERIFIED slashPreserved=true xdotoolType=true delayMs=5 bounded=true",flush=True)
+        raise RuntimeError("BLACK FREQUENCY short chat commands must retain the fast bounded key delay")
+    events.clear()
+    if (len(long_command)<=ISOLATED_CHAT_LONG_COMMAND_THRESHOLD
+            or not type_isolated_chat_text(long_command,probe_type,probe_sleep)
+            or events[0][1]!=["xdotool","type","--clearmodifiers","--delay",
+                              str(ISOLATED_CHAT_LONG_COMMAND_DELAY_MS),long_command]
+            or events[1]!=("sleep",0.35)):
+        raise RuntimeError("BLACK FREQUENCY long fixture commands must use the slower bounded key delay")
+    print("ISOLATED_CHAT_TYPE_PROFILE_VERIFIED slashPreserved=true xdotoolType=true shortDelayMs=5 longThreshold=120 longDelayMs=12 bounded=true",flush=True)
 
 
 def paste_isolated_chat_text(clipboard_text,keypress,process_factory=subprocess.Popen,sleeper=time.sleep):
@@ -1225,7 +1292,9 @@ def verify_deferred_restore_chunk_bounds_profile():
             or "paste_isolated_chat_text(clipboard_text,key)" not in isolated_command_body
             or not chat_type_body
             or "type_runner=subprocess.run" not in chat_type_body
-            or '["xdotool","type","--clearmodifiers","--delay","5",command]' not in chat_type_body
+            or '"--delay",str(delay_ms),command' not in chat_type_body
+            or "ISOLATED_CHAT_LONG_COMMAND_THRESHOLD" not in chat_type_body
+            or "ISOLATED_CHAT_LONG_COMMAND_DELAY_MS" not in chat_type_body
             or not clipboard_paste_body
             or "process_factory=subprocess.Popen" not in clipboard_paste_body
             or "process_factory(" not in clipboard_paste_body
@@ -7316,6 +7385,12 @@ def capture_test_world():
                     or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.60F;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.55F" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.65F" not in camera_source
+            or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET=.24D;" not in camera_source
+            or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;" not in camera_source
+            or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS=6;" not in camera_source
+            or "GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y=new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
+            or "private static int canopyAccentUnderCanopyTargetBlockY(int leafBlockY,double cameraY)" not in camera_source
+            or "GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y[i]" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_DUST=" not in camera_source
                     or "boolean leafTopAccent=GROUND_CANOPY_ACCENT_LEAF_TOP[i];" not in camera_source
                     or "isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);" not in camera_source
@@ -7492,6 +7567,11 @@ def capture_test_world():
                     CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,1.75,2.60)):
                 print("WORLD_CAPTURE_FAIL: canopy accent clearance above short foliage was not verified",flush=True)
                 return False
+            if not numeric_marker_profile_matches(
+                    CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE,log_after,
+                    (0.25,0.24,6,75.24,76.24,77.24,77,77,76)):
+                print("WORLD_CAPTURE_FAIL: bounded near-camera under-canopy placement profile was not verified",flush=True)
+                return False
             canopy_headroom_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_HEADROOM_POLICY_VERIFIED "
                 "airOnlyOrLiftedBush=true leavesRejected=true plantsBounded=true fluidsRejected=true solidRejected=true ribbonStillAllowed=true"
@@ -7659,12 +7739,12 @@ def capture_test_world():
                        "particleLogLines":particle_log_lines,"maximum":256},flush=True)
                 return False
             if os.environ.get("BF_TEST_NORMAL_CANOPY")=="1":
-                under_canopy_marker=re.compile(
-                    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
-                    r"[^\r\n]*loadedOnly=true radius=48 clientOnly=true"
+                under_canopy_profile_marker=(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED"
                 )
-                if not under_canopy_marker.search(log_after):
-                    print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive an under-canopy accent",
+                if (under_canopy_profile_marker not in log_after
+                        or not canopy_under_canopy_runtime_marker_matches(log_after)):
+                    print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           flush=True)
                     return False
             stacked_priority_marker=(
