@@ -41,4 +41,7 @@ ordering="AFTER"
 side="BOTH"
 
 [[mixins]]
+config="unwritten.mixins.json"
+
+[[mixins]]
 config="unwritten.client.mixins.json"
