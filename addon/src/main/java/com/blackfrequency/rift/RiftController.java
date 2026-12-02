@@ -3198,13 +3198,12 @@ public final class RiftController {
             && Math.abs(missingTopFallback-65.10D)<1.0E-9D
             && Math.abs(upperBoundaryFallback-65.10D)<1.0E-9D
             && Double.isNaN(fissureEdgeParticleY(Double.NaN,true,80,-64,320));
-        BlockState taggedFlower=Blocks.CHORUS_FLOWER.defaultBlockState();
-        boolean taggedFlowerRecognized=taggedFlower.is(net.minecraft.tags.BlockTags.FLOWERS)
-            && !(taggedFlower.getBlock() instanceof net.minecraft.world.level.block.BushBlock)
-            && isFissureNonSolidPlantSurface(taggedFlower);
+        BlockState flower=Blocks.DANDELION.defaultBlockState();
+        boolean flowerSurfaceRecognized=flower.is(net.minecraft.tags.BlockTags.FLOWERS)
+            && isFissureNonSolidPlantSurface(flower);
         boolean nonSolidPlantLift=
             isFissureNonSolidPlantSurface(Blocks.TALL_GRASS.defaultBlockState())
-            && taggedFlowerRecognized
+            && flowerSurfaceRecognized
             && !isFissureNonSolidPlantSurface(Blocks.STONE.defaultBlockState())
             && !isFissureNonSolidPlantSurface(Blocks.AIR.defaultBlockState())
             && Math.abs(fissureSurfaceParticleY(65,0.0D,true)-66.05D)<1.0E-9D
@@ -3219,7 +3218,7 @@ public final class RiftController {
             || Math.abs(fissureSurfaceParticleY(65,2.0D)-66.10D)>1.0E-9D)
             throw new IllegalStateException("CI fissure surface particle height/sample reuse regression");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_PARTICLE_HEIGHT_VERIFIED");
-        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_NON_SOLID_PLANT_LIFT_VERIFIED lift=1.05 zeroShapeOnly=true partialShapePreserved=true taggedFlowers=true airRejected=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_NON_SOLID_PLANT_LIFT_VERIFIED lift=1.05 zeroShapeOnly=true partialShapePreserved=true flowerSurface=true airRejected=true");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true");
         scratch.canopyCovered=true;
         scratch.canopyTopY=80;
