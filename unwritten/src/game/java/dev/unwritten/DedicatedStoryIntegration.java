@@ -19,6 +19,9 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
 import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -608,6 +611,9 @@ final class DedicatedStoryIntegration {
         return connect(server,level,new GameProfile(UUID.randomUUID(),name)).player();
     }
     private static Connected connect(MinecraftServer server,ServerLevel level,GameProfile profile) {
+        return connect(server,level,profile,null);
+    }
+    private static Connected connect(MinecraftServer server,ServerLevel level,GameProfile profile,@Nullable List<Packet<?>> captured) {
         var cookie = CommonListenerCookie.createInitial(profile,false);
         var player = new ServerPlayer(server,level,cookie.gameProfile(),cookie.clientInformation());
         var connection = new Connection(PacketFlow.SERVERBOUND) {
@@ -615,6 +621,9 @@ final class DedicatedStoryIntegration {
             @Override public void tick() { super.tick(); player.resetLastActionTime(); }
             @Override public void send(Packet<?> packet,@Nullable ChannelFutureListener listeners,boolean flush) {
                 super.send(packet,listeners,flush);
+                if(captured!=null&&(packet instanceof ClientboundPlayerInfoUpdatePacket
+                    ||packet instanceof ClientboundPlayerInfoRemovePacket
+                    ||packet instanceof ClientboundRemoveEntitiesPacket))captured.add(packet);
                 if (packet instanceof ClientboundKeepAlivePacket keepalive)
                     player.connection.handleKeepAlive(new ServerboundKeepAlivePacket(keepalive.getId()));
             }
@@ -703,6 +712,8 @@ final class DedicatedStoryIntegration {
             var reA=connect(server,help,firstProfile);live.add(reA);
             var reB=connect(server,sacrifice,secondProfile);live.add(reB);
             check(reA.player()!=oldA&&reB.player()!=oldB,"new player instances after reconnect");
+            check(MimicEncounter.replacementViewer(oldA,List.of(reA.player(),reB.player()))==null,
+                "a fresh login with the same UUID must never receive stale social cleanup");
             check(reA.player().level()==help&&reB.player().level()==sacrifice,"reconnect fixture starts in saved story dimensions");
             check(state.apply(reA.player()).history().returnAnchor().filter(anchorA::equals).isPresent()
                 &&state.apply(reB.player()).history().returnAnchor().filter(anchorB::equals).isPresent(),"saved anchors loaded independently");
@@ -740,7 +751,8 @@ final class DedicatedStoryIntegration {
         try{
             var a=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-death-help"));live.add(a);
             var b=connect(server,nether,new GameProfile(UUID.randomUUID(),"uw-ci-death-sacrifice"));live.add(b);
-            var control=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-death-vanilla"));live.add(control);
+            var socialPackets=new ArrayList<Packet<?>>();
+            var control=connect(server,overworld,new GameProfile(UUID.randomUUID(),"uw-ci-death-vanilla"),socialPackets);live.add(control);
 
             BlockPos originA=fixture(overworld),originB=fixture(nether);
             position(a.player(),originA,24f,-9f);
@@ -788,6 +800,19 @@ final class DedicatedStoryIntegration {
                 "Sacrifice origin anchor must survive the initial respawn event sequence");
 
             var deadControl=control.player();
+            position(deadControl,originA,0,0);
+            var social=new SocialAnomalies();
+            var mimic=new MimicEncounter();
+            var chase=new ChaseEncounter();
+            var watcher=new Apparitions();
+            socialPackets.clear();
+            social.join(deadControl,List.of(deadControl));
+            var added=socialPackets.stream().filter(ClientboundPlayerInfoUpdatePacket.class::isInstance)
+                .map(ClientboundPlayerInfoUpdatePacket.class::cast).findFirst().orElseThrow();
+            var ghostId=added.entries.getFirst().profileId();
+            check(!ghostId.equals(deadControl.getUUID()),"social fixture uses a synthetic UUID");
+            for(int i=0;i<=SocialPolicy.MIMIC_AT;i++)social.tick(List.of(deadControl),mimic,chase,watcher);
+            check(mimic.activeIdentity(deadControl,ghostId),"linked mimic must exist before actual respawn");
             forceDeath(deadControl,"Vanilla control player");
             var respawnControl=server.getPlayerList().respawn(deadControl,false,Entity.RemovalReason.KILLED);
             live.set(2,new Connected(respawnControl,control.connection()));
@@ -796,6 +821,18 @@ final class DedicatedStoryIntegration {
             check(respawnControl.isAlive(),"Vanilla respawned ServerPlayer must be alive");
             check(!returns.hasPendingRecovery(respawnControl.getUUID()),
                 "Vanilla death outside a story dimension must not schedule story recovery");
+            check(MimicEncounter.replacementViewer(deadControl,List.of(respawnControl))==respawnControl,
+                "respawn replacement shares the original network connection");
+            socialPackets.clear();
+            mimic.tick(List.of(respawnControl),chase);
+            social.tick(List.of(respawnControl),mimic,chase,watcher);
+            check(!social.busy(respawnControl)&&!mimic.active(respawnControl),"respawn clears both private lifetimes");
+            check(socialPackets.stream().filter(ClientboundPlayerInfoRemovePacket.class::isInstance)
+                .map(ClientboundPlayerInfoRemovePacket.class::cast).anyMatch(packet->packet.profileIds().contains(ghostId)),
+                "same-session replacement must receive the exact synthetic TAB removal");
+            check(socialPackets.stream().anyMatch(ClientboundRemoveEntitiesPacket.class::isInstance),
+                "same-world replacement must receive the synthetic entity removal");
+            LogUtils.getLogger().info("UNWRITTEN_SOCIAL_RESPAWN_OK: exact private profile and entity cleanup after real respawn");
 
             pendingDeathRecovery=new DeathRecoveryFixture(server,returns,live,respawnA,respawnB,respawnControl,
                 anchorA,anchorB,controlAnchor,state);
