@@ -1,6 +1,7 @@
 package dev.unwritten;
 import java.util.*;
 import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
@@ -38,6 +39,8 @@ final class SocialAnomalies {
   if(request==null||request.viewer()!=viewer||!request.requestId().equals(requestId))return;
   pending.remove(viewer.getUUID());
   if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator()||viewer.level()!=request.world())return;
+  if(Boolean.getBoolean("unwritten.clientWorldSmokeServer"))
+   LogUtils.getLogger().info("UNWRITTEN_CI_FRIEND_ALIAS_RESPONSE_OK");
   startGhost(viewer,online,alias);
  }
  private void startGhost(ServerPlayer viewer,List<ServerPlayer> online,String alias){

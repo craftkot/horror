@@ -62,6 +62,7 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
         raise RuntimeError("Real two-client co-op sequence did not start")
     client1 = Path("/tmp/unwritten-world-client1.log")
     client2 = Path("/tmp/unwritten-world-client2.log")
+    server_log = Path("/tmp/unwritten-world-server.log")
     def wait_marker(path, marker, seconds=60):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
@@ -77,6 +78,7 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     wait_marker(client1, "UNWRITTEN_COOP_CLIENT_OK: received personalized cue event.unwritten.coop.footsteps")
     wait_marker(client2, "UNWRITTEN_COOP_CLIENT_OK: received personalized cue event.unwritten.coop.breath")
     require("unwritten_ci_social_join UnwrittenCI", "UNWRITTEN_CI_SOCIAL_JOIN")
+    wait_marker(server_log, "UNWRITTEN_CI_FRIEND_ALIAS_RESPONSE_OK")
     wait_marker(client1, "UNWRITTEN_CI_GHOST_OK")
     wait_marker(client1, "UNWRITTEN_CI_FRIEND_FALLBACK_OK")
     require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
