@@ -826,6 +826,8 @@ final class DedicatedStoryIntegration {
             var watcher=new Apparitions();
             socialPackets.clear();
             social.join(deadControl,List.of(deadControl));
+            var aliasRequest=social.pendingRequestId(deadControl).orElseThrow();
+            social.acceptFriendAlias(deadControl,aliasRequest,"",List.of(deadControl));
             var added=socialPackets.stream().filter(ClientboundPlayerInfoUpdatePacket.class::isInstance)
                 .map(ClientboundPlayerInfoUpdatePacket.class::cast).findFirst().orElseThrow();
             var ghostId=added.entries.getFirst().profileId();
