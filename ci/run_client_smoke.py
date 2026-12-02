@@ -631,15 +631,35 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
     return primary,first_fallback,alternate,camera
 
 
-def leaf_edge_fixture_safe_origin(x,y,z,anchor_x,anchor_z):
+def leaf_edge_fixture_touched_positions(x,y,z,anchor_x,anchor_z):
+    positions=leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z)
+    if positions is None:
+        return None
+    primary,first_fallback,alternate,_=positions
+    # Include every block the fixture writes or clears, not only its visible leaf cell.
+    return {
+        (x,y-1,z),(x,y,z),(x,y+1,z),(x,y+2,z),
+        primary,first_fallback,alternate,
+    }
+
+
+def leaf_edge_fixture_safe_origin(x,y,z,anchor_x,anchor_z,reserved_blocks=()):
     values=(x,y,z,anchor_x,anchor_z)
     if any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1 for value in values):
         return None
-    # Never relocate a sampled canopy column away from the fissure arm just to fit
-    # the camera. The camera and fallback cells are chosen inside this same chunk.
-    if leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z) is None:
-        return None
-    return x,y,z
+    # Keep the latest sampled canopy column whenever possible. If its fixture writes
+    # would overlap the physical beacon, try only one-block neighbours in the same chunk.
+    offsets=((0,0),(1,0),(0,1),(-1,0),(0,-1))
+    for offset_x,offset_z in offsets:
+        candidate_x=x+offset_x
+        candidate_z=z+offset_z
+        if (candidate_x>>4)!=(x>>4) or (candidate_z>>4)!=(z>>4):
+            continue
+        touched=leaf_edge_fixture_touched_positions(
+            candidate_x,y,candidate_z,anchor_x,anchor_z)
+        if touched is not None and not any(block in reserved_blocks for block in touched):
+            return candidate_x,y,candidate_z
+    return None
 
 
 def leaf_edge_camera_pitch(camera):
@@ -980,7 +1000,31 @@ def verify_leaf_edge_fixture_command_profile():
 verify_stacked_plant_fixture_command_profile()
 verify_canopy_fixture_mesh_refresh_profile()
 verify_canopy_fixture_pair_recenter_profile()
+def verify_canopy_fixture_beacon_reservation_profile():
+    reserved_beacon=(-11,69,8)
+    fixture_log=(
+        "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+        "sampleX=-10 sampleZ=4 groundY=67.01 plantX=-10 plantZ=5 arm=0 segment=4 "
+        "anchorX=-12 anchorZ=4 nextScan=true loadedOnly=true radius=48 plantY=67 "
+        "plantClearable=true\n"
+        "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+        "sampleX=-12 sampleZ=8 groundY=67.01 plantX=-11 plantZ=8 arm=1 segment=9 "
+        "anchorX=-12 anchorZ=4 nextScan=true loadedOnly=true radius=48 plantY=67 "
+        "plantClearable=true"
+    )
+    selected=find_canopy_fixture_sample_for_anchor(fixture_log,-12,4,min_candidates=2)
+    if (selected is None or tuple(map(int,selected.groups()[3:5]))!=(-11,8)
+            or int(selected.group(10))!=67):
+        raise RuntimeError("BLACK FREQUENCY fixture selector must retain the latest active-anchor sample")
+    safe_origin=leaf_edge_fixture_safe_origin(-11,67,8,-12,4,{reserved_beacon})
+    touched=leaf_edge_fixture_touched_positions(*safe_origin,-12,4) if safe_origin else None
+    if safe_origin!=(-10,67,8) or touched is None or reserved_beacon in touched:
+        raise RuntimeError("BLACK FREQUENCY leaf-edge fixture must avoid the physical recovery beacon")
+    print("CANOPY_FIXTURE_BEACON_RESERVATION_PROFILE_VERIFIED latestSamplePreserved=true oneBlockSameChunkFallback=true reservedBeaconUntouched=true",flush=True)
+
+
 verify_leaf_edge_fixture_command_profile()
+verify_canopy_fixture_beacon_reservation_profile()
 verify_isolated_block_center_teleport_confirmation_profile()
 verify_isolated_chat_type_profile()
 verify_isolated_clipboard_paste_profile()
@@ -3275,38 +3319,40 @@ def capture_test_world():
     def set_camera_orientation_in_disposable_world(target_yaw,target_pitch):
         if os.environ.get("BF_ISOLATED_TEST")!="1":
             return None
-        current=read_client_camera_rotation()
-        if (current is not None
-                and abs(wrapped_angle_delta(current[0],target_yaw))<=1.0
-                and abs(current[1]-target_pitch)<=1.0):
-            return current
-        log_offset=latest.stat().st_size if latest.exists() else 0
-        command=camera_rotation_command(target_yaw,target_pitch)
-        # Reuse the proven T-chat + slash-prefixed input path. A literal '/' keysym
-        # is not present on every X11 keymap and can leave the following text in gameplay.
-        if not send_isolated_chat_command(
-                "/"+command,r"Teleported .* to ",
-                "set exact disposable-world camera rotation",timeout=10.0):
-            print("WORLD_CAPTURE_FAIL: could not submit exact disposable-world camera rotation",
-                  flush=True)
-            return None
-        deadline=time.monotonic()+DISPOSABLE_CAMERA_ORIENTATION_TIMEOUT_SECONDS
-        while time.monotonic()<deadline and p.poll() is None:
-            try:
-                with latest.open("rb") as stream:
-                    size=stream.seek(0,os.SEEK_END)
-                    stream.seek(0 if size<log_offset else log_offset)
-                    fresh=stream.read().decode("utf-8",errors="replace")
-            except OSError:
-                fresh=""
-            measured=read_client_camera_rotation(fresh)
-            if (measured is not None
+        def matches_target(measured):
+            return (measured is not None
                     and abs(wrapped_angle_delta(measured[0],target_yaw))<=1.0
-                    and abs(measured[1]-target_pitch)<=1.0):
-                print("WORLD_CAPTURE: disposable-world beacon camera rotation verified",
-                      round(measured[0],3),round(measured[1],3),flush=True)
-                return measured
-            time.sleep(0.05)
+                    and abs(measured[1]-target_pitch)<=1.0)
+        current=read_client_camera_rotation()
+        if matches_target(current):
+            return current
+        command=camera_rotation_command(target_yaw,target_pitch)
+        # Rendered camera pose is authoritative. Chat feedback can be delayed or omitted,
+        # so submit bounded attempts and accept only matching client camera telemetry.
+        for attempt in range(3):
+            current=read_client_camera_rotation()
+            if matches_target(current):
+                print("WORLD_CAPTURE: disposable-world camera rotation verified from rendered telemetry",
+                      round(current[0],3),round(current[1],3),flush=True)
+                return current
+            submitted=send_isolated_chat_command(
+                "/"+command,None,"set exact disposable-world camera rotation",required=False)
+            if not submitted:
+                print("WORLD_CAPTURE: camera rotation input was not submitted; retrying",
+                      "attempt",attempt+1,flush=True)
+                continue
+            deadline=time.monotonic()+4.0
+            while time.monotonic()<deadline and p.poll() is None:
+                measured=read_client_camera_rotation()
+                if matches_target(measured):
+                    print("WORLD_CAPTURE: disposable-world camera rotation verified from rendered telemetry",
+                          round(measured[0],3),round(measured[1],3),
+                          "chatAcknowledgementNotRequired=true",flush=True)
+                    return measured
+                time.sleep(0.05)
+            if attempt<2:
+                print("WORLD_CAPTURE: camera rotation telemetry delayed; retrying isolated command",
+                      "attempt",attempt+2,flush=True)
         measured=read_client_camera_rotation()
         print("WORLD_CAPTURE_FAIL: exact disposable-world camera rotation was not rendered",
               measured,"expected",(target_yaw,target_pitch),flush=True)
@@ -4747,8 +4793,14 @@ def capture_test_world():
                     anchor_x,anchor_z=map(int,anchor_match.groups())
                     source_fixture=canopy_fixture_position
                     fixture_x,fixture_y,fixture_z=source_fixture
+                    beacon_matches=list(re.finditer(
+                        r"BLACK_FREQUENCY_TEST NATURAL_BEACON_PLACED x=(-?\d+) y=(-?\d+) z=(-?\d+)",
+                        logs))
+                    reserved_blocks=(
+                        {tuple(map(int,beacon_matches[-1].groups()))}
+                        if beacon_matches else set())
                     safe_origin=leaf_edge_fixture_safe_origin(
-                        fixture_x,fixture_y,fixture_z,anchor_x,anchor_z)
+                        fixture_x,fixture_y,fixture_z,anchor_x,anchor_z,reserved_blocks)
                     if safe_origin is None:
                         terrain_capture_failed=True
                         print("WORLD_CAPTURE_FAIL: no camera-safe fixture origin exists inside the source chunk and 48-block radius",
@@ -7399,11 +7451,14 @@ def capture_test_world():
                     or "return leafTopAccent || skippedPlants>0;" not in camera_source
                     or "String source=GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i]?\"adjacent\":\"surface\";" not in camera_source
                     or "source={} loadedOnly=true radius=48 clientOnly=true" not in camera_source
-                    or "liftedAccent ? GROUND_CANOPY_ACCENT_LIFTED_DUST" not in camera_source
+                    or "return underCanopyAccent ? GROUND_CANOPY_ACCENT_UNDER_CANOPY_DUST" not in camera_source
+                    or ": liftedAccent ? GROUND_CANOPY_ACCENT_LIFTED_DUST : GROUND_CANOPY_ACCENT_DUST;" not in camera_source
                     or "private static boolean shouldApplyCanopyAccentLeafEdgeOffset(boolean liftedAccent,Vec3 camera)" not in camera_source
                     or "if(!underCanopyAdjacent && shouldApplyCanopyAccentLeafEdgeOffset(liftedAccent,camera))" not in camera_source
+                    or "private static int canopyAccentChunkCoordinate(double coordinate)" not in camera_source
+                    or "int cameraChunkX=canopyAccentChunkCoordinate(camera.x);" not in camera_source
+                    or "int targetChunkX=canopyAccentChunkCoordinate(targetX);" not in camera_source
                     or "private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera," not in camera_source
-                    or "cameraChunkX!=(targetPos.getX()>>4)" not in camera_source
                     or "net.minecraft.world.level.ClipContext.Block.OUTLINE" not in camera_source
                     or "shouldTryCanopyAccentVisibilityFallback(leafTopAccent,safeCamera,cameraAboveAccent,cameraOccluded)" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=true;" not in camera_source
@@ -7411,6 +7466,9 @@ def capture_test_world():
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP=new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
                     or "&& particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: lifted bush accents did not use the bounded cached high-visibility option",flush=True)
+                return False
+            if "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_RAY_CHUNK_COORDINATE_VERIFIED negativeFloor=true boundaryExact=true worldBounded=true invalidRejected=true" not in log_after:
+                print("WORLD_CAPTURE_FAIL: primitive ray chunk-coordinate guard was not verified",flush=True)
                 return False
             occlusion_fallback_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_PROFILE_VERIFIED "

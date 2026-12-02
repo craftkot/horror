@@ -3258,16 +3258,42 @@ public final class RiftClientState {
             return leafTopAccent && safeCamera && (cameraAboveAccent || cameraOccluded);
         }
 
+        // Chunk membership needs only floored primitive coordinates; avoid allocating two
+        // transient BlockPos objects for every bounded visibility ray.
+        private static int canopyAccentChunkCoordinate(double coordinate) {
+            if(!Double.isFinite(coordinate) || Math.abs(coordinate)>30_000_000.0D)
+                return Integer.MIN_VALUE;
+            return ((int)Math.floor(coordinate))>>4;
+        }
+
+        private static void verifyCanopyAccentRayChunkCoordinateProfile() {
+            boolean negativeFloor=canopyAccentChunkCoordinate(-.1D)==-1
+                && canopyAccentChunkCoordinate(-16.0D)==-1
+                && canopyAccentChunkCoordinate(-16.001D)==-2;
+            boolean positiveBoundary=canopyAccentChunkCoordinate(15.999D)==0
+                && canopyAccentChunkCoordinate(16.0D)==1;
+            boolean invalidRejected=canopyAccentChunkCoordinate(Double.NaN)==Integer.MIN_VALUE
+                && canopyAccentChunkCoordinate(Double.POSITIVE_INFINITY)==Integer.MIN_VALUE
+                && canopyAccentChunkCoordinate(30_000_001.0D)==Integer.MIN_VALUE;
+            if(!negativeFloor || !positiveBoundary || !invalidRejected)
+                throw new IllegalStateException("BLACK FREQUENCY canopy ray chunk-coordinate regression");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_RAY_CHUNK_COORDINATE_VERIFIED negativeFloor=true boundaryExact=true worldBounded=true invalidRejected=true");
+        }
+
         // Ray-test only within one already-loaded chunk. A cross-chunk or invalid ray is
         // treated as unverified/occluded, so the caller may try a bounded local fallback.
         private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera,
                 double targetX,double targetY,double targetZ) {
             if(level==null || !isSafeCameraPosition(camera) || !Double.isFinite(targetX)
                 || !Double.isFinite(targetY) || !Double.isFinite(targetZ)) return true;
-            BlockPos cameraPos=BlockPos.containing(camera.x,camera.y,camera.z);
-            BlockPos targetPos=BlockPos.containing(targetX,targetY,targetZ);
-            int cameraChunkX=cameraPos.getX()>>4,cameraChunkZ=cameraPos.getZ()>>4;
-            if(cameraChunkX!=(targetPos.getX()>>4) || cameraChunkZ!=(targetPos.getZ()>>4)
+            int cameraChunkX=canopyAccentChunkCoordinate(camera.x);
+            int cameraChunkZ=canopyAccentChunkCoordinate(camera.z);
+            int targetChunkX=canopyAccentChunkCoordinate(targetX);
+            int targetChunkZ=canopyAccentChunkCoordinate(targetZ);
+            if(cameraChunkX==Integer.MIN_VALUE || cameraChunkZ==Integer.MIN_VALUE
+                || targetChunkX==Integer.MIN_VALUE || targetChunkZ==Integer.MIN_VALUE
+                || cameraChunkX!=targetChunkX || cameraChunkZ!=targetChunkZ
                 || !level.hasChunk(cameraChunkX,cameraChunkZ)) return true;
             Vec3 target=new Vec3(targetX,targetY,targetZ);
             double distanceSquared=camera.distanceToSqr(target);
@@ -4312,6 +4338,7 @@ public final class RiftClientState {
 
         private static void verifyCanopyAccentProfile() {
             if(canopyAccentSelectorProfileLogged) return;
+            verifyCanopyAccentRayChunkCoordinateProfile();
             verifyCanopyAccentCiFixtureReachProfile();
             BlockState plant=net.minecraft.world.level.block.Blocks.DANDELION.defaultBlockState();
             boolean selected=shouldQueueCanopyAccentCandidate(plant,0,0,0);
