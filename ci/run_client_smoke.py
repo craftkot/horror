@@ -7783,8 +7783,8 @@ def capture_test_world():
                     or "import net.minecraft.core.particles.DustColorTransitionOptions;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.72F,.30F,1.0F);" not in camera_source
                     or "GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.24F,.045F,.56F);" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_START_COLOR=new Vector3f(.82F,.40F,1.0F);" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.36F,.08F,.72F);" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_START_COLOR=new Vector3f(.90F,.52F,1.0F);" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.46F,.14F,.82F);" not in camera_source
                     or "new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_START_COLOR,GROUND_CANOPY_ACCENT_END_COLOR," not in camera_source
                     or "new DustColorTransitionOptions(GROUND_CANOPY_ACCENT_LIFTED_START_COLOR," not in camera_source):
                 print("WORLD_CAPTURE_FAIL: distinct bright-violet canopy transition was not verified",flush=True)
