@@ -63,8 +63,8 @@ public final class RiftController {
     private static final double GRAVITY_SINK_VERTICAL_VELOCITY_CAP=.55D;
     private static final double GRAVITY_LIFT_BASE_DRIFT=.035D;
     private static final double GRAVITY_LIFT_CROSS_SHEAR_SCALE=.008D;
-    // Sink pockets get a weaker counter-current so descent is not purely vertical.
-    private static final double GRAVITY_SINK_CROSS_SHEAR_SCALE=.012D;
+    // Sink pockets get a restrained counter-current: visible, but still weaker than lift drift.
+    private static final double GRAVITY_SINK_CROSS_SHEAR_SCALE=.05D;
     // The legacy dark-purple formatting code is magenta; use the actual deep-violet brand color.
     private static final int RECOVERY_UI_VIOLET_RGB=0x5714C7;
     private static final boolean CI_TEST = Boolean.getBoolean("blackfrequency.ciTestMode");
@@ -897,8 +897,8 @@ public final class RiftController {
         double sinkShearAtMidpoint=gravityAnomalySinkCrossShear(-.84D);
         double sinkShearAtPeak=gravityAnomalySinkCrossShear(-1.0D);
         boolean sinkShearProfile=sinkShearAtThreshold==0.0D
-            && Math.abs(sinkShearAtMidpoint-.00192D)<1.0E-12D
-            && Math.abs(sinkShearAtPeak-.00384D)<1.0E-12D
+            && Math.abs(sinkShearAtMidpoint-.008D)<1.0E-12D
+            && Math.abs(sinkShearAtPeak-.016D)<1.0E-12D
             && sinkShearAtMidpoint>sinkShearAtThreshold && sinkShearAtPeak>sinkShearAtMidpoint
             && gravityAnomalySinkCrossShear(-2.0D)==sinkShearAtPeak
             && gravityAnomalySinkCrossShear(0.0D)==0.0D
@@ -906,12 +906,12 @@ public final class RiftController {
             && gravityAnomalySinkCrossShear(Double.NaN)==0.0D
             && gravityAnomalySinkCrossShear(Double.NEGATIVE_INFINITY)==0.0D
             && gravityAnomalySinkCrossShear(1.0D)<=.00384D+1.0E-12D
-            && sinkShearAtPeak<=.00384D+1.0E-12D;
+            && sinkShearAtPeak<=.016D+1.0E-12D;
         if(!(bounded && deterministic && pockets && drifting && invalidRejected && shearProfile && sinkShearProfile))
             throw new IllegalStateException("CI gravity anomaly field regression");
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_TURBULENCE_VERIFIED baseWeight=1.0 crossAmplitude=0.12 bounded=true deterministic=true liftPocket=true sinkPocket=true timeDrift=true invalidRejected=true");
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.42 max=0.00464 maxCombinedDrift=0.03964 monotonic=true bounded=true deterministic=true invalidRejected=true");
-        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_SINK_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.68 max=0.00384 maxCombinedDrift=0.00384 monotonic=true bounded=true deterministic=true invalidRejected=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_SINK_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.68 max=0.016 maxCombinedDrift=0.016 monotonic=true bounded=true deterministic=true invalidRejected=true");
 
         double[] coordinates={-48.0D,-24.0D,0.0D,24.0D,48.0D};
         int[] ticks={86,240,1200,6000};
@@ -1411,9 +1411,9 @@ public final class RiftController {
                 :!(lastVelocityY<firstVelocityY && lastActivation>=.45D
                     && lastActivation-firstActivation>=.25D))
                 throw new IllegalStateException("CI actual ServerPlayer trajectory did not cross the gravity ramp");
-            if(!lift && maximumHorizontalVelocity<=1.0E-6D)
-                throw new IllegalStateException("CI sink anomaly lost its bounded cross-current");
-            if(!lift) LOGGER.info("BLACK_FREQUENCY_TEST GRAVITY_ZONE_SINK_CROSS_CURRENT_VERIFIED nonZero=true bounded=true loadedChunksOnly=true");
+            if(!lift && maximumHorizontalVelocity<.006D)
+                throw new IllegalStateException("CI sink anomaly cross-current fell below its visibility floor");
+            if(!lift) LOGGER.info("BLACK_FREQUENCY_TEST GRAVITY_ZONE_SINK_CROSS_CURRENT_VERIFIED nonZero=true bounded=true loadedChunksOnly=true maxHorizontalVelocity={} minExpected=0.006",maximumHorizontalVelocity);
             LOGGER.info("BLACK_FREQUENCY_TEST GRAVITY_ZONE_SERVER_PLAYER_TRAJECTORY_MODE_VERIFIED mode={} steps={} startTick={} firstActivation={} lastActivation={} maxActivationStep={} firstVelocityY={} finalVelocityY={} terminalVelocityNoopSteps={} maxHorizontalVelocity={} maxVerticalVelocity={} horizontalCap={} verticalCap={} loadedChunksOnly=true",
                 lift?"lift":"sink",CI_GRAVITY_TRAJECTORY_STEPS,startTick,
                 firstActivation,lastActivation,maximumActivationStep,firstVelocityY,lastVelocityY,
