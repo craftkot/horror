@@ -1328,6 +1328,16 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z,safe_pad=No
         if (sample_dx*sample_dx+sample_dz*sample_dz>48*48
                 or plant_dx*plant_dx+plant_dz*plant_dz>48*48):
             continue
+        # The diagnostic fixture is only valid when its plant is in the
+        # player's already-loaded chunk. Python's right shift is floor-based,
+        # matching Minecraft's negative-coordinate chunk calculation.
+        if safe_pad is not None:
+            if (not isinstance(safe_pad,(tuple,list)) or len(safe_pad)!=3
+                    or any(type(value) is not int for value in safe_pad)):
+                continue
+            safe_x,_,safe_z=safe_pad
+            if ((plant_x >> 4)!=(safe_x >> 4) or (plant_z >> 4)!=(safe_z >> 4)):
+                continue
         matching.append((match,(plant_x,plant_y,plant_z)))
     if len(matching)<min_candidates:
         return None
