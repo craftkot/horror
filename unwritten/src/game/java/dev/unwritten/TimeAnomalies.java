@@ -11,6 +11,7 @@ import net.minecraft.world.clock.WorldClocks;
 final class TimeAnomalies {
  private record State(ServerPlayer player,Object world,Holder<WorldClock> clock,long time,boolean freeze,int age){}
  private final Map<UUID,State> active=new HashMap<>();
+ boolean busy(ServerPlayer p){return active.containsKey(p.getUUID());}
  private boolean eligible(ServerPlayer p){return p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&p.level().dimension().identifier().toString().equals("minecraft:overworld");}
  boolean start(ServerPlayer p,boolean freeze){
   if(!eligible(p)||active.containsKey(p.getUUID()))return false;
