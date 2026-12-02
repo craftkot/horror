@@ -658,6 +658,11 @@ def canopy_fixture_camera_aim(safe_pad,fixture):
     dx=fixture_x-safe_x
     dy=fixture_y+STACKED_PLANT_FIXTURE_PARTICLE_OFFSET-(safe_y+LEAF_EDGE_CAMERA_EYE_HEIGHT)
     dz=fixture_z-safe_z
+    placement_dy=fixture_y+0.5-safe_y
+    placement_distance_squared=dx*dx+placement_dy*placement_dy+dz*dz
+    if (not math.isfinite(placement_distance_squared)
+            or placement_distance_squared>CI_CANOPY_PAIR_MAX_DISTANCE_SQUARED):
+        return None
     horizontal=math.hypot(dx,dz)
     if not math.isfinite(horizontal) or horizontal<=1.0E-6:
         return None
@@ -750,6 +755,7 @@ def verify_canopy_fixture_mesh_refresh_profile():
     forward_dot=sum(a*b for a,b in zip(delta,look))
     if (not math.isfinite(forward_dot) or forward_dot<=0.0
             or canopy_fixture_mesh_refresh_commands(safe_pad,(532,76,518)) is not None
+            or canopy_fixture_mesh_refresh_commands(safe_pad,(528,76,518)) is not None
             or canopy_fixture_mesh_refresh_commands(None,fixture) is not None
             or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in commands)
             or any("setblock" in command.lower() or "forceload" in command.lower()
