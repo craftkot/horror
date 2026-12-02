@@ -1423,7 +1423,7 @@ if find_canopy_fixture_sample_for_anchor(
 _fixture_cross_chunk_latest_probe=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=-4 sampleZ=8 groundY=67.01 plantX=-4 plantZ=7 arm=0 segment=9 "
-    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true\\n"
+    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true\n"
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=0 sampleZ=8 groundY=67.01 plantX=0 plantZ=7 arm=0 segment=19 "
     "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true")
@@ -1433,7 +1433,7 @@ if find_canopy_fixture_sample_for_anchor(
 _fixture_negative_same_chunk_probe=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=-4 sampleZ=8 groundY=67.01 plantX=-4 plantZ=7 arm=0 segment=9 "
-    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true\\n"
+    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true\n"
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=-3 sampleZ=8 groundY=67.01 plantX=-3 plantZ=7 arm=0 segment=10 "
     "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true")
