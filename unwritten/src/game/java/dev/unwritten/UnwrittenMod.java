@@ -85,9 +85,9 @@ public final class UnwrittenMod {
         modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").playToServer(
             FriendAliasPayload.TYPE,FriendAliasPayload.CODEC,(payload,context) ->
                 context.enqueueWork(() -> {
-                    var viewer=context.player();
-                    social.acceptFriendAlias(viewer,payload.requestId(),payload.name(),
-                        viewer.level().getServer().getPlayerList().getPlayers());
+                    if(context.player() instanceof ServerPlayer viewer)
+                        social.acceptFriendAlias(viewer,payload.requestId(),payload.name(),
+                            viewer.level().getServer().getPlayerList().getPlayers());
                 }).exceptionally(error -> {
                     LogUtils.getLogger().warn("Unwritten: rejected Essential friend alias response",error);
                     return null;
