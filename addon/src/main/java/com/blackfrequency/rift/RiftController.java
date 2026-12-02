@@ -1487,8 +1487,10 @@ public final class RiftController {
             double driftScale=fade*impulseStrength*activation;
             double dx=(Math.sin(pz*.14+s.finaleTicks*.022)*GRAVITY_LIFT_BASE_DRIFT-sinkShear)*driftScale;
             double dz=(Math.cos(px*.13-s.finaleTicks*.018)*GRAVITY_LIFT_BASE_DRIFT+sinkShear)*driftScale;
-            player.setDeltaMovement(boundedAnomalyVelocity(v.x,dx),
-                boundedSinkVelocity(v.y,-.09*driftScale),boundedAnomalyVelocity(v.z,dz));
+            double draggedX=boundedSinkDrag(v.x,drag);
+            double draggedZ=boundedSinkDrag(v.z,drag);
+            player.setDeltaMovement(boundedAnomalyVelocity(draggedX,dx),
+                boundedSinkVelocity(v.y,-.09*driftScale),boundedAnomalyVelocity(draggedZ,dz));
             player.hurtMarked=true;
             return true;
         }
