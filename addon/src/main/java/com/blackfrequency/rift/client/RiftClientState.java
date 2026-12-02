@@ -3458,13 +3458,12 @@ public final class RiftClientState {
 
         // Search the source column first. Only if it is obstructed do we inspect
         // nearby loaded air; the source-column fallback remains unchanged.
+        // Reuse the render callback's immutable camera vector instead of allocating one per candidate.
         private static double findCanopyAccentUnderCanopyParticleY(Level level,int blockX,int blockZ,
-                double groundY,double cameraX,double cameraY,double cameraZ,int leafBlockY,
+                double groundY,Vec3 camera,int leafBlockY,
                 int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor) {
-            if(level==null || cursor==null || !Double.isFinite(groundY) || !Double.isFinite(cameraX)
-                || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)
+            if(level==null || cursor==null || !Double.isFinite(groundY) || !isSafeCameraPosition(camera)
                 || !level.hasChunk(blockX>>4,blockZ>>4)) return Double.NaN;
-            Vec3 cameraPosition=new Vec3(cameraX,cameraY,cameraZ);
             double supportBlockValue=Math.ceil(groundY)-1.0D;
             if(!Double.isFinite(supportBlockValue)
                 || supportBlockValue<Integer.MIN_VALUE || supportBlockValue>Integer.MAX_VALUE) return Double.NaN;
@@ -3478,7 +3477,7 @@ public final class RiftClientState {
                 level,blockX,supportBlockY,blockZ,firstHead,cursor);
             if(skippedPlants>=0 && skippedPlants<=GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS) {
                 long firstClearY=firstHeadY+(long)skippedPlants;
-                int targetBlockY=canopyAccentUnderCanopyTargetBlockY(leafBlockY,cameraY);
+                int targetBlockY=canopyAccentUnderCanopyTargetBlockY(leafBlockY,camera.y);
                 if(targetBlockY!=Integer.MIN_VALUE && (long)targetBlockY>=firstClearY) {
                     long minimumSearchY=Math.max(firstClearY,
                         (long)targetBlockY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS+1L);
@@ -3490,8 +3489,8 @@ public final class RiftClientState {
                         if(candidate.isAir()) {
                             double particleY=canopyAccentUnderCanopyParticleY((int)candidateY-1,0,groundY);
                             if(Double.isFinite(particleY)
-                                && particleY<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
-                                && !isCanopyAccentParticleOccluded(level,cameraPosition,
+                                && particleY<camera.y-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                                && !isCanopyAccentParticleOccluded(level,camera,
                                     blockX+.5D,particleY,blockZ+.5D))
                                 return particleY;
                             continue;
@@ -3507,15 +3506,15 @@ public final class RiftClientState {
                 // Preserve the original near-ground fallback when the upper bounded window is obstructed.
                 double fallback=canopyAccentUnderCanopyParticleY(supportBlockY,skippedPlants,groundY);
                 if(Double.isFinite(fallback)
-                    && fallback<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
-                    && !isCanopyAccentParticleOccluded(level,cameraPosition,
+                    && fallback<camera.y-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                    && !isCanopyAccentParticleOccluded(level,camera,
                         blockX+.5D,fallback,blockZ+.5D)) {
                     cursor.set(blockX,(int)Math.floor(fallback),blockZ);
                     return fallback;
                 }
             }
             return findAdjacentCanopyAccentUnderCanopyParticleY(
-                level,blockX,blockZ,cameraX,cameraY,cameraZ,leafBlockY,
+                level,blockX,blockZ,camera.x,camera.y,camera.z,leafBlockY,
                 worldAnchorX,worldAnchorZ,cursor);
         }
 
@@ -4061,8 +4060,7 @@ public final class RiftClientState {
                 if(visibilityFallbackRequired) {
                     int leafBlockY=GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y[i];
                     double underCanopyY=findCanopyAccentUnderCanopyParticleY(
-                        level,x,z,groundY,camera.x,camera.y,camera.z,leafBlockY,
-                        worldAnchorX,worldAnchorZ,SURFACE_CURSOR);
+                        level,x,z,groundY,camera,leafBlockY,worldAnchorX,worldAnchorZ,SURFACE_CURSOR);
                     if(Double.isFinite(underCanopyY)) {
                         underCanopyTargetX=SURFACE_CURSOR.getX();
                         underCanopyTargetZ=SURFACE_CURSOR.getZ();
