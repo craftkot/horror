@@ -933,7 +933,7 @@ public final class RiftClientState {
         // A mote may rise above at most two non-colliding bush plants, never through leaves or solids.
         private static final int GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS=2;
         // Lift canopy motes clear of the leaf billboard edge; the eight-particle emission budget stays unchanged.
-        private static final float GROUND_CANOPY_ACCENT_PARTICLE_SCALE=1.75F;
+        private static final float GROUND_CANOPY_ACCENT_PARTICLE_SCALE=2.25F;
         // A larger cached Dust option makes canopy accents survive the dense-leaf view without adding particles.
         private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.85F;
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_OFFSET=.40D;
@@ -4657,8 +4657,8 @@ public final class RiftClientState {
             double invalidHeight=canopyAccentParticleY(70,Double.NaN);
             double excessiveHeight=canopyAccentParticleY(70,2.0D);
             boolean particleScaleBounded=Float.isFinite(GROUND_CANOPY_ACCENT_PARTICLE_SCALE)
-                && GROUND_CANOPY_ACCENT_PARTICLE_SCALE>=1.65F
-                && GROUND_CANOPY_ACCENT_PARTICLE_SCALE<=1.80F;
+                && GROUND_CANOPY_ACCENT_PARTICLE_SCALE>=2.15F
+                && GROUND_CANOPY_ACCENT_PARTICLE_SCALE<=2.35F;
             boolean liftedParticleScaleBounded=Float.isFinite(GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE)
                 && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.75F
                 && GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.85F;
