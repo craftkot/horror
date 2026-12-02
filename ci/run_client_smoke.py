@@ -7401,12 +7401,23 @@ def capture_test_world():
                     or "source={} loadedOnly=true radius=48 clientOnly=true" not in camera_source
                     or "liftedAccent ? GROUND_CANOPY_ACCENT_LIFTED_DUST" not in camera_source
                     or "private static boolean shouldApplyCanopyAccentLeafEdgeOffset(boolean liftedAccent,Vec3 camera)" not in camera_source
-                    or "if(shouldApplyCanopyAccentLeafEdgeOffset(liftedAccent,camera))" not in camera_source
+                    or "if(!underCanopyAdjacent && shouldApplyCanopyAccentLeafEdgeOffset(liftedAccent,camera))" not in camera_source
+                    or "private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera," not in camera_source
+                    or "cameraChunkX!=(targetPos.getX()>>4)" not in camera_source
+                    or "net.minecraft.world.level.ClipContext.Block.OUTLINE" not in camera_source
+                    or "shouldTryCanopyAccentVisibilityFallback(leafTopAccent,safeCamera,cameraAboveAccent,cameraOccluded)" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=true;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=false;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP=new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
                     or "&& particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: lifted bush accents did not use the bounded cached high-visibility option",flush=True)
+                return False
+            occlusion_fallback_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_PROFILE_VERIFIED "
+                "leafTopOnly=true cameraAboveOrOccluded=true sameChunkRay=true loadedOnly=true radiusBounded=true particleBudgetUnchanged=true"
+            )
+            if occlusion_fallback_marker not in log_after:
+                print("WORLD_CAPTURE_FAIL: camera-occlusion fallback was not verified",flush=True)
                 return False
             canopy_lifted_motion_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_MOTION_PROFILE_VERIFIED "
