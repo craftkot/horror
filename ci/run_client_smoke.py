@@ -66,8 +66,9 @@ CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE=re.compile(
 )
 CANOPY_UNDER_CANOPY_RUNTIME_RE=re.compile(
     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
-    r"[^\r\n]*leafTopY=([-+0-9.eE]+) leafBlockY=(-?[0-9]+) targetBlockY=(-?[0-9]+) "
-    r"particleY=([-+0-9.eE]+) cameraY=([-+0-9.eE]+) maxSearchBlocks=([0-9]+) "
+    r"[^\r\n]*leafTopY=([-+0-9.eE]+) leafBlockY=(-?[0-9]+) particleBlockY=(-?[0-9]+) "
+    r"particleY=([-+0-9.eE]+) cameraY=([-+0-9.eE]+) cameraDeltaX=([-+0-9.eE]+) "
+    r"cameraDeltaZ=([-+0-9.eE]+) maxSearchBlocks=([0-9]+) "
     r"palette=under-canopy scale=([-+0-9.eE]+) loadedOnly=true radius=48 clientOnly=true"
 )
 
@@ -92,17 +93,23 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
         try:
             leaf_top=float(match.group(1))
             leaf_block=int(match.group(2))
-            target_block=int(match.group(3))
+            particle_block=int(match.group(3))
             particle_y=float(match.group(4))
             camera_y=float(match.group(5))
-            search_limit=int(match.group(6))
-            scale=float(match.group(7))
+            camera_delta_x=float(match.group(6))
+            camera_delta_z=float(match.group(7))
+            search_limit=int(match.group(8))
+            scale=float(match.group(9))
         except (TypeError,ValueError,OverflowError):
             continue
-        if (all(math.isfinite(value) for value in (leaf_top,particle_y,camera_y,scale))
-                and leaf_top>camera_y and target_block<leaf_block
-                and math.isclose(particle_y,target_block+.24,rel_tol=0.0,abs_tol=1.0E-6)
-                and particle_y<camera_y-.25 and search_limit==6
+        if (all(math.isfinite(value) for value in
+                (leaf_top,particle_y,camera_y,camera_delta_x,camera_delta_z,scale))
+                and leaf_top>camera_y and particle_block==math.floor(particle_y)
+                and abs(particle_block-leaf_block)<=search_limit
+                and math.isclose(particle_y,particle_block+.24,rel_tol=0.0,abs_tol=1.0E-6)
+                and particle_y<camera_y-.25
+                and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z<=8.5*8.5
+                and search_limit==6
                 and math.isclose(scale,2.85,rel_tol=0.0,abs_tol=1.0E-6)):
             return True
     return False

@@ -4037,8 +4037,9 @@ public final class RiftClientState {
                         underCanopyAccent=true;
                         if(VERIFY_GROUND_MESH_PROFILES && !canopyUnderCanopyRuntimeLogged) {
                             com.mojang.logging.LogUtils.getLogger().info(
-                                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED x={} z={} leafTopY={} leafBlockY={} targetBlockY={} particleY={} cameraY={} maxSearchBlocks={} palette=under-canopy scale={} loadedOnly=true radius=48 clientOnly=true sourceX={} sourceZ={} targetX={} targetZ={} placement={}",
+                                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED x={} z={} leafTopY={} leafBlockY={} particleBlockY={} particleY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} maxSearchBlocks={} palette=under-canopy scale={} loadedOnly=true radius=48 clientOnly=true sourceX={} sourceZ={} targetX={} targetZ={} placement={}",
                                 x,z,leafTopY,leafBlockY,(int)Math.floor(accentY),accentY,camera.y,
+                                camera.x-(underCanopyTargetX+.5D),camera.z-(underCanopyTargetZ+.5D),
                                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS,
                                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE,
                                 x,z,underCanopyTargetX,underCanopyTargetZ,
