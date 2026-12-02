@@ -7576,6 +7576,9 @@ def capture_test_world():
                     or "&& liftedParticleVelocityBounded" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: bounded canopy accent particle profile was not verified",flush=True)
                 return False
+            under_canopy_camera_method=re.search(
+                r"private static double findCanopyAccentUnderCanopyParticleY\\([\\s\\S]*?(?=\\n        private static )",
+                camera_source)
             if (not numeric_marker_profile_matches(
                     CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.85))
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
@@ -7608,6 +7611,11 @@ def capture_test_world():
                     or "int targetChunkX=canopyAccentChunkCoordinate(targetX);" not in camera_source
                     or "private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera," not in camera_source
                     or "net.minecraft.world.level.ClipContext.Block.OUTLINE" not in camera_source
+                    or "findCanopyAccentUnderCanopyParticleY(level,x,z,groundY,camera,leafBlockY,worldAnchorX,worldAnchorZ,SURFACE_CURSOR)" not in camera_source_compact
+                    or not under_canopy_camera_method
+                    or "new Vec3(" in under_canopy_camera_method.group(0)
+                    or "isSafeCameraPosition(camera)" not in (under_canopy_camera_method.group(0) if under_canopy_camera_method else "")
+                    or "isCanopyAccentParticleOccluded(level,camera," not in (under_canopy_camera_method.group(0) if under_canopy_camera_method else "")
                     or not re.search(
                         r"boolean\s+visibilityFallbackRequired\s*=\s*shouldTryCanopyAccentVisibilityFallback\(\s*leafTopAccent\s*,\s*safeCamera\s*,\s*cameraAboveAccent\s*,\s*cameraOccluded\s*\)\s*;\s*if\s*\(\s*visibilityFallbackRequired\s*\)",
                         camera_source)
@@ -7620,6 +7628,7 @@ def capture_test_world():
                     or "&& particleScaleBounded && liftedParticleScaleBounded && particleOffsetBounded" not in camera_source):
                 print("WORLD_CAPTURE_FAIL: lifted bush accents did not use the bounded cached high-visibility option",flush=True)
                 return False
+            print("GROUND_CANOPY_ACCENT_CAMERA_VECTOR_REUSE_VERIFIED sharedCameraObject=true noPerCandidateCameraAllocation=true",flush=True)
             if "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_RAY_CHUNK_COORDINATE_VERIFIED negativeFloor=true boundaryExact=true worldBounded=true invalidRejected=true" not in log_after:
                 print("WORLD_CAPTURE_FAIL: primitive ray chunk-coordinate guard was not verified",flush=True)
                 return False
