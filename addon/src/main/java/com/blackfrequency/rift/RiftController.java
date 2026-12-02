@@ -37,6 +37,7 @@ public final class RiftController {
     // Time-only anomaly phases are shared by every player query in the same finale tick.
     // The field is evaluated on the logical server thread; a tick change refreshes this transient cache.
     private static int gravityFieldCachedTick=Integer.MIN_VALUE;
+    private static long gravityFieldCachedWorldSeed=Long.MIN_VALUE;
     private static long gravityFieldCacheRefreshCount;
     private static double gravityFieldBasePhase;
     private static double gravityFieldBaseZOffset;
@@ -48,6 +49,8 @@ public final class RiftController {
     private static double gravityFieldMicroTimeOffset;
     // Reuse the diagonal cross-wave to warp micro-anomaly phase without another trig call per player.
     private static final double GRAVITY_MICRO_PHASE_WARP_AMPLITUDE=.55D;
+    // World-specific phase offsets decorrelate the broad lift/sink bands without per-player trig work.
+    private static final double GRAVITY_WORLD_SEED_PHASE_AMPLITUDE=.72D;
     // A low-amplitude deterministic value-noise layer breaks broad sine bands into drifting, non-repeating pockets.
     private static final double GRAVITY_APERIODIC_TURBULENCE_AMPLITUDE=.045D;
     private static final double GRAVITY_APERIODIC_TURBULENCE_SPATIAL_SCALE=.035D;
@@ -615,10 +618,15 @@ public final class RiftController {
      * lift/sink bands into irregular drifting pockets without changing impulse caps.
      * The micro-wave borrows the cross-wave phase, adding nonlinear local variation at no extra trig cost.
      */
-    /** Cache all time-dependent phase terms once per distinct finale tick. */
+    /** Preserve the unseeded profile for callers that do not have a level seed. */
     private static void updateGravityFieldPhaseCache(int ticks) {
+        updateGravityFieldPhaseCache(ticks,0L);
+    }
+
+    /** Cache time phases once per distinct finale tick and world seed. */
+    private static void updateGravityFieldPhaseCache(int ticks,long worldSeed) {
         int time=Math.max(0,ticks);
-        if(gravityFieldCachedTick==time) return;
+        if(gravityFieldCachedTick==time && gravityFieldCachedWorldSeed==worldSeed) return;
         gravityFieldBasePhase=Math.sin(time*.011D)*1.8D;
         gravityFieldBaseZOffset=time*.008D;
         gravityFieldCrossPhase=Math.sin(time*.013D)*.9D;
@@ -627,7 +635,18 @@ public final class RiftController {
         gravityFieldTurbulenceTimeOffset=time*.021D;
         gravityFieldMicroPhase=Math.sin(time*.027D)*.8D;
         gravityFieldMicroTimeOffset=time*.031D;
+        if(worldSeed!=0L) {
+            gravityFieldBasePhase+=gravityAnomalySeedPhaseOffset(0,0,worldSeed);
+            gravityFieldBaseZOffset+=gravityAnomalySeedPhaseOffset(17,-23,worldSeed);
+            gravityFieldCrossPhase+=gravityAnomalySeedPhaseOffset(31,7,worldSeed);
+            gravityFieldCrossTimeOffset+=gravityAnomalySeedPhaseOffset(-11,29,worldSeed);
+            gravityFieldTurbulencePhase+=gravityAnomalySeedPhaseOffset(43,-37,worldSeed);
+            gravityFieldTurbulenceTimeOffset+=gravityAnomalySeedPhaseOffset(-41,-13,worldSeed);
+            gravityFieldMicroPhase+=gravityAnomalySeedPhaseOffset(53,19,worldSeed);
+            gravityFieldMicroTimeOffset+=gravityAnomalySeedPhaseOffset(-59,47,worldSeed);
+        }
         gravityFieldCachedTick=time;
+        gravityFieldCachedWorldSeed=worldSeed;
         if(gravityFieldCacheRefreshCount<Long.MAX_VALUE) gravityFieldCacheRefreshCount++;
     }
 
@@ -656,6 +675,13 @@ public final class RiftController {
 
     private static double gravityAnomalyLatticeValue(int cellX,int cellZ,long worldSeed) {
         return ((gravityAnomalyLatticeHash(cellX,cellZ,worldSeed)>>>11)*0x1.0p-53D)*2.0D-1.0D;
+    }
+
+    private static double gravityAnomalySeedPhaseOffset(int cellX,int cellZ,long worldSeed) {
+        if(worldSeed==0L) return 0.0D;
+        double offset=gravityAnomalyLatticeValue(cellX,cellZ,worldSeed)
+            *GRAVITY_WORLD_SEED_PHASE_AMPLITUDE;
+        return Double.isFinite(offset)?offset:0.0D;
     }
 
     // Quintic fade keeps both the first and second spatial derivatives continuous
@@ -749,7 +775,7 @@ public final class RiftController {
     private static double gravityAnomalyField(double x,double z,int ticks,long worldSeed) {
         if(!Double.isFinite(x) || !Double.isFinite(z)
             || Math.abs(x)>30_000_000.0D || Math.abs(z)>30_000_000.0D) return 0.0D;
-        updateGravityFieldPhaseCache(ticks);
+        updateGravityFieldPhaseCache(ticks,worldSeed);
         double base=Math.sin(x*.115D+gravityFieldBasePhase)
             *Math.cos(z*.125D-gravityFieldBaseZOffset);
         double cross=Math.sin((x+z)*.047D+gravityFieldCrossPhase-gravityFieldCrossTimeOffset);
@@ -808,6 +834,27 @@ public final class RiftController {
         double firstField=gravityAnomalyField(x,z,ticks,firstWorldSeed);
         double repeatedField=gravityAnomalyField(x,z,ticks,firstWorldSeed);
         double secondField=gravityAnomalyField(x,z,ticks,secondWorldSeed);
+        double[] phaseOffsets={
+            gravityAnomalySeedPhaseOffset(0,0,firstWorldSeed),
+            gravityAnomalySeedPhaseOffset(17,-23,firstWorldSeed),
+            gravityAnomalySeedPhaseOffset(31,7,firstWorldSeed),
+            gravityAnomalySeedPhaseOffset(-11,29,firstWorldSeed),
+            gravityAnomalySeedPhaseOffset(43,-37,firstWorldSeed),
+            gravityAnomalySeedPhaseOffset(-41,-13,firstWorldSeed),
+            gravityAnomalySeedPhaseOffset(53,19,firstWorldSeed),
+            gravityAnomalySeedPhaseOffset(-59,47,firstWorldSeed)
+        };
+        double minimumPhaseOffset=Double.POSITIVE_INFINITY,maximumPhaseOffset=Double.NEGATIVE_INFINITY;
+        boolean phaseOffsetsBounded=true;
+        for(double offset:phaseOffsets) {
+            phaseOffsetsBounded &= Double.isFinite(offset)
+                && Math.abs(offset)<=GRAVITY_WORLD_SEED_PHASE_AMPLITUDE+1.0E-12D;
+            minimumPhaseOffset=Math.min(minimumPhaseOffset,offset);
+            maximumPhaseOffset=Math.max(maximumPhaseOffset,offset);
+        }
+        boolean phaseOffsetProfile=phaseOffsetsBounded
+            && maximumPhaseOffset-minimumPhaseOffset>.25D
+            && gravityAnomalySeedPhaseOffset(0,0,0L)==0.0D;
         // Negative coordinates cross a different integer lattice boundary than
         // positive coordinates. Verify the seeded field stays continuous there.
         double negativeBoundaryX=(-1.0D-ticks*GRAVITY_APERIODIC_TURBULENCE_TIME_X)
@@ -840,9 +887,10 @@ public final class RiftController {
             || Math.abs(firstField-secondField)<.001D
             || firstField< -1.0D || firstField>1.0D
             || secondField< -1.0D || secondField>1.0D
-            || !negativeBoundaryContinuous)
+            || !negativeBoundaryContinuous || !phaseOffsetProfile)
             throw new IllegalStateException("CI world-seeded gravity anomaly profile regression");
-        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_WORLD_SEED_PROFILE_VERIFIED worldSeedScoped=true deterministic=true distinctWorlds=true bounded=true noRandomAllocation=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_WORLD_SEED_PROFILE_VERIFIED worldSeedScoped=true deterministic=true distinctWorlds=true bounded=true noRandomAllocation=true phaseOffsets=8");
+        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_WORLD_SEED_PHASE_OFFSETS_VERIFIED offsets=8 amplitude={} bounded=true distinct=true zeroSeedCompatible=true",GRAVITY_WORLD_SEED_PHASE_AMPLITUDE);
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_NEGATIVE_LATTICE_BOUNDARY_VERIFIED worldSeedScoped=true negativeCoordinates=true continuous=true deterministic=true negativeX=true negativeZ=true");
     }
 
@@ -963,14 +1011,31 @@ public final class RiftController {
         long refreshCountAfterRewind=gravityFieldCacheRefreshCount;
         double at85AfterRewind=gravityAnomalyField(sampleX,sampleZ,85);
         long refreshCountAfterSecondRewind=gravityFieldCacheRefreshCount;
+        long firstWorldSeed=0x13579BDF2468ACE0L,secondWorldSeed=0x02468ACE13579BDFL;
+        double firstSeedField=gravityAnomalyField(sampleX,sampleZ,85,firstWorldSeed);
+        long refreshCountAfterFirstSeed=gravityFieldCacheRefreshCount;
+        double repeatedFirstSeedField=gravityAnomalyField(sampleX,sampleZ,85,firstWorldSeed);
+        long refreshCountAfterRepeatedFirstSeed=gravityFieldCacheRefreshCount;
+        double secondSeedField=gravityAnomalyField(sampleX,sampleZ,85,secondWorldSeed);
+        long refreshCountAfterSecondSeed=gravityFieldCacheRefreshCount;
+        double restoredDefaultSeedField=gravityAnomalyField(sampleX,sampleZ,85,0L);
+        long refreshCountAfterDefaultSeed=gravityFieldCacheRefreshCount;
         if(samples!=100
             || Math.abs(at85Before-expected)>1.0E-12D
             || !Double.isFinite(sameTickSample) || sameTickSample< -1.0D || sameTickSample>1.0D
             || refreshCountAfterSameTick!=refreshCountAt85
             || refreshCountAfterRewind!=refreshCountAt85+1L
             || refreshCountAfterSecondRewind!=refreshCountAt85+2L
+            || refreshCountAfterFirstSeed!=refreshCountAfterSecondRewind+1L
+            || refreshCountAfterRepeatedFirstSeed!=refreshCountAfterFirstSeed
+            || refreshCountAfterSecondSeed!=refreshCountAfterRepeatedFirstSeed+1L
+            || refreshCountAfterDefaultSeed!=refreshCountAfterSecondSeed+1L
+            || Math.abs(firstSeedField-repeatedFirstSeedField)>1.0E-12D
+            || Math.abs(firstSeedField-secondSeedField)<.001D
+            || Math.abs(restoredDefaultSeedField-at85AfterRewind)>1.0E-12D
             || Math.abs(atZeroAfterRewind-expectedAtZero)>1.0E-12D
             || Math.abs(at85AfterRewind-expected)>1.0E-12D
+            || gravityFieldCachedWorldSeed!=0L
             || gravityFieldCachedTick!=85
             || Math.abs(expectedMicroLater-expectedMicroAtZero)<=.1D
             || Math.abs(expectedMicroLater-expectedMicroLaterUnwarped)<=.05D)
@@ -978,7 +1043,8 @@ public final class RiftController {
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_PHASE_WARP_VERIFIED amplitude=0.55 source=crossWave extraTrigPerPlayer=0 nonlinearCoupling=true");
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_MULTI_SCALE_VERIFIED turbulenceAmplitude=0.06 samples={} deterministic=true bounded=true",samples);
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_MICRO_TURBULENCE_VERIFIED amplitude=0.035 spatialFrequencyX=0.17 spatialFrequencyZ=0.13 timeWarped=true");
-        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_TIME_PHASE_CACHE_VERIFIED cachedOffsets=8 sameTickReuse=true tickRewind=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_TIME_PHASE_CACHE_VERIFIED cachedOffsets=8 sameTickReuse=true tickRewind=true seedScoped=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_WORLD_SEED_PHASE_CACHE_VERIFIED sameTickSeedSwitch=true sameSeedReuse=true distinctWorldPhases=true deterministic=true");
     }
 
     private static void verifyRiftGravityEligibility() {
