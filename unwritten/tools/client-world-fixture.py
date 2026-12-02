@@ -145,6 +145,9 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     execute("gamemode survival UnwrittenCI2")
     execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
     execute("effect give UnwrittenCI2 minecraft:resistance 180 4 true")
+    # Night Vision is for recording clarity, not part of the encounter's mechanics.
+    execute("effect give UnwrittenCI minecraft:night_vision 180 0 true")
+    execute("effect give UnwrittenCI2 minecraft:night_vision 180 0 true")
     require("tp UnwrittenCI 112.5 201 96.5 -90 0", "Teleported")
     require("tp UnwrittenCI2 84.5 201 96.5 -90 0", "Teleported")
 
