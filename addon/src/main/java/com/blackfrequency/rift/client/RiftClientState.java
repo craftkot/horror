@@ -3350,6 +3350,13 @@ public final class RiftClientState {
                 && distanceSquared<=GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE_SQUARED;
         }
 
+        // A mote is "under canopy" only while the camera eye is strictly below the leaf's top plane.
+        // This avoids mislabeling a ground-level accent when the player is actually above the foliage.
+        private static boolean isCanopyAccentCameraBelowLeafPlane(int leafBlockY,double cameraY) {
+            return leafBlockY!=Integer.MIN_VALUE && Double.isFinite(cameraY)
+                && (double)leafBlockY+1.0D>cameraY;
+        }
+
         private static double canopyAccentUnderCanopyParticleY(
                 int supportBlockY,int skippedPlants,double groundY) {
             if(!Double.isFinite(groundY) || skippedPlants<0
@@ -3488,6 +3495,7 @@ public final class RiftClientState {
                 double groundY,Vec3 camera,int leafBlockY,
                 int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor) {
             if(level==null || cursor==null || !Double.isFinite(groundY) || !isSafeCameraPosition(camera)
+                || !isCanopyAccentCameraBelowLeafPlane(leafBlockY,camera.y)
                 || !level.hasChunk(blockX>>4,blockZ>>4)) return Double.NaN;
             double supportBlockValue=Math.ceil(groundY)-1.0D;
             if(!Double.isFinite(supportBlockValue)
@@ -3616,8 +3624,14 @@ public final class RiftClientState {
                     new Vec3(.5D,70.0D,.5D),Math.nextUp(10.5D),.5D)
                 && !isCanopyAccentUnderCanopyWithinCameraReach(
                     new Vec3(.5D,70.0D,.5D),Double.NaN,.5D);
+            boolean cameraBelowLeafPlaneProfile=
+                isCanopyAccentCameraBelowLeafPlane(77,77.999999D)
+                && !isCanopyAccentCameraBelowLeafPlane(77,78.0D)
+                && !isCanopyAccentCameraBelowLeafPlane(77,78.000001D)
+                && !isCanopyAccentCameraBelowLeafPlane(Integer.MIN_VALUE,77.0D)
+                && !isCanopyAccentCameraBelowLeafPlane(77,Double.NaN);
             boolean valid=visibilityFallbackProfile && visibilityEmissionProfile
-                && cameraFacingEmissionProfile && cameraReachProfile
+                && cameraFacingEmissionProfile && cameraReachProfile && cameraBelowLeafPlaneProfile
                 && Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
                 && Math.abs(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE-.05D)<1.0E-9D
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE-.25D)<1.0E-9D
@@ -3653,6 +3667,8 @@ public final class RiftClientState {
                 && Double.isNaN(canopyAccentUnderCanopyParticleY(74,0,Double.NaN));
             if(!valid)
                 throw new IllegalStateException("BLACK FREQUENCY under-canopy accent placement regression");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_BELOW_LEAF_PLANE_GUARD_VERIFIED strictBoundary=true aboveRejected=true invalidRejected=true");
             canopyUnderCanopyPlacementProfileLogged=true;
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED cameraBelowLeafPlane=true cameraClearance={} verticalOffset={} maxSearchBlocks={} nearPlane=true directY={} onePlantY={} twoPlantsY={} targetNear={} targetBelow={} targetLower={} bounded=true finite=true loadedColumnOnly=true adjacentColumns={} adjacentSearchBlocks={} diagonalSearchBlocks={} cameraFacingOrder=true",
