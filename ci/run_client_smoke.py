@@ -200,12 +200,12 @@ def verify_canopy_numeric_marker_profiles():
     for scale_text in ("2.85","2.850"):
         lifted_marker=(
             "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
-            f"regularScale=1.75 liftedScale={scale_text} "
+            f"regularScale=2.25 liftedScale={scale_text} "
             "leafTopOrStackedPlant=true liftedPalette=true cachedOptions=true budgetUnchanged=true"
         )
         clearance_marker=(
             "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_CLEARANCE_VERIFIED "
-            f"offset=0.4 particleScale=1.75 liftedParticleScale={scale_text} "
+            f"offset=0.4 particleScale=2.25 liftedParticleScale={scale_text} "
             "baseRibbonUnchanged=true bounded=true"
         )
         leaf_clearance_marker=(
@@ -224,8 +224,8 @@ def verify_canopy_numeric_marker_profiles():
             "targetNear=77 targetBelow=77 targetLower=76 bounded=true finite=true loadedColumnOnly=true "
             "adjacentColumns=8 adjacentSearchBlocks=3 diagonalSearchBlocks=2 cameraFacingOrder=true"
         )
-        if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.85))
-                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.85))
+        if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(2.25,2.85))
+                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,2.25,2.85))
                 or not numeric_marker_profile_matches(CANOPY_LEAF_CLEARANCE_PROFILE_RE,leaf_clearance_marker,(0.48,0.88))
                 or not numeric_marker_profile_matches(CANOPY_FOLIAGE_VISIBILITY_PROFILE_RE,foliage_visibility_marker,(0.48,2.85,0.88,8))
                 or not numeric_marker_profile_matches(CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE,under_canopy_marker,
@@ -1942,8 +1942,11 @@ def verify_restoration_particle_source():
     if ("fieldSamples[tick]=gravityAnomalyField(candidateX,candidateZ,tick,worldSeed);" not in source
             or "int loadedChunkX=probe.x>>4,loadedChunkZ=probe.z>>4;" not in gravity_probe_body
             or "if(!level.hasChunk(loadedChunkX,loadedChunkZ))" not in gravity_probe_body
-            or "for(int offsetX=4;offsetX<=12 && !trajectoryPositionFound;offsetX+=4)" not in gravity_probe_body
+            or "for(int offsetX=4;offsetX<=12;offsetX+=4)" not in gravity_probe_body
             or "for(int offsetZ=4;offsetZ<=12;offsetZ+=4)" not in gravity_probe_body
+            or "gravitySinkTrajectoryMaxHorizontalVelocity(candidateX,candidateZ,probe.x,probe.z,testY,level.getSeaLevel(),fieldSamples,candidateSinkStart)" not in gravity_probe_body
+            or "bestSinkCrossCurrent<.006D" not in gravity_probe_body
+            or "private static double gravitySinkTrajectoryMaxHorizontalVelocity(" not in source
             or "minChunkX!=loadedChunkX || maxChunkX!=loadedChunkX" not in gravity_probe_body
             or "minChunkZ!=loadedChunkZ || maxChunkZ!=loadedChunkZ" not in gravity_probe_body
             or "if((player.blockPosition().getX()>>4)!=loadedChunkX" not in gravity_probe_body
@@ -7618,13 +7621,13 @@ def capture_test_world():
                 return False
             canopy_particle_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_PARTICLE_PROFILE_VERIFIED "
-                "scale=1.75 verticalOffset=0.4 verticalSpeed=0.003 "
+                "scale=2.25 verticalOffset=0.4 verticalSpeed=0.003 "
                 "scaleBounded=true heightBounded=true speedBounded=true"
             )
             if (canopy_particle_marker not in log_after
-                    or "GROUND_CANOPY_ACCENT_PARTICLE_SCALE=1.75F;" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_PARTICLE_SCALE>=1.65F" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_PARTICLE_SCALE<=1.80F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_PARTICLE_SCALE=2.25F;" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_PARTICLE_SCALE>=2.15F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_PARTICLE_SCALE<=2.35F" not in camera_source
                     or "GROUND_CANOPY_ACCENT_VERTICAL_OFFSET=.40D;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_VERTICAL_SPEED=.003D;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_HORIZONTAL_SPEED=.0045D;" not in camera_source
@@ -7646,7 +7649,7 @@ def capture_test_world():
                 r"private static double findAdjacentCanopyAccentUnderCanopyParticleY\([\s\S]*?(?=\n        private static )",
                 camera_source)
             if (not numeric_marker_profile_matches(
-                    CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.85))
+                    CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(2.25,2.85))
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
                     or "private static int findCanopyAccentCandidateIndex(" not in camera_source
                     or "private static boolean canUpgradeLeafTopCanopyAccentCandidate(" not in camera_source
@@ -7879,7 +7882,7 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: distinct bright-violet canopy transition was not verified",flush=True)
                 return False
             if not numeric_marker_profile_matches(
-                    CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,1.75,2.85)):
+                    CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,2.25,2.85)):
                 print("WORLD_CAPTURE_FAIL: canopy accent clearance above short foliage was not verified",flush=True)
                 return False
             if not numeric_marker_profile_matches(
