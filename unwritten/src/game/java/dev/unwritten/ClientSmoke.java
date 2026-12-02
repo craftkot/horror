@@ -122,7 +122,7 @@ final class ClientSmoke {
   var mc=Minecraft.getInstance();
   if(!rendererReady||mc.gui.overlay()!=null||!(mc.gui.screen() instanceof TitleScreen))return;
   reported=true;
-  LogUtils.getLogger().info("UNWRITTEN_CLIENT_SMOKE_OK: title screen, baked Stalker geometry and animation");
+  LogUtils.getLogger().info("UNWRITTEN_CLIENT_SMOKE_OK: title screen and vanilla Husk fallback renderer");
  }
  private ClientSmoke(){}
 }
