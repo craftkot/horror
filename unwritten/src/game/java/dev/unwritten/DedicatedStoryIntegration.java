@@ -99,7 +99,7 @@ final class DedicatedStoryIntegration {
                 check(fixture.state().apply(fixture.vanilla()).history().returnAnchor()
                     .filter(fixture.vanillaAnchor()::equals).isPresent(),
                     "Unrelated anchor must remain untouched after vanilla death");
-                storyDeathReconnectRecovery(fixture.server(),fixture.returns(),fixture.travel(),fixture.state());
+                storyDeathReconnectRecovery(fixture.server(),fixture.returns(),travel,fixture.state());
                 String marker="UNWRITTEN_DEATH_RECOVERY_OK: real kill/respawn events, independent story origins, vanilla-death isolation";
                 LogUtils.getLogger().info(marker);
                 ctx.getSource().sendSuccess(()->Component.literal(marker),false);
