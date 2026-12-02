@@ -46,6 +46,17 @@ CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE=re.compile(
     r"offset=([-+0-9.eE]+) particleScale=([-+0-9.eE]+) liftedParticleScale=([-+0-9.eE]+) "
     r"baseRibbonUnchanged=true bounded=true"
 )
+CANOPY_LEAF_CLEARANCE_PROFILE_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_CLEARANCE_PROFILE_VERIFIED "
+    r"extraOffset=([-+0-9.eE]+) effectiveOffset=([-+0-9.eE]+) "
+    r"directShape=true stackedClearCell=true basePlantOffset=0.4 bounded=true"
+)
+CANOPY_FOLIAGE_VISIBILITY_PROFILE_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_VISIBILITY_PROFILE_VERIFIED "
+    r"leafTopExtraOffset=([-+0-9.eE]+) liftedScale=([-+0-9.eE]+) "
+    r"effectiveOffset=([-+0-9.eE]+) particles=([0-9]+) "
+    r"budgetUnchanged=true loadedAirOnly=true radiusBounded=true"
+)
 CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE=re.compile(
     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED "
     r"cameraBelowLeafPlane=true cameraClearance=([-+0-9.eE]+) verticalOffset=([-+0-9.eE]+) "
@@ -98,9 +109,9 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
 
 
 def verify_canopy_numeric_marker_profiles():
-    # SLF4J formats Float(2.60F) as "2.6"; other producers may retain "2.60".
+    # SLF4J formats Float(2.80F) as "2.8"; other producers may retain "2.80".
     # Validate the numeric value rather than coupling CI to Java's display spelling.
-    for scale_text in ("2.6","2.60"):
+    for scale_text in ("2.8","2.80"):
         lifted_marker=(
             "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
             f"regularScale=1.75 liftedScale={scale_text} "
@@ -111,14 +122,25 @@ def verify_canopy_numeric_marker_profiles():
             f"offset=0.4 particleScale=1.75 liftedParticleScale={scale_text} "
             "baseRibbonUnchanged=true bounded=true"
         )
+        leaf_clearance_marker=(
+            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_CLEARANCE_PROFILE_VERIFIED "
+            "extraOffset=0.48 effectiveOffset=0.88 directShape=true stackedClearCell=true basePlantOffset=0.4 bounded=true"
+        )
+        foliage_visibility_marker=(
+            "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_VISIBILITY_PROFILE_VERIFIED "
+            "leafTopExtraOffset=0.48 liftedScale=2.8 effectiveOffset=0.88 particles=8 "
+            "budgetUnchanged=true loadedAirOnly=true radiusBounded=true"
+        )
         under_canopy_marker=(
             "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED "
             "cameraBelowLeafPlane=true cameraClearance=0.25 verticalOffset=0.24 maxSearchBlocks=6 "
             "nearPlane=true directY=75.24 onePlantY=76.24 twoPlantsY=77.24 "
             "targetNear=77 targetBelow=77 targetLower=76 bounded=true finite=true loadedColumnOnly=true"
         )
-        if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.60))
-                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.60))
+        if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.80))
+                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.80))
+                or not numeric_marker_profile_matches(CANOPY_LEAF_CLEARANCE_PROFILE_RE,leaf_clearance_marker,(0.48,0.88))
+                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_VISIBILITY_PROFILE_RE,foliage_visibility_marker,(0.48,2.8,0.88,8))
                 or not numeric_marker_profile_matches(CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE,under_canopy_marker,
                     (0.25,0.24,6,75.24,76.24,77.24,77,77,76))):
             raise RuntimeError("BLACK FREQUENCY canopy numeric marker parser regression")
@@ -132,7 +154,7 @@ def verify_canopy_numeric_marker_profiles():
     if (not canopy_under_canopy_runtime_marker_matches(valid_runtime)
             or canopy_under_canopy_runtime_marker_matches(invalid_runtime)):
         raise RuntimeError("BLACK FREQUENCY under-canopy runtime marker parser regression")
-    print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.6 fixedDecimal=2.60 numeric=true underCanopySearch=6 verified=true",flush=True)
+    print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.8 fixedDecimal=2.80 numeric=true leafExtra=0.48 effective=0.88 underCanopySearch=6 verified=true",flush=True)
 
 
 verify_canopy_numeric_marker_profiles()
@@ -7433,13 +7455,14 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: bounded canopy accent particle profile was not verified",flush=True)
                 return False
             if (not numeric_marker_profile_matches(
-                    CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.60))
+                    CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.80))
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
                     or "private static int findCanopyAccentCandidateIndex(" not in camera_source
                     or "private static boolean canUpgradeLeafTopCanopyAccentCandidate(" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.60F;" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.55F" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.65F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.80F;" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.75F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.85F" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.48D;" not in camera_source
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET=.24D;" not in camera_source
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;" not in camera_source
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS=6;" not in camera_source
@@ -7637,7 +7660,7 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: distinct bright-violet canopy transition was not verified",flush=True)
                 return False
             if not numeric_marker_profile_matches(
-                    CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,1.75,2.60)):
+                    CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,1.75,2.80)):
                 print("WORLD_CAPTURE_FAIL: canopy accent clearance above short foliage was not verified",flush=True)
                 return False
             if not numeric_marker_profile_matches(
