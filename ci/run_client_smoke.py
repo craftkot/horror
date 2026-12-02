@@ -115,7 +115,7 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
     return False
 
 
-def has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z):
+def has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z,fixture_y=None):
     marker="BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED"
     for line in (log_text or "").splitlines():
         if marker not in line:
@@ -123,10 +123,23 @@ def has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z):
         coordinates=re.search(r"\bx=([0-9-]+)\s+z=([0-9-]+)\b",line)
         if coordinates is None or (int(coordinates.group(1)),int(coordinates.group(2)))!=(fixture_x,fixture_z):
             continue
+        if fixture_y is not None:
+            leaf_block=re.search(r"\bleafBlockY=(-?[0-9]+)\b",line)
+            if leaf_block is None or int(leaf_block.group(1))!=fixture_y:
+                continue
         if canopy_under_canopy_runtime_marker_matches(line):
             return True
     return False
 
+
+def has_seeded_under_canopy_fixture_marker(log_text):
+    fixture=re.search(
+        r"WORLD_CAPTURE: seeded deterministic leaf-edge alternate fixture \{[^\r\n]*'fixture': \((-?[0-9]+),\s*(-?[0-9]+),\s*(-?[0-9]+)\)",
+        log_text or "")
+    if fixture is None:
+        return False
+    fixture_x,fixture_y,fixture_z=map(int,fixture.groups())
+    return has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z,fixture_y)
 
 def verify_under_canopy_fixture_marker_profile():
     valid=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
@@ -135,9 +148,16 @@ def verify_under_canopy_fixture_marker_profile():
            "palette=under-canopy scale=3.0 loadedOnly=true radius=48 clientOnly=true")
     wrong_fixture=valid.replace("x=522 z=513","x=523 z=513")
     wrong_scale=valid.replace("scale=3.0","scale=2.85")
-    if (not has_under_canopy_fixture_marker(valid,522,513)
-            or has_under_canopy_fixture_marker(wrong_fixture,522,513)
-            or has_under_canopy_fixture_marker(wrong_scale,522,513)):
+    seeded_fixture=("WORLD_CAPTURE: seeded deterministic leaf-edge alternate fixture "
+                    "{'fixture': (522, 77, 513)}\\n"+valid)
+    wrong_seeded_fixture=seeded_fixture.replace("(522, 77, 513)","(523, 77, 513)")
+    wrong_leaf_height=valid.replace("leafBlockY=77","leafBlockY=76")
+    if (not has_under_canopy_fixture_marker(valid,522,513,77)
+            or has_under_canopy_fixture_marker(wrong_fixture,522,513,77)
+            or has_under_canopy_fixture_marker(wrong_scale,522,513,77)
+            or has_under_canopy_fixture_marker(wrong_leaf_height,522,513,77)
+            or not has_seeded_under_canopy_fixture_marker(seeded_fixture)
+            or has_seeded_under_canopy_fixture_marker(wrong_seeded_fixture)):
         raise RuntimeError("BLACK FREQUENCY exact under-canopy fixture marker regression")
     print("CANOPY_UNDER_CANOPY_FIXTURE_MARKER_PROFILE_VERIFIED exactCoordinates=true boundedCamera=true loadedOnly=true radius=48",flush=True)
 
@@ -5003,7 +5023,7 @@ def capture_test_world():
                     horizontal_edge_verified=has_leaf_edge_camera_offset_marker(logs)
                     vertical_edge_verified=vertical_match is not None
                     under_canopy_fixture_verified=has_under_canopy_fixture_marker(
-                        logs,fixture_x,fixture_z)
+                        logs,fixture_x,fixture_z,fixture_y)
                     fallback_profile=(
                         "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
                         else "green-phase" if os.environ.get("BF_TEST_GREEN_PHASE_PREVIEW")=="1"
@@ -7671,6 +7691,7 @@ def capture_test_world():
                 log_after)
             horizontal_edge_verified=has_leaf_edge_camera_offset_marker(log_after)
             vertical_edge_verified=vertical_fallback_applied is not None and int(vertical_fallback_applied.group(1))>0
+            under_canopy_fixture_verified=has_seeded_under_canopy_fixture_marker(log_after)
             verify_canopy_fallback_coverage_policy()
             fallback_profile=(
                 "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
@@ -7682,9 +7703,11 @@ def capture_test_world():
                         fallback_profile,horizontal_edge_verified,vertical_edge_verified,under_canopy_fixture_verified):
                     print("WORLD_CAPTURE_FAIL: canopy fixture did not exercise a safe fallback required by its profile",
                           {"profile":fallback_profile,"horizontal":horizontal_edge_verified,
-                           "vertical":vertical_edge_verified},flush=True)
+                           "vertical":vertical_edge_verified,"underCanopy":under_canopy_fixture_verified},flush=True)
                     return False
-                print("WORLD_CAPTURE: lifted-canopy clearance path was exercised",flush=True)
+                print("WORLD_CAPTURE: lifted-canopy clearance path was exercised",
+                      {"horizontal":horizontal_edge_verified,"vertical":vertical_edge_verified,
+                       "underCanopy":under_canopy_fixture_verified},flush=True)
             elif horizontal_edge_verified or vertical_edge_verified:
                 print("WORLD_CAPTURE_FAIL: leaf-edge fallback was reported without a lifted canopy mote",flush=True)
                 return False
