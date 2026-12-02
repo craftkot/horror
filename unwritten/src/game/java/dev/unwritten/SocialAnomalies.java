@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 final class SocialAnomalies {
  private record Ghost(ServerPlayer viewer,UUID id,String name,ServerPlayer skinSource,Object world,int age,boolean started){}
  private final Map<UUID,Ghost> active=new HashMap<>();
- private record Pending(ServerPlayer viewer,UUID requestId,int age){}
+ private record Pending(ServerPlayer viewer,UUID requestId,Object world,int age){}
  private final Map<UUID,Pending> pending=new HashMap<>();
  private record Hidden(ServerPlayer viewer,ServerPlayer target,Object world,UUID copyId,int age,boolean started){}
  private final Map<UUID,Hidden> hidden=new HashMap<>();
@@ -22,7 +22,7 @@ final class SocialAnomalies {
  void join(ServerPlayer viewer,List<ServerPlayer> online){
   if(busy(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator())return;
   UUID requestId=UUID.randomUUID();
-  pending.put(viewer.getUUID(),new Pending(viewer,requestId,0));
+  pending.put(viewer.getUUID(),new Pending(viewer,requestId,viewer.level(),0));
   PacketDistributor.sendToPlayer(viewer,new FriendAliasRequestPayload(requestId));
  }
  Optional<UUID> pendingRequestId(ServerPlayer viewer){
@@ -37,7 +37,7 @@ final class SocialAnomalies {
   var request=pending.get(viewer.getUUID());
   if(request==null||request.viewer()!=viewer||!request.requestId().equals(requestId))return;
   pending.remove(viewer.getUUID());
-  if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator())return;
+  if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator()||viewer.level()!=request.world())return;
   startGhost(viewer,online,alias);
  }
  private void startGhost(ServerPlayer viewer,List<ServerPlayer> online,String alias){
@@ -54,12 +54,12 @@ final class SocialAnomalies {
   var it=pending.entrySet().iterator();
   while(it.hasNext()){
    var entry=it.next();var request=entry.getValue();var viewer=request.viewer();
-   if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator()){
+   if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator()||viewer.level()!=request.world()){
     it.remove();continue;
    }
    if(request.age()+1>=FriendAliasPolicy.REQUEST_TIMEOUT_TICKS){
     it.remove();startGhost(viewer,online,"");
-   }else entry.setValue(new Pending(viewer,request.requestId(),request.age()+1));
+   }else entry.setValue(new Pending(viewer,request.requestId(),request.world(),request.age()+1));
   }
  }
  void hideReal(ServerPlayer viewer,List<ServerPlayer> online){

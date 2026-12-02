@@ -546,6 +546,14 @@ final class DedicatedStoryIntegration {
             social.acceptFriendAlias(first,collisionRequest,second.getGameProfile().name(),players);
             check(SocialPolicy.isFictionalName(social.activeName(first)),"real server name collision falls back to a safe fictional identity");
             social.restoreAll();
+            social.join(second,players);
+            var timeoutRequest=social.pendingRequestId(second).orElseThrow();
+            for(int tick=0;tick<FriendAliasPolicy.REQUEST_TIMEOUT_TICKS;tick++)social.tick(players,mimics,chases,apparitions);
+            String timeoutName=social.activeName(second);
+            check(SocialPolicy.isFictionalName(timeoutName),"missing client response times out to a safe fictional identity");
+            social.acceptFriendAlias(second,timeoutRequest,"LateFriend",players);
+            check(timeoutName.equals(social.activeName(second)),"late Essential response cannot replace an expired request");
+            social.restoreAll();mimics.restoreAll();chases.clear();
             check(server.getPlayerList().getPlayer(first.getUUID())==first&&server.getPlayerList().getPlayer(second.getUUID())==second,
                 "fictional join and leave never alter server player membership");
             social.hideReal(first,players);

@@ -2,6 +2,7 @@ package dev.unwritten;
 import java.util.List;
 public final class FriendAliasPolicyTest {
  public static void main(String[] args){
+  check(FriendAliasPolicy.REQUEST_TIMEOUT_TICKS>=20&&FriendAliasPolicy.REQUEST_TIMEOUT_TICKS<=200,"bounded asynchronous lookup timeout");
   check(FriendAliasPolicy.valid("Friend_123"),"valid username");
   check(FriendAliasPolicy.valid("abc"),"minimum length");
   check(FriendAliasPolicy.valid("1234567890123456"),"maximum length");
