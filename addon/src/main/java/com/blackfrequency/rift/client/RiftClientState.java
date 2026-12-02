@@ -3258,6 +3258,32 @@ public final class RiftClientState {
             return leafTopAccent && safeCamera && (cameraAboveAccent || cameraOccluded);
         }
 
+        // Do not spend the fixed particle budget on a leaf-top mote when its bounded
+        // visibility fallback could not find a clear loaded-air position.
+        private static boolean shouldEmitCanopyAccentAfterVisibilityFallback(
+                boolean leafTopAccent,boolean fallbackRequired,boolean fallbackApplied) {
+            return !leafTopAccent || !fallbackRequired || fallbackApplied;
+        }
+
+        // Keep the existing deterministic fallback when camera telemetry is unavailable,
+        // but never emit a known particle behind a valid camera look vector.
+        private static boolean shouldEmitCanopyAccentInCameraView(
+                double particleX,double particleY,double particleZ,
+                double cameraX,double cameraY,double cameraZ,
+                double lookX,double lookY,double lookZ) {
+            if(!Double.isFinite(particleX) || !Double.isFinite(particleY) || !Double.isFinite(particleZ))
+                return false;
+            if(!Double.isFinite(cameraX) || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ))
+                return true;
+            double lookLengthSquared=lookX*lookX+lookY*lookY+lookZ*lookZ;
+            if(!Double.isFinite(lookX) || !Double.isFinite(lookY) || !Double.isFinite(lookZ)
+                || !Double.isFinite(lookLengthSquared) || lookLengthSquared<=1.0E-12D)
+                return true;
+            double dx=particleX-cameraX,dy=particleY-cameraY,dz=particleZ-cameraZ;
+            double forwardDot=dx*lookX+dy*lookY+dz*lookZ;
+            return Double.isFinite(forwardDot) && forwardDot>0.0D;
+        }
+
         // Chunk membership needs only floored primitive coordinates; avoid allocating two
         // transient BlockPos objects for every bounded visibility ray.
         private static int canopyAccentChunkCoordinate(double coordinate) {
@@ -3527,7 +3553,17 @@ public final class RiftClientState {
                 && !shouldTryCanopyAccentVisibilityFallback(false,true,false,true)
                 && !shouldTryCanopyAccentVisibilityFallback(true,false,false,true)
                 && !shouldTryCanopyAccentVisibilityFallback(true,true,false,false);
-            boolean valid=visibilityFallbackProfile
+            boolean visibilityEmissionProfile=
+                shouldEmitCanopyAccentAfterVisibilityFallback(true,true,true)
+                && !shouldEmitCanopyAccentAfterVisibilityFallback(true,true,false)
+                && shouldEmitCanopyAccentAfterVisibilityFallback(true,false,false)
+                && shouldEmitCanopyAccentAfterVisibilityFallback(false,true,false);
+            boolean cameraFacingEmissionProfile=
+                shouldEmitCanopyAccentInCameraView(.5D,1.0D,2.5D,.5D,1.0D,.5D,0.0D,0.0D,1.0D)
+                && !shouldEmitCanopyAccentInCameraView(.5D,1.0D,-1.5D,.5D,1.0D,.5D,0.0D,0.0D,1.0D)
+                && !shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,0.0D,0.0D,1.0D)
+                && shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,Double.NaN,0.0D,0.0D);
+            boolean valid=visibilityFallbackProfile && visibilityEmissionProfile && cameraFacingEmissionProfile
                 && Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
                 && Math.abs(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE-.05D)<1.0E-9D
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE-.25D)<1.0E-9D
@@ -3567,6 +3603,8 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_PROFILE_VERIFIED leafTopOnly=true cameraAboveOrOccluded=true sameChunkRay=true loadedOnly=true radiusBounded=true particleBudgetUnchanged=true");
+            com.mojang.logging.LogUtils.getLogger().info(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_VISIBLE_EMISSION_PROFILE_VERIFIED frontHemisphereOnly=true hiddenFallbackRejected=true invalidLookPreserved=true loadedOnly=true radiusBounded=true budgetUnchanged=true");
         }
 
         // L-infinity normalization puts the mote just past the dominant camera-facing block edge.
@@ -4017,8 +4055,9 @@ public final class RiftClientState {
                 boolean cameraAboveAccent=shouldPlaceCanopyAccentBelowCamera(accentY,camera.y);
                 boolean cameraOccluded=leafTopAccent && safeCamera && !cameraAboveAccent
                     && isCanopyAccentParticleOccluded(level,camera,x+.5D,accentY,z+.5D);
-                if(shouldTryCanopyAccentVisibilityFallback(
-                        leafTopAccent,safeCamera,cameraAboveAccent,cameraOccluded)) {
+                boolean visibilityFallbackRequired=shouldTryCanopyAccentVisibilityFallback(
+                    leafTopAccent,safeCamera,cameraAboveAccent,cameraOccluded);
+                if(visibilityFallbackRequired) {
                     int leafBlockY=GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y[i];
                     double underCanopyY=findCanopyAccentUnderCanopyParticleY(
                         level,x,z,groundY,camera.x,camera.y,camera.z,leafBlockY,
@@ -4066,6 +4105,8 @@ public final class RiftClientState {
                     }
                     }
                 }
+                if(!shouldEmitCanopyAccentAfterVisibilityFallback(
+                        leafTopAccent,visibilityFallbackRequired,underCanopyAccent)) continue;
                 boolean liftedAccent=isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);
                 double verticalSpeed=canopyAccentVerticalSpeed(liftedAccent);
                 if(liftedAccent)
@@ -4162,6 +4203,9 @@ public final class RiftClientState {
                         }
                     }
                 }
+                if(!shouldEmitCanopyAccentInCameraView(
+                        particleX,accentY,particleZ,cameraX,cameraY,cameraZ,
+                        cameraLook.x,cameraLook.y,cameraLook.z)) continue;
                 level.addParticle(canopyAccentParticleOption(underCanopyAccent,liftedAccent),
                     particleX,accentY,particleZ,velocityX,verticalSpeed,velocityZ);
                 groundCanopyAccentParticlesEmitted++;

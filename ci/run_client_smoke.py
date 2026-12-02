@@ -7687,6 +7687,17 @@ def capture_test_world():
                     (0.25,0.24,6,75.24,76.24,77.24,77,77,76)):
                 print("WORLD_CAPTURE_FAIL: bounded near-camera under-canopy placement profile was not verified",flush=True)
                 return False
+            camera_visible_emission_marker=(
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_VISIBLE_EMISSION_PROFILE_VERIFIED "
+                "frontHemisphereOnly=true hiddenFallbackRejected=true invalidLookPreserved=true "
+                "loadedOnly=true radiusBounded=true budgetUnchanged=true"
+            )
+            if (camera_visible_emission_marker not in log_after
+                    or "shouldEmitCanopyAccentAfterVisibilityFallback" not in camera_source
+                    or "shouldEmitCanopyAccentInCameraView" not in camera_source):
+                print("WORLD_CAPTURE_FAIL: canopy particles were not restricted to visible camera-facing positions",
+                      flush=True)
+                return False
             canopy_headroom_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_HEADROOM_POLICY_VERIFIED "
                 "airOnlyOrLiftedBush=true leavesRejected=true plantsBounded=true fluidsRejected=true solidRejected=true ribbonStillAllowed=true"
