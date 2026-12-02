@@ -1328,16 +1328,14 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z,safe_pad=No
         if (sample_dx*sample_dx+sample_dz*sample_dz>48*48
                 or plant_dx*plant_dx+plant_dz*plant_dz>48*48):
             continue
-        # The diagnostic fixture is only valid when its plant is in the
-        # player's already-loaded chunk. Python's right shift is floor-based,
-        # matching Minecraft's negative-coordinate chunk calculation.
-        if safe_pad is not None:
-            if (not isinstance(safe_pad,(tuple,list)) or len(safe_pad)!=3
-                    or any(type(value) is not int for value in safe_pad)):
-                continue
-            safe_x,_,safe_z=safe_pad
-            if ((plant_x >> 4)!=(safe_x >> 4) or (plant_z >> 4)!=(safe_z >> 4)):
-                continue
+        # A single server-confirmed sample may be in an already-loaded
+        # adjacent chunk. When multiple fresh samples are required, however,
+        # the newest candidate must stay in the camera chunk; never fall back
+        # to an older sample if the newest one crosses that boundary.
+        if safe_pad is not None and (
+                not isinstance(safe_pad,(tuple,list)) or len(safe_pad)!=3
+                or any(type(value) is not int for value in safe_pad)):
+            continue
         matching.append((match,(plant_x,plant_y,plant_z)))
     if len(matching)<min_candidates:
         return None
@@ -1345,6 +1343,12 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z,safe_pad=No
     # changed by the server's fracture scan while a newer mesh is being built.
     match,fixture=matching[0]
     if safe_pad is not None:
+        safe_x,_,safe_z=safe_pad
+        plant_x,_,plant_z=fixture
+        if (min_candidates>1
+                and ((plant_x >> 4)!=(safe_x >> 4)
+                     or (plant_z >> 4)!=(safe_z >> 4))):
+            return None
         if (canopy_fixture_pair_recenter_plan(safe_pad,fixture) is None
                 or canopy_fixture_mesh_refresh_commands(safe_pad,fixture) is None):
             return None
