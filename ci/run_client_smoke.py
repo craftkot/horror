@@ -1922,7 +1922,15 @@ def verify_restoration_particle_source():
             or "GRAVITY_APERIODIC_TURBULENCE_AMPLITUDE=.045D;" not in source
             or "double field=base+.12D*cross+.06D*turbulence+.035D*microTurbulence\n            +GRAVITY_APERIODIC_TURBULENCE_AMPLITUDE*aperiodicTurbulence;" not in source
             or "private static void updateGravityFieldPhaseCache(int ticks)" not in source
-            or "if(gravityFieldCachedTick==time) return;" not in source
+            or "if(gravityFieldCachedTick==time && gravityFieldCachedWorldSeed==worldSeed) return;" not in source
+            or "private static long gravityFieldCachedWorldSeed=Long.MIN_VALUE;" not in source
+            or "gravityFieldCachedWorldSeed=worldSeed;" not in source
+            or "private static double gravityAnomalySeedPhaseOffset(int cellX,int cellZ,long worldSeed)" not in source
+            or "GRAVITY_WORLD_SEED_PHASE_AMPLITUDE=.72D;" not in source
+            or "gravityFieldBasePhase+=gravityAnomalySeedPhaseOffset(0,0,worldSeed);" not in source
+            or "gravityFieldMicroTimeOffset+=gravityAnomalySeedPhaseOffset(-59,47,worldSeed);" not in source
+            or "ANOMALY_FIELD_WORLD_SEED_PHASE_OFFSETS_VERIFIED offsets=8 amplitude={} bounded=true distinct=true zeroSeedCompatible=true" not in source
+            or "ANOMALY_FIELD_WORLD_SEED_PHASE_CACHE_VERIFIED sameTickSeedSwitch=true sameSeedReuse=true distinctWorldPhases=true deterministic=true" not in source
             or "gravityFieldBasePhase=Math.sin(time*.011D)*1.8D;" not in source
             or "gravityFieldBaseZOffset=time*.008D;" not in source
             or "gravityFieldCrossPhase=Math.sin(time*.013D)*.9D;" not in source
