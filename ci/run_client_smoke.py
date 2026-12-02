@@ -1813,6 +1813,8 @@ def verify_restoration_particle_source():
             or "double sinkShear=gravityAnomalySinkCrossShear(zone);" not in source
             or "double draggedX=boundedSinkDrag(v.x,drag);" not in source
             or "double draggedZ=boundedSinkDrag(v.z,drag);" not in source
+            or "double dx=-Math.sin(pz*.14+s.finaleTicks*.022)*sinkShear*driftScale;" not in source
+            or "double dz=Math.cos(px*.13-s.finaleTicks*.018)*sinkShear*driftScale;" not in source
             or "worldSeed^0xD1B54A32D192ED03L" not in source
             or "ANOMALY_FIELD_WORLD_SEED_PROFILE_VERIFIED worldSeedScoped=true deterministic=true distinctWorlds=true bounded=true noRandomAllocation=true" not in source
             or "GRAVITY_APERIODIC_TURBULENCE_AMPLITUDE=.045D;" not in source

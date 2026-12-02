@@ -906,12 +906,12 @@ public final class RiftController {
             && gravityAnomalySinkCrossShear(Double.NaN)==0.0D
             && gravityAnomalySinkCrossShear(Double.NEGATIVE_INFINITY)==0.0D
             && gravityAnomalySinkCrossShear(1.0D)<=.00384D+1.0E-12D
-            && GRAVITY_LIFT_BASE_DRIFT+sinkShearAtPeak<.04D;
+            && sinkShearAtPeak<=.00384D+1.0E-12D;
         if(!(bounded && deterministic && pockets && drifting && invalidRejected && shearProfile && sinkShearProfile))
             throw new IllegalStateException("CI gravity anomaly field regression");
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_TURBULENCE_VERIFIED baseWeight=1.0 crossAmplitude=0.12 bounded=true deterministic=true liftPocket=true sinkPocket=true timeDrift=true invalidRejected=true");
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.42 max=0.00464 maxCombinedDrift=0.03964 monotonic=true bounded=true deterministic=true invalidRejected=true");
-        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_SINK_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.68 max=0.00384 maxCombinedDrift=0.03884 monotonic=true bounded=true deterministic=true invalidRejected=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_SINK_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.68 max=0.00384 maxCombinedDrift=0.00384 monotonic=true bounded=true deterministic=true invalidRejected=true");
 
         double[] coordinates={-48.0D,-24.0D,0.0D,24.0D,48.0D};
         int[] ticks={86,240,1200,6000};
@@ -1485,8 +1485,8 @@ public final class RiftController {
             double drag=1.0-.06*fade*impulseStrength*activation;
             double sinkShear=gravityAnomalySinkCrossShear(zone);
             double driftScale=fade*impulseStrength*activation;
-            double dx=(Math.sin(pz*.14+s.finaleTicks*.022)*GRAVITY_LIFT_BASE_DRIFT-sinkShear)*driftScale;
-            double dz=(Math.cos(px*.13-s.finaleTicks*.018)*GRAVITY_LIFT_BASE_DRIFT+sinkShear)*driftScale;
+            double dx=-Math.sin(pz*.14+s.finaleTicks*.022)*sinkShear*driftScale;
+            double dz=Math.cos(px*.13-s.finaleTicks*.018)*sinkShear*driftScale;
             double draggedX=boundedSinkDrag(v.x,drag);
             double draggedZ=boundedSinkDrag(v.z,drag);
             player.setDeltaMovement(boundedAnomalyVelocity(draggedX,dx),
