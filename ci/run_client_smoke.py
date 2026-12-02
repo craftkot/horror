@@ -71,7 +71,11 @@ CANOPY_UNDER_CANOPY_RUNTIME_RE=re.compile(
     r"cameraDeltaZ=([-+0-9.eE]+) maxSearchBlocks=([0-9]+) "
     r"palette=under-canopy scale=([-+0-9.eE]+) loadedOnly=true radius=48 clientOnly=true"
 )
-
+CANOPY_LIFTED_FIXTURE_RUNTIME_RE=re.compile(
+    r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
+    r"x=(-?[0-9]+) y=([-+0-9.eE]+) z=(-?[0-9]+) skippedPlants=([1-2]) "
+    r"source=adjacent loadedOnly=true radius=48 clientOnly=true"
+)
 
 
 def numeric_marker_profile_matches(pattern,log_text,expected_values):
@@ -132,6 +136,44 @@ def has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z,fixture_y=None)
     return False
 
 
+def has_lifted_canopy_particle_at_fixture(log_text,fixture_x,fixture_y,fixture_z):
+    for match in reversed(list(CANOPY_LIFTED_FIXTURE_RUNTIME_RE.finditer(log_text or ""))):
+        try:
+            x=int(match.group(1))
+            particle_y=float(match.group(2))
+            z=int(match.group(3))
+            skipped_plants=int(match.group(4))
+        except (TypeError,ValueError,OverflowError):
+            continue
+        minimum_y=fixture_y+1.0+skipped_plants
+        maximum_y=fixture_y+1.6+skipped_plants
+        if (x==fixture_x and z==fixture_z and math.isfinite(particle_y)
+                and minimum_y<=particle_y<=maximum_y):
+            return True
+    return False
+
+
+def verify_lifted_canopy_fixture_marker_profile():
+    valid=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
+           "x=522 y=79.4 z=513 skippedPlants=1 source=adjacent loadedOnly=true radius=48 clientOnly=true")
+    wrong_coordinates=valid.replace("x=522 y=79.4 z=513","x=523 y=79.4 z=513")
+    wrong_height=valid.replace("y=79.4","y=78.9")
+    wrong_source=valid.replace("source=adjacent","source=surface")
+    wrong_radius=valid.replace("radius=48","radius=64")
+    invalid_height=valid.replace("y=79.4","y=nan")
+    if (not has_lifted_canopy_particle_at_fixture(valid,522,77,513)
+            or has_lifted_canopy_particle_at_fixture(wrong_coordinates,522,77,513)
+            or has_lifted_canopy_particle_at_fixture(wrong_height,522,77,513)
+            or has_lifted_canopy_particle_at_fixture(wrong_source,522,77,513)
+            or has_lifted_canopy_particle_at_fixture(wrong_radius,522,77,513)
+            or has_lifted_canopy_particle_at_fixture(invalid_height,522,77,513)):
+        raise RuntimeError("BLACK FREQUENCY exact-coordinate lifted canopy marker regression")
+    print("CANOPY_LIFTED_FIXTURE_MARKER_PROFILE_VERIFIED exactCoordinates=true boundedPlantLift=true adjacentOnly=true loadedOnly=true radius=48 clientOnly=true",flush=True)
+
+
+verify_lifted_canopy_fixture_marker_profile()
+
+
 def verify_under_canopy_fixture_marker_profile():
     valid=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
            "x=522 z=513 leafTopY=78.88 leafBlockY=77 particleBlockY=78 particleY=78.24 "
@@ -152,9 +194,9 @@ verify_under_canopy_fixture_marker_profile()
 
 
 def verify_canopy_numeric_marker_profiles():
-    # SLF4J formats Float(2.80F) as "2.8"; other producers may retain "2.80".
+    # SLF4J formats Float(2.85F) as "2.85"; other producers may retain "2.850".
     # Validate the numeric value rather than coupling CI to Java's display spelling.
-    for scale_text in ("2.8","2.80"):
+    for scale_text in ("2.85","2.850"):
         lifted_marker=(
             "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_PROFILE_VERIFIED "
             f"regularScale=1.75 liftedScale={scale_text} "
@@ -171,7 +213,7 @@ def verify_canopy_numeric_marker_profiles():
         )
         foliage_visibility_marker=(
             "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FOLIAGE_VISIBILITY_PROFILE_VERIFIED "
-            "leafTopExtraOffset=0.48 liftedScale=2.8 effectiveOffset=0.88 particles=8 "
+            "leafTopExtraOffset=0.48 liftedScale=2.85 effectiveOffset=0.88 particles=8 "
             "budgetUnchanged=true loadedAirOnly=true radiusBounded=true"
         )
         under_canopy_marker=(
@@ -180,10 +222,10 @@ def verify_canopy_numeric_marker_profiles():
             "nearPlane=true directY=75.24 onePlantY=76.24 twoPlantsY=77.24 "
             "targetNear=77 targetBelow=77 targetLower=76 bounded=true finite=true loadedColumnOnly=true"
         )
-        if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.80))
-                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.80))
+        if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.85))
+                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.85))
                 or not numeric_marker_profile_matches(CANOPY_LEAF_CLEARANCE_PROFILE_RE,leaf_clearance_marker,(0.48,0.88))
-                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_VISIBILITY_PROFILE_RE,foliage_visibility_marker,(0.48,2.8,0.88,8))
+                or not numeric_marker_profile_matches(CANOPY_FOLIAGE_VISIBILITY_PROFILE_RE,foliage_visibility_marker,(0.48,2.85,0.88,8))
                 or not numeric_marker_profile_matches(CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE,under_canopy_marker,
                     (0.25,0.24,6,75.24,76.24,77.24,77,77,76))):
             raise RuntimeError("BLACK FREQUENCY canopy numeric marker parser regression")
@@ -201,43 +243,46 @@ def verify_canopy_numeric_marker_profiles():
             or canopy_under_canopy_runtime_marker_matches(invalid_camera_distance)
             or canopy_under_canopy_runtime_marker_matches(invalid_scale)):
         raise RuntimeError("BLACK FREQUENCY under-canopy runtime marker parser regression")
-    print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.8 fixedDecimal=2.80 numeric=true leafExtra=0.48 effective=0.88 underCanopySearch=6 verified=true",flush=True)
+    print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.85 fixedDecimal=2.850 numeric=true leafExtra=0.48 effective=0.88 underCanopySearch=6 verified=true",flush=True)
 
 
 verify_canopy_numeric_marker_profiles()
 
-def canopy_fallback_coverage_valid(profile,horizontal_edge_verified,vertical_edge_verified,under_canopy_verified):
+def canopy_fallback_coverage_valid(profile,horizontal_edge_verified,vertical_edge_verified,under_canopy_verified,exact_lifted_fixture_verified=False):
     if profile not in {"normal","sparse","green-phase"}:
         return False
     if profile=="normal":
-        # The dense normal fixture must prove either the vertical clearance path
-        # or a validated same-fixture under-canopy placement; another sample's
-        # horizontal edge offset is not sufficient.
-        return vertical_edge_verified or under_canopy_verified
-    return horizontal_edge_verified or vertical_edge_verified or under_canopy_verified
+        # Normal requires evidence tied to this fixture's coordinates: vertical clearance,
+        # under-canopy placement, or its adjacent lifted mote. A generic edge marker
+        # from a different sample is still insufficient.
+        return vertical_edge_verified or under_canopy_verified or exact_lifted_fixture_verified
+    return horizontal_edge_verified or vertical_edge_verified or under_canopy_verified or exact_lifted_fixture_verified
 
 
 def verify_canopy_fallback_coverage_policy():
     cases=(
-        ("normal",True,True,False,True),
-        ("normal",True,False,False,False),
-        ("normal",False,True,False,True),
-        ("normal",False,False,True,True),
-        ("normal",False,False,False,False),
-        ("sparse",True,False,False,True),
-        ("sparse",False,True,False,True),
-        ("sparse",False,False,True,True),
-        ("sparse",False,False,False,False),
-        ("green-phase",True,False,False,True),
-        ("green-phase",False,True,False,True),
-        ("green-phase",False,False,True,True),
-        ("green-phase",False,False,False,False),
-        ("unknown",True,True,True,False),
+        ("normal",True,True,False,False,True),
+        ("normal",True,False,False,False,False),
+        ("normal",False,True,False,False,True),
+        ("normal",False,False,True,False,True),
+        ("normal",False,False,False,True,True),
+        ("normal",False,False,False,False,False),
+        ("sparse",True,False,False,False,True),
+        ("sparse",False,True,False,False,True),
+        ("sparse",False,False,True,False,True),
+        ("sparse",False,False,False,True,True),
+        ("sparse",False,False,False,False,False),
+        ("green-phase",True,False,False,False,True),
+        ("green-phase",False,True,False,False,True),
+        ("green-phase",False,False,True,False,True),
+        ("green-phase",False,False,False,True,True),
+        ("green-phase",False,False,False,False,False),
+        ("unknown",True,True,True,True,False),
     )
-    for profile,horizontal,vertical,under_canopy,expected in cases:
-        if canopy_fallback_coverage_valid(profile,horizontal,vertical,under_canopy)!=expected:
+    for profile,horizontal,vertical,under_canopy,exact_lifted,expected in cases:
+        if canopy_fallback_coverage_valid(profile,horizontal,vertical,under_canopy,exact_lifted)!=expected:
             raise RuntimeError("BLACK FREQUENCY canopy fallback coverage policy regression")
-    print("CANOPY_FALLBACK_COVERAGE_POLICY_VERIFIED normalRequiresVerticalOrUnderCanopy=true sparseAllowsHorizontal=true greenAllowsHorizontal=true exactFixture=true safePathRequired=true",flush=True)
+    print("CANOPY_FALLBACK_COVERAGE_POLICY_VERIFIED normalRequiresVerticalUnderCanopyOrExactLifted=true sparseAllowsHorizontal=true greenAllowsHorizontal=true exactFixture=true safePathRequired=true",flush=True)
 
 
 DEFERRED_RESTORE_RADIUS=48
@@ -5010,6 +5055,8 @@ def capture_test_world():
                     vertical_edge_verified=vertical_match is not None
                     under_canopy_fixture_verified=has_under_canopy_fixture_marker(
                         logs,fixture_x,fixture_z,fixture_y)
+                    exact_lifted_fixture_verified=has_lifted_canopy_particle_at_fixture(
+                        logs,fixture_x,fixture_y,fixture_z)
                     fallback_profile=(
                         "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
                         else "green-phase" if os.environ.get("BF_TEST_GREEN_PHASE_PREVIEW")=="1"
@@ -5019,7 +5066,7 @@ def capture_test_world():
                         lifted_canopy_particle_emitted
                         and canopy_fallback_coverage_valid(
                             fallback_profile,horizontal_edge_verified,vertical_edge_verified,
-                            under_canopy_fixture_verified)
+                            under_canopy_fixture_verified,exact_lifted_fixture_verified)
                     )
                     if fallback_coverage_verified and camera_pose_verified:
                         leaf_edge_fixture_verified=True
@@ -5038,6 +5085,10 @@ def capture_test_world():
                                   {"fixture":leaf_edge_fixture_position,"underCanopy":True,
                                    "particleVisibleBelowLeafPlane":True,"loadedOnly":True,"radius":48},
                                   flush=True)
+                        elif exact_lifted_fixture_verified:
+                            print("WORLD_CAPTURE: exact-coordinate adjacent lifted mote was emitted",
+                                  {"fixture":leaf_edge_fixture_position,"particleVisible":True,
+                                   "loadedOnly":True,"radius":48,"source":"adjacent"},flush=True)
                         else:
                             print("WORLD_CAPTURE: sparse/green profile accepted observed horizontal leaf-edge path",
                                   {"profile":fallback_profile,"horizontalEdge":horizontal_edge_verified,
@@ -5050,6 +5101,8 @@ def capture_test_world():
                               {"fixture":leaf_edge_fixture_position,"profile":fallback_profile,
                                "horizontalMarker":horizontal_edge_verified,
                                "verticalMarker":vertical_edge_verified,
+                               "underCanopy":under_canopy_fixture_verified,
+                               "exactLiftedMote":exact_lifted_fixture_verified,
                                "liftedParticle":lifted_canopy_particle_emitted,
                                "cameraPose":camera_pose_verified},flush=True)
                         return
@@ -7524,11 +7577,11 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: bounded canopy accent particle profile was not verified",flush=True)
                 return False
             if (not numeric_marker_profile_matches(
-                    CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.80))
+                    CANOPY_LIFTED_PARTICLE_PROFILE_RE,log_after,(1.75,2.85))
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP_MOTION_PROFILE_VERIFIED" not in camera_source
                     or "private static int findCanopyAccentCandidateIndex(" not in camera_source
                     or "private static boolean canUpgradeLeafTopCanopyAccentCandidate(" not in camera_source
-                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.80F;" not in camera_source
+                    or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.85F;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE>=2.75F" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE<=2.85F" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_EXTRA_OFFSET=.48D;" not in camera_source
@@ -7723,7 +7776,7 @@ def capture_test_world():
             )
             canopy_lifted_contrast_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_VIOLET_CONTRAST_PROFILE_VERIFIED "
-                "start=0.82,0.40,1.0 end=0.36,0.08,0.72 brighterThanBase=true bounded=true cachedOptions=true budgetUnchanged=true"
+                "start=0.90,0.52,1.0 end=0.46,0.14,0.82 brighterThanBase=true bounded=true cachedOptions=true budgetUnchanged=true"
             )
             if (canopy_color_transition_marker not in log_after
                     or canopy_lifted_contrast_marker not in log_after
@@ -7737,7 +7790,7 @@ def capture_test_world():
                 print("WORLD_CAPTURE_FAIL: distinct bright-violet canopy transition was not verified",flush=True)
                 return False
             if not numeric_marker_profile_matches(
-                    CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,1.75,2.80)):
+                    CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,log_after,(0.4,1.75,2.85)):
                 print("WORLD_CAPTURE_FAIL: canopy accent clearance above short foliage was not verified",flush=True)
                 return False
             if not numeric_marker_profile_matches(

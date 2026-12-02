@@ -934,7 +934,7 @@ public final class RiftClientState {
         // Lift canopy motes clear of the leaf billboard edge; the eight-particle emission budget stays unchanged.
         private static final float GROUND_CANOPY_ACCENT_PARTICLE_SCALE=1.75F;
         // A larger cached Dust option makes canopy accents survive the dense-leaf view without adding particles.
-        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.80F;
+        private static final float GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE=2.85F;
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_OFFSET=.40D;
         // Keep canopy accents close to the fissure instead of letting them drift above the foliage.
         private static final double GROUND_CANOPY_ACCENT_VERTICAL_SPEED=.003D;
@@ -985,8 +985,8 @@ public final class RiftClientState {
         // transition so the fissure remains legible above dense leaves without bypassing depth.
         private static final Vector3f GROUND_CANOPY_ACCENT_START_COLOR=new Vector3f(.72F,.30F,1.0F);
         private static final Vector3f GROUND_CANOPY_ACCENT_END_COLOR=new Vector3f(.24F,.045F,.56F);
-        private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_START_COLOR=new Vector3f(.82F,.40F,1.0F);
-        private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.36F,.08F,.72F);
+        private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_START_COLOR=new Vector3f(.90F,.52F,1.0F);
+        private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.46F,.14F,.82F);
         // Under-canopy motes sit near the ground plane, so give this rare fallback a stronger
         // cached violet transition instead of increasing the shared eight-particle budget.
         private static final float GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE=3.0F;
@@ -5363,7 +5363,7 @@ public final class RiftClientState {
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_VIOLET_CONTRAST_PROFILE_VERIFIED start=0.72,0.30,1.0 end=0.24,0.045,0.56 startBrighter=true bounded=true cachedOptions=true budgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_VIOLET_CONTRAST_PROFILE_VERIFIED start=0.82,0.40,1.0 end=0.36,0.08,0.72 brighterThanBase=true bounded=true cachedOptions=true budgetUnchanged=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_VIOLET_CONTRAST_PROFILE_VERIFIED start=0.90,0.52,1.0 end=0.46,0.14,0.82 brighterThanBase=true bounded=true cachedOptions=true budgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CACHED_TRANSITION_OPTIONS_VERIFIED baseScale={} liftedScale={} fromAndToColorsMatch=true finite=true",
                 GROUND_CANOPY_ACCENT_DUST.getScale(),GROUND_CANOPY_ACCENT_LIFTED_DUST.getScale());
