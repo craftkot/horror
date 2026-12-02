@@ -132,15 +132,6 @@ def has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z,fixture_y=None)
     return False
 
 
-def has_seeded_under_canopy_fixture_marker(log_text):
-    fixture=re.search(
-        r"WORLD_CAPTURE: seeded deterministic leaf-edge alternate fixture \{[^\r\n]*'fixture': \((-?[0-9]+),\s*(-?[0-9]+),\s*(-?[0-9]+)\)",
-        log_text or "")
-    if fixture is None:
-        return False
-    fixture_x,fixture_y,fixture_z=map(int,fixture.groups())
-    return has_under_canopy_fixture_marker(log_text,fixture_x,fixture_z,fixture_y)
-
 def verify_under_canopy_fixture_marker_profile():
     valid=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
            "x=522 z=513 leafTopY=78.88 leafBlockY=77 particleBlockY=78 particleY=78.24 "
@@ -148,16 +139,11 @@ def verify_under_canopy_fixture_marker_profile():
            "palette=under-canopy scale=3.0 loadedOnly=true radius=48 clientOnly=true")
     wrong_fixture=valid.replace("x=522 z=513","x=523 z=513")
     wrong_scale=valid.replace("scale=3.0","scale=2.85")
-    seeded_fixture=("WORLD_CAPTURE: seeded deterministic leaf-edge alternate fixture "
-                    "{'fixture': (522, 77, 513)}\\n"+valid)
-    wrong_seeded_fixture=seeded_fixture.replace("(522, 77, 513)","(523, 77, 513)")
     wrong_leaf_height=valid.replace("leafBlockY=77","leafBlockY=76")
     if (not has_under_canopy_fixture_marker(valid,522,513,77)
             or has_under_canopy_fixture_marker(wrong_fixture,522,513,77)
             or has_under_canopy_fixture_marker(wrong_scale,522,513,77)
-            or has_under_canopy_fixture_marker(wrong_leaf_height,522,513,77)
-            or not has_seeded_under_canopy_fixture_marker(seeded_fixture)
-            or has_seeded_under_canopy_fixture_marker(wrong_seeded_fixture)):
+            or has_under_canopy_fixture_marker(wrong_leaf_height,522,513,77)):
         raise RuntimeError("BLACK FREQUENCY exact under-canopy fixture marker regression")
     print("CANOPY_UNDER_CANOPY_FIXTURE_MARKER_PROFILE_VERIFIED exactCoordinates=true boundedCamera=true loadedOnly=true radius=48",flush=True)
 
@@ -7691,7 +7677,7 @@ def capture_test_world():
                 log_after)
             horizontal_edge_verified=has_leaf_edge_camera_offset_marker(log_after)
             vertical_edge_verified=vertical_fallback_applied is not None and int(vertical_fallback_applied.group(1))>0
-            under_canopy_fixture_verified=has_seeded_under_canopy_fixture_marker(log_after)
+            under_canopy_fixture_verified=canopy_under_canopy_runtime_marker_matches(log_after)
             verify_canopy_fallback_coverage_policy()
             fallback_profile=(
                 "sparse" if os.environ.get("BF_TEST_SPARSE_RECOVERY")=="1"
