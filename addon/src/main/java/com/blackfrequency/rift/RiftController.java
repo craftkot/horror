@@ -1973,6 +1973,17 @@ public final class RiftController {
             boolean beaconPositionValid=n.contains("beaconPos",Tag.TAG_LONG);
             s.beaconPosPresent=beaconPositionValid;
             s.beaconPos=s.beaconPosPresent?n.getLong("beaconPos"):0L;
+            if(s.beaconPosPresent) {
+                BlockPos savedBeacon=BlockPos.of(s.beaconPos);
+                if(!isValidSavedAnchorCoordinates(savedBeacon.getX(),savedBeacon.getZ())) {
+                    // A syntactically valid packed BlockPos can still exceed the
+                    // coordinate domain accepted for persisted fracture anchors.
+                    s.beaconPosPresent=false;
+                    s.beaconPos=0L;
+                    LOGGER.warn("BLACK FREQUENCY: quarantined recovery beacon position outside valid world coordinates");
+                    s.setDirty();
+                }
+            }
             if(beaconPositionPresent && !beaconPositionValid) {
                 LOGGER.warn("BLACK FREQUENCY: quarantined malformed recovery beacon position");
                 s.setDirty();
@@ -1982,14 +1993,27 @@ public final class RiftController {
             boolean naturalBeaconIdentityPresent=n.contains("naturalBeaconId");
             s.naturalBeaconPos=naturalBeaconPositionValid?n.getLong("naturalBeaconPos"):Long.MIN_VALUE;
             s.naturalBeaconId=s.naturalBeaconPos!=Long.MIN_VALUE && n.hasUUID("naturalBeaconId")?n.getUUID("naturalBeaconId"):null;
+            boolean naturalBeaconPositionOutOfBounds=false;
+            if(s.naturalBeaconPos!=Long.MIN_VALUE) {
+                BlockPos savedNaturalBeacon=BlockPos.of(s.naturalBeaconPos);
+                naturalBeaconPositionOutOfBounds=!isValidSavedAnchorCoordinates(
+                    savedNaturalBeacon.getX(),savedNaturalBeacon.getZ());
+                if(naturalBeaconPositionOutOfBounds) {
+                    LOGGER.warn("BLACK FREQUENCY: retired recovery beacon coordinate outside valid world coordinates");
+                    s.naturalBeaconPos=Long.MIN_VALUE;
+                    s.naturalBeaconId=null;
+                    s.setDirty();
+                }
+            }
             // A coordinate without a valid ownership UUID is not a mod-owned objective.
             // Retire it during load instead of carrying an unusable anchor until a later tick.
             if(s.naturalBeaconPos!=Long.MIN_VALUE && s.naturalBeaconId==null) {
                 LOGGER.warn("BLACK FREQUENCY: retired recovery beacon coordinate without ownership UUID");
                 s.naturalBeaconPos=Long.MIN_VALUE;
                 s.setDirty();
-            } else if((naturalBeaconPositionPresent && !naturalBeaconPositionValid)
-                    || (s.naturalBeaconPos==Long.MIN_VALUE && naturalBeaconIdentityPresent)) {
+            } else if(!naturalBeaconPositionOutOfBounds
+                    && ((naturalBeaconPositionPresent && !naturalBeaconPositionValid)
+                        || (s.naturalBeaconPos==Long.MIN_VALUE && naturalBeaconIdentityPresent))) {
                 // Also persist removal of an orphan UUID or malformed coordinate. Without
                 // setDirty(), SavedData may never write this normalized pair back to disk.
                 LOGGER.warn("BLACK FREQUENCY: quarantined orphaned recovery beacon metadata");
@@ -5592,6 +5616,45 @@ public final class RiftController {
         LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_ANCHOR_RADIUS_QUARANTINE_VERIFIED boundaryAccepted=true outsideRejected=true cursorPreserved=true legacyAnchorlessPreserved=true overflowSafe=true");
     }
 
+    private static void verifyRecoveryBeaconCoordinateQuarantine() {
+        BlockPos oldestSnapshot=new BlockPos(5,64,7);
+        CompoundTag snapshot=new CompoundTag();
+        snapshot.putLong("pos",oldestSnapshot.asLong());
+        snapshot.put("state",NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState()));
+        ListTag snapshots=new ListTag();
+        snapshots.add(snapshot);
+
+        CompoundTag invalidInput=new CompoundTag();
+        invalidInput.putBoolean("restoring",true);
+        invalidInput.putInt("edits",1);
+        invalidInput.putLong("beaconPos",new BlockPos(30_000_001,64,0).asLong());
+        invalidInput.putLong("naturalBeaconPos",new BlockPos(-30_000_001,64,0).asLong());
+        invalidInput.putUUID("naturalBeaconId",new UUID(0L,1L));
+        invalidInput.put("snapshots",snapshots.copy());
+        State repaired=State.load(invalidInput);
+        boolean invalidPositionsRetired=!repaired.beaconPosPresent
+            && repaired.naturalBeaconPos==Long.MIN_VALUE
+            && repaired.naturalBeaconId==null;
+        boolean oldestSnapshotFallback=repaired.x==oldestSnapshot.getX()
+            && repaired.z==oldestSnapshot.getZ();
+        boolean coordinateBoundaries=isValidSavedAnchorCoordinates(30_000_000,-30_000_000)
+            && !isValidSavedAnchorCoordinates(30_000_001,0)
+            && !isValidSavedAnchorCoordinates(0,-30_000_001)
+            && !isValidSavedAnchorCoordinates(Integer.MIN_VALUE,Integer.MAX_VALUE);
+
+        CompoundTag validInput=invalidInput.copy();
+        BlockPos validNaturalBeacon=new BlockPos(-30_000_000,64,30_000_000);
+        validInput.putLong("naturalBeaconPos",validNaturalBeacon.asLong());
+        State valid=State.load(validInput);
+        boolean validNaturalBeaconRetained=valid.naturalBeaconPos==validNaturalBeacon.asLong()
+            && valid.naturalBeaconId!=null
+            && valid.x==validNaturalBeacon.getX() && valid.z==validNaturalBeacon.getZ();
+        if(!(invalidPositionsRetired && oldestSnapshotFallback && coordinateBoundaries
+            && validNaturalBeaconRetained && repaired.isDirty()))
+            throw new IllegalStateException("CI recovery beacon coordinate quarantine regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_BEACON_COORDINATE_WORLD_BOUNDS_QUARANTINE_VERIFIED invalidPlayerBeaconRetired=true invalidNaturalBeaconRetired=true oldestSnapshotFallback=true boundaryInclusive=true overflowSafe=true validNaturalBeaconRetained=true");
+    }
+
     private static void verifyCompletedRecoveryStateQuarantine() {
         ListTag staleSnapshots=new ListTag();
         CompoundTag staleEntry=new CompoundTag();
@@ -6475,6 +6538,7 @@ public final class RiftController {
         verifyRestoreCursorRepairPersistence();
         verifyDuplicateRecoverySnapshotQuarantine();
         verifyOutOfRadiusSnapshotLoadQuarantine();
+        verifyRecoveryBeaconCoordinateQuarantine();
         verifyCompletedRecoveryStateQuarantine();
         verifyInvalidSnapshotWarningRateLimit();
         verifyRecoveryAudienceBounds();
