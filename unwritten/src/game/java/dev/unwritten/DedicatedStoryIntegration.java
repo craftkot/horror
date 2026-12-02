@@ -918,7 +918,9 @@ final class DedicatedStoryIntegration {
             var origin=fixture(server.overworld());
             position(current.player(),origin,37f,-11f);
             var expected=anchor(current.player());
-            enter(travel,current.player(),"help",storyLevel(server,"help"));
+            var help=storyLevel(server,"help");
+            help.getChunk(0,0);
+            enter(travel,current.player(),"help",help);
             var dead=current.player();
             forceDeath(dead,"Disconnect-during-recovery player");
             var respawn=server.getPlayerList().respawn(dead,false,Entity.RemovalReason.KILLED);
