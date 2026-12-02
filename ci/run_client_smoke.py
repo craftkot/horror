@@ -649,7 +649,7 @@ def leaf_edge_fixture_safe_origin(x,y,z,anchor_x,anchor_z,reserved_blocks=()):
         return None
     # Keep the latest sampled canopy column whenever possible. If its fixture writes
     # would overlap the physical beacon, try only one-block neighbours in the same chunk.
-    offsets=((0,0),(1,0),(0,1),(-1,0),(0,-1))
+    offsets=((0,0),(-1,0),(0,1),(1,0),(0,-1))
     for offset_x,offset_z in offsets:
         candidate_x=x+offset_x
         candidate_z=z+offset_z
@@ -1018,7 +1018,7 @@ def verify_canopy_fixture_beacon_reservation_profile():
         raise RuntimeError("BLACK FREQUENCY fixture selector must retain the latest active-anchor sample")
     safe_origin=leaf_edge_fixture_safe_origin(-11,67,8,-12,4,{reserved_beacon})
     touched=leaf_edge_fixture_touched_positions(*safe_origin,-12,4) if safe_origin else None
-    if safe_origin!=(-10,67,8) or touched is None or reserved_beacon in touched:
+    if safe_origin!=(-12,67,8) or touched is None or reserved_beacon in touched:
         raise RuntimeError("BLACK FREQUENCY leaf-edge fixture must avoid the physical recovery beacon")
     print("CANOPY_FIXTURE_BEACON_RESERVATION_PROFILE_VERIFIED latestSamplePreserved=true oneBlockSameChunkFallback=true reservedBeaconUntouched=true",flush=True)
 
