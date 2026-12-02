@@ -63,6 +63,8 @@ public final class RiftController {
     private static final double GRAVITY_SINK_VERTICAL_VELOCITY_CAP=.55D;
     private static final double GRAVITY_LIFT_BASE_DRIFT=.035D;
     private static final double GRAVITY_LIFT_CROSS_SHEAR_SCALE=.008D;
+    // Sink pockets get a weaker counter-current so descent is not purely vertical.
+    private static final double GRAVITY_SINK_CROSS_SHEAR_SCALE=.012D;
     // The legacy dark-purple formatting code is magenta; use the actual deep-violet brand color.
     private static final int RECOVERY_UI_VIOLET_RGB=0x5714C7;
     private static final boolean CI_TEST = Boolean.getBoolean("blackfrequency.ciTestMode");
@@ -637,6 +639,14 @@ public final class RiftController {
             *GRAVITY_LIFT_CROSS_SHEAR_SCALE;
     }
 
+    /** Reverse the lift cross-current inside sink pockets without adding trigonometric work. */
+    private static double gravityAnomalySinkCrossShear(double zone) {
+        if(!Double.isFinite(zone)) return 0.0D;
+        double boundedZone=Math.max(-1.0D,Math.min(1.0D,zone));
+        return Math.max(0.0D,-boundedZone-GRAVITY_SINK_ZONE_THRESHOLD)
+            *GRAVITY_SINK_CROSS_SHEAR_SCALE;
+    }
+
     private static long gravityAnomalyLatticeHash(int cellX,int cellZ,long worldSeed) {
         long value=(((long)cellX)<<32)^(cellZ&0xffffffffL)^worldSeed^0xD1B54A32D192ED03L;
         value=(value^(value>>>30))*0xBF58476D1CE4E5B9L;
@@ -883,10 +893,25 @@ public final class RiftController {
             && gravityAnomalyCrossShear(Double.POSITIVE_INFINITY)==0.0D
             && gravityAnomalyCrossShear(1.0D)<=.00464D+1.0E-12D
             && GRAVITY_LIFT_BASE_DRIFT+shearAtPeak<.04D;
-        if(!(bounded && deterministic && pockets && drifting && invalidRejected && shearProfile))
+        double sinkShearAtThreshold=gravityAnomalySinkCrossShear(-GRAVITY_SINK_ZONE_THRESHOLD);
+        double sinkShearAtMidpoint=gravityAnomalySinkCrossShear(-.84D);
+        double sinkShearAtPeak=gravityAnomalySinkCrossShear(-1.0D);
+        boolean sinkShearProfile=sinkShearAtThreshold==0.0D
+            && Math.abs(sinkShearAtMidpoint-.00192D)<1.0E-12D
+            && Math.abs(sinkShearAtPeak-.00384D)<1.0E-12D
+            && sinkShearAtMidpoint>sinkShearAtThreshold && sinkShearAtPeak>sinkShearAtMidpoint
+            && gravityAnomalySinkCrossShear(-2.0D)==sinkShearAtPeak
+            && gravityAnomalySinkCrossShear(0.0D)==0.0D
+            && gravityAnomalySinkCrossShear(1.0D)==0.0D
+            && gravityAnomalySinkCrossShear(Double.NaN)==0.0D
+            && gravityAnomalySinkCrossShear(Double.NEGATIVE_INFINITY)==0.0D
+            && gravityAnomalySinkCrossShear(1.0D)<=.00384D+1.0E-12D
+            && GRAVITY_LIFT_BASE_DRIFT+sinkShearAtPeak<.04D;
+        if(!(bounded && deterministic && pockets && drifting && invalidRejected && shearProfile && sinkShearProfile))
             throw new IllegalStateException("CI gravity anomaly field regression");
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_FIELD_TURBULENCE_VERIFIED baseWeight=1.0 crossAmplitude=0.12 bounded=true deterministic=true liftPocket=true sinkPocket=true timeDrift=true invalidRejected=true");
         LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.42 max=0.00464 maxCombinedDrift=0.03964 monotonic=true bounded=true deterministic=true invalidRejected=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST ANOMALY_SINK_CROSS_SHEAR_PROFILE_VERIFIED threshold=0.68 max=0.00384 maxCombinedDrift=0.03884 monotonic=true bounded=true deterministic=true invalidRejected=true");
 
         double[] coordinates={-48.0D,-24.0D,0.0D,24.0D,48.0D};
         int[] ticks={86,240,1200,6000};
@@ -1386,6 +1411,9 @@ public final class RiftController {
                 :!(lastVelocityY<firstVelocityY && lastActivation>=.45D
                     && lastActivation-firstActivation>=.25D))
                 throw new IllegalStateException("CI actual ServerPlayer trajectory did not cross the gravity ramp");
+            if(!lift && maximumHorizontalVelocity<=1.0E-6D)
+                throw new IllegalStateException("CI sink anomaly lost its bounded cross-current");
+            if(!lift) LOGGER.info("BLACK_FREQUENCY_TEST GRAVITY_ZONE_SINK_CROSS_CURRENT_VERIFIED nonZero=true bounded=true loadedChunksOnly=true");
             LOGGER.info("BLACK_FREQUENCY_TEST GRAVITY_ZONE_SERVER_PLAYER_TRAJECTORY_MODE_VERIFIED mode={} steps={} startTick={} firstActivation={} lastActivation={} maxActivationStep={} firstVelocityY={} finalVelocityY={} terminalVelocityNoopSteps={} maxHorizontalVelocity={} maxVerticalVelocity={} horizontalCap={} verticalCap={} loadedChunksOnly=true",
                 lift?"lift":"sink",CI_GRAVITY_TRAJECTORY_STEPS,startTick,
                 firstActivation,lastActivation,maximumActivationStep,firstVelocityY,lastVelocityY,
@@ -1455,8 +1483,12 @@ public final class RiftController {
             if(activation<=0.0D) return false;
             var v=player.getDeltaMovement();
             double drag=1.0-.06*fade*impulseStrength*activation;
-            player.setDeltaMovement(boundedSinkDrag(v.x,drag),
-                boundedSinkVelocity(v.y,-.09*fade*impulseStrength*activation),boundedSinkDrag(v.z,drag));
+            double sinkShear=gravityAnomalySinkCrossShear(zone);
+            double driftScale=fade*impulseStrength*activation;
+            double dx=(Math.sin(pz*.14+s.finaleTicks*.022)*GRAVITY_LIFT_BASE_DRIFT-sinkShear)*driftScale;
+            double dz=(Math.cos(px*.13-s.finaleTicks*.018)*GRAVITY_LIFT_BASE_DRIFT+sinkShear)*driftScale;
+            player.setDeltaMovement(boundedAnomalyVelocity(v.x,dx),
+                boundedSinkVelocity(v.y,-.09*driftScale),boundedAnomalyVelocity(v.z,dz));
             player.hurtMarked=true;
             return true;
         }

@@ -7475,7 +7475,7 @@ def capture_test_world():
                     or "isLiftedCanopyAccent(leafTopAccent,GROUND_CANOPY_ACCENT_SKIPPED_PLANTS[i]);" not in camera_source
                     or "private static boolean isLiftedCanopyAccent(boolean leafTopAccent,int skippedPlants)" not in camera_source
                     or "return leafTopAccent || skippedPlants>0;" not in camera_source
-                    or "String source=GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i]?\"adjacent\":\"surface\";" not in camera_source
+                    or 'String source=GROUND_CANOPY_ACCENT_ADJACENT_PLANT[i]?"adjacent":"surface";' not in camera_source
                     or "source={} loadedOnly=true radius=48 clientOnly=true" not in camera_source
                     or "return underCanopyAccent ? GROUND_CANOPY_ACCENT_UNDER_CANOPY_DUST" not in camera_source
                     or ": liftedAccent ? GROUND_CANOPY_ACCENT_LIFTED_DUST : GROUND_CANOPY_ACCENT_DUST;" not in camera_source
@@ -7487,7 +7487,7 @@ def capture_test_world():
                     or "private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera," not in camera_source
                     or "net.minecraft.world.level.ClipContext.Block.OUTLINE" not in camera_source
                     or not re.search(
-                        r"if\\s*\\(\\s*shouldTryCanopyAccentVisibilityFallback\\(\\s*leafTopAccent\\s*,\\s*safeCamera\\s*,\\s*cameraAboveAccent\\s*,\\s*cameraOccluded\\s*\\)\\s*\\)",
+                        r"if\s*\(\s*shouldTryCanopyAccentVisibilityFallback\(\s*leafTopAccent\s*,\s*safeCamera\s*,\s*cameraAboveAccent\s*,\s*cameraOccluded\s*\)\s*\)",
                         camera_source)
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=true;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=false;" not in camera_source
