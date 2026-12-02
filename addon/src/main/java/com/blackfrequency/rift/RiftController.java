@@ -1121,10 +1121,14 @@ public final class RiftController {
         long worldSeed=level.getSeed();
         int trajectoryCandidatesChecked=0;
         int liftTrajectoryStart=-1,sinkTrajectoryStart=-1;
+        double bestSinkCrossCurrent=Double.NEGATIVE_INFINITY;
         boolean trajectoryPositionFound=false;
-        // Seeded turbulence can leave one column without both eight-tick ramps.
-        // Search a small deterministic grid inside the same loaded chunk; never request a neighboring chunk.
-        for(int offsetX=4;offsetX<=12 && !trajectoryPositionFound;offsetX+=4) {
+        double testY=Math.max(level.getMinBuildHeight()+2.0D,
+            Math.min(level.getMaxBuildHeight()-3.0D,level.getSeaLevel()+10.0D));
+        // Seeded turbulence can leave a valid but nearly motionless sink ramp in the first column.
+        // Score all nine positions in the player's already-loaded chunk and retain the strongest
+        // real-impulse-equivalent cross-current; never request a neighboring chunk.
+        for(int offsetX=4;offsetX<=12;offsetX+=4) {
             for(int offsetZ=4;offsetZ<=12;offsetZ+=4) {
                 double candidateX=(((long)loadedChunkX)<<4)+offsetX+.5D;
                 double candidateZ=(((long)loadedChunkZ)<<4)+offsetZ+.5D;
@@ -1143,20 +1147,28 @@ public final class RiftController {
                     fieldSamples[tick]=gravityAnomalyField(candidateX,candidateZ,tick,worldSeed);
                 int candidateLiftStart=findGravityActivationTrajectoryStart(fieldSamples,true);
                 int candidateSinkStart=findGravityActivationTrajectoryStart(fieldSamples,false);
-                if(candidateLiftStart>=0 && candidateSinkStart>=0) {
+                if(candidateLiftStart<0 || candidateSinkStart<0) continue;
+                double candidateSinkCrossCurrent=gravitySinkTrajectoryMaxHorizontalVelocity(
+                    candidateX,candidateZ,probe.x,probe.z,testY,level.getSeaLevel(),
+                    fieldSamples,candidateSinkStart);
+                if(!Double.isFinite(candidateSinkCrossCurrent)) continue;
+                if(!trajectoryPositionFound || candidateSinkCrossCurrent>bestSinkCrossCurrent) {
                     testX=candidateX;
                     testZ=candidateZ;
                     liftTrajectoryStart=candidateLiftStart;
                     sinkTrajectoryStart=candidateSinkStart;
+                    bestSinkCrossCurrent=candidateSinkCrossCurrent;
                     trajectoryPositionFound=true;
-                    break;
                 }
             }
         }
-        if(!trajectoryPositionFound)
-            throw new IllegalStateException("CI could not find bounded lift/sink trajectories in the already-loaded chunk");
-        LOGGER.info("BLACK_FREQUENCY_TEST GRAVITY_TRAJECTORY_PROBE_POSITION_VERIFIED candidatesChecked={} x={} z={} chunkX={} chunkZ={} sameLoadedChunk=true playerBoxInsideChunk=true noChunkLoad=true",
-            trajectoryCandidatesChecked,testX,testZ,loadedChunkX,loadedChunkZ);
+        if(!trajectoryPositionFound || bestSinkCrossCurrent<.006D)
+            throw new IllegalStateException("CI could not find a visible bounded sink cross-current in the already-loaded chunk");
+        // The last candidate overwrote the shared sample array; restore the selected path.
+        for(int tick=0;tick<fieldSamples.length;tick++)
+            fieldSamples[tick]=gravityAnomalyField(testX,testZ,tick,worldSeed);
+        LOGGER.info("BLACK_FREQUENCY_TEST GRAVITY_TRAJECTORY_PROBE_POSITION_VERIFIED candidatesChecked={} x={} z={} sinkCrossCurrentScore={} chunkX={} chunkZ={} sameLoadedChunk=true playerBoxInsideChunk=true noChunkLoad=true",
+            trajectoryCandidatesChecked,testX,testZ,bestSinkCrossCurrent,loadedChunkX,loadedChunkZ);
         for(int tick=0;tick<CI_GRAVITY_TRAJECTORY_SEARCH_TICKS && (nearLiftTick<0 || fullLiftTick<0
                 || nearSinkTick<0 || fullSinkTick<0);tick++) {
             double zone=fieldSamples[tick];
@@ -1184,8 +1196,6 @@ public final class RiftController {
         int probeTicks=fullLiftTick;
         double probeZone=fullLiftZone;
         probe.finaleTicks=probeTicks;
-        double testY=Math.max(level.getMinBuildHeight()+2.0D,
-            Math.min(level.getMaxBuildHeight()-3.0D,level.getSeaLevel()+10.0D));
         var mount=net.minecraft.world.entity.EntityType.PIG.create(level);
         if(mount==null)
             throw new IllegalStateException("CI could not create passenger probe mount");
@@ -1288,6 +1298,43 @@ public final class RiftController {
     }
 
     /** Find a short, bounded activation ramp in the real time-varying field at the probe position. */
+    /**
+     * Score the exact eight-tick sink horizontal path without moving an entity.
+     * This is CI probe selection only; it mirrors the live sink drag and impulse
+     * so random world seeds cannot make the test pick a valid but invisible ramp.
+     */
+    private static double gravitySinkTrajectoryMaxHorizontalVelocity(
+            double x,double z,double anchorX,double anchorZ,double playerY,double seaLevel,
+            double[] fieldSamples,int startTick) {
+        if(fieldSamples==null || startTick<0
+            || startTick+CI_GRAVITY_TRAJECTORY_STEPS>fieldSamples.length
+            || !Double.isFinite(x) || !Double.isFinite(z)
+            || !Double.isFinite(anchorX) || !Double.isFinite(anchorZ)
+            || !Double.isFinite(playerY) || !Double.isFinite(seaLevel)) return 0.0D;
+        double ax=x-anchorX,ay=playerY-seaLevel,az=z-anchorZ;
+        double fade=gravityAnomalyRadialFade(ax*ax+ay*ay+az*az);
+        if(!Double.isFinite(fade) || fade<=0.0D) return 0.0D;
+        double movementX=0.0D,movementZ=0.0D,maximumHorizontalVelocity=0.0D;
+        for(int step=0;step<CI_GRAVITY_TRAJECTORY_STEPS;step++) {
+            int tick=startTick+step;
+            double zone=fieldSamples[tick];
+            double activation=gravityAnomalyZoneActivation(-zone,GRAVITY_SINK_ZONE_THRESHOLD);
+            if(!Double.isFinite(zone) || zone>=-GRAVITY_SINK_ZONE_THRESHOLD
+                || !Double.isFinite(activation) || activation<=0.0D) return 0.0D;
+            double driftScale=fade*activation;
+            double drag=1.0D-.06D*driftScale;
+            double sinkShear=gravityAnomalySinkCrossShear(zone);
+            double impulseX=-Math.sin(z*.14D+tick*.022D)*sinkShear*driftScale;
+            double impulseZ=Math.cos(x*.13D-tick*.018D)*sinkShear*driftScale;
+            movementX=boundedAnomalyVelocity(boundedSinkDrag(movementX,drag),impulseX);
+            movementZ=boundedAnomalyVelocity(boundedSinkDrag(movementZ,drag),impulseZ);
+            if(!Double.isFinite(movementX) || !Double.isFinite(movementZ)) return 0.0D;
+            maximumHorizontalVelocity=Math.max(maximumHorizontalVelocity,
+                Math.max(Math.abs(movementX),Math.abs(movementZ)));
+        }
+        return maximumHorizontalVelocity;
+    }
+
     private static int findGravityActivationTrajectoryStart(double[] fieldSamples,boolean lift) {
         if(fieldSamples==null || fieldSamples.length<CI_GRAVITY_TRAJECTORY_STEPS) return -1;
         double threshold=lift?GRAVITY_LIFT_ZONE_THRESHOLD:GRAVITY_SINK_ZONE_THRESHOLD;
