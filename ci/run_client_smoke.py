@@ -32,7 +32,7 @@ FISSURE_TARGET_MIN_HORIZONTAL_DISTANCE=4.0
 FISSURE_TARGET_MAX_HORIZONTAL_DISTANCE=12.0
 FISSURE_TARGET_MAX_VIEW_SCORE_DEGREES=30.0
 LEAF_EDGE_CAMERA_HORIZONTAL_OFFSET=4.0
-LEAF_EDGE_CAMERA_VERTICAL_LIFT=4.0
+LEAF_EDGE_CAMERA_VERTICAL_LIFT=0.0
 LEAF_EDGE_CAMERA_EYE_HEIGHT=1.62
 LEAF_EDGE_CAMERA_TARGET_HEIGHT=0.5
 
@@ -659,8 +659,8 @@ def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
     values=(x,y,z,anchor_x,anchor_z)
     if any(type(value) is not int or value<-(1<<31) or value>(1<<31)-1 for value in values):
         return None
-    # Lift the spectator camera above the canopy while keeping its eye inside the
-    # ground mesh's 64-block 3D envelope and its refresh teleport below build height.
+    # Put the spectator camera just below the leaf plane so the under-canopy
+    # fallback is exercised from the same loaded chunk and bounded mesh envelope.
     if y < -63 or y > 313 or x==-(1<<31) or z==-(1<<31):
         return None
     candidate_dx=x-anchor_x
@@ -945,14 +945,14 @@ def verify_leaf_edge_fixture_command_profile():
         safe_origin[0],safe_origin[1],safe_origin[2],512,512)
         if safe_origin is not None else None)
     upper_bound_positions=leaf_edge_fixture_positions(514,313,511,512,512)
-    if (upper_bound_positions is None or upper_bound_positions[3][1]!=317.0
+    if (upper_bound_positions is None or upper_bound_positions[3][1]!=313.0
             or leaf_edge_fixture_positions(514,314,511,512,512) is not None):
         raise RuntimeError("BLACK FREQUENCY elevated canopy camera build-height boundary regression")
     if (safe_origin!=(514,74,511) or safe_positions is None
             or safe_positions[0]!=(515,75,510)
             or safe_positions[1]!=(515,75,511)
             or safe_positions[2]!=(514,75,510)
-            or safe_positions[3]!=(518.5,78.0,507.5,45.0)
+            or safe_positions[3]!=(518.5,74.0,507.5,45.0)
             or (math.floor(safe_positions[3][0])>>4)!=(safe_origin[0]>>4)
             or (math.floor(safe_positions[3][2])>>4)!=(safe_origin[2]>>4)
             or any((target[0]>>4)!=(safe_origin[0]>>4)
@@ -993,10 +993,12 @@ def verify_leaf_edge_fixture_command_profile():
     if (fixture_pose is None or safe_pad_pose is None or expected_pitch is None
             or not math.isclose(sample_camera_delta_x,5.0,rel_tol=0.0,abs_tol=1.0E-9)
             or not math.isclose(sample_camera_delta_z,-5.0,rel_tol=0.0,abs_tol=1.0E-9)
+            or not math.isclose(LEAF_EDGE_CAMERA_VERTICAL_LIFT,0.0,rel_tol=0.0,abs_tol=1.0E-9)
+            or not math.isclose(expected_vertical,1.12,rel_tol=0.0,abs_tol=1.0E-9)
             or not math.isclose(math.tan(math.radians(expected_pitch))*expected_horizontal,
                                 expected_vertical,rel_tol=0.0,abs_tol=1.0E-9)
             or leaf_edge_camera_pose_expectation((519.5,77.0,515.5)) is not None
-            or not all(math.isclose(fixture_pose[i],(518.5,79.62,522.5,135.0,expected_pitch)[i],
+            or not all(math.isclose(fixture_pose[i],(518.5,75.62,522.5,135.0,expected_pitch)[i],
                                     rel_tol=0.0,abs_tol=1.0E-6) for i in range(5))
             or not all(math.isclose(safe_pad_pose[i],(519.5,78.62,515.5,135.0,expected_pitch)[i],
                                     rel_tol=0.0,abs_tol=1.0E-6) for i in range(5))
@@ -1008,7 +1010,7 @@ def verify_leaf_edge_fixture_command_profile():
                 wrong_delta_match,514,511,sample_camera,512,512)):
         raise RuntimeError("BLACK FREQUENCY spectator return/sample-relative leaf-edge marker regression")
     if (primary!=(515,75,519) or first_fallback!=(515,75,518)
-            or alternate!=(514,75,519) or camera!=(518.5,78.0,522.5,135.0)
+            or alternate!=(514,75,519) or camera!=(518.5,74.0,522.5,135.0)
             or leaf_edge_fixture_positions(520,74,518,512,512) is None
             or leaf_edge_fixture_positions(514,74,520,512,512) is None
             or leaf_edge_fixture_positions(514,314,518,512,512) is not None
@@ -1033,7 +1035,7 @@ def verify_leaf_edge_fixture_command_profile():
     refresh_commands=leaf_edge_fixture_camera_refresh_commands(camera)
     if (refresh_commands is None or len(refresh_commands)!=2
             or any(len(command)>MAX_ISOLATED_CHAT_COMMAND_LENGTH for command in refresh_commands)
-            or "80.0" not in refresh_commands[0] or "78.0" not in refresh_commands[1]
+            or "76.0" not in refresh_commands[0] or "74.0" not in refresh_commands[1]
             or "135.0" not in refresh_commands[0] or "135.0" not in refresh_commands[1]
             or any(not math.isclose(float(command.split()[-1]),expected_pitch,
                                     rel_tol=0.0,abs_tol=1.0E-4) for command in refresh_commands)):
@@ -7677,7 +7679,7 @@ def capture_test_world():
             )
             if lifted_canopy_particle_emitted:
                 if not canopy_fallback_coverage_valid(
-                        fallback_profile,horizontal_edge_verified,vertical_edge_verified):
+                        fallback_profile,horizontal_edge_verified,vertical_edge_verified,under_canopy_fixture_verified):
                     print("WORLD_CAPTURE_FAIL: canopy fixture did not exercise a safe fallback required by its profile",
                           {"profile":fallback_profile,"horizontal":horizontal_edge_verified,
                            "vertical":vertical_edge_verified},flush=True)
