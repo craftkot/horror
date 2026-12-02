@@ -879,6 +879,7 @@ final class DedicatedStoryIntegration {
             var dead=current.player();
             forceDeath(dead,"Disconnect-during-recovery player");
             var respawn=server.getPlayerList().respawn(dead,false,Entity.RemovalReason.KILLED);
+            var playerId=respawn.getUUID();
             current=new Connected(respawn,current.connection());
             check(respawn!=dead&&respawn.isAlive(),"death reconnect fixture must create a live replacement");
             check(state.apply(respawn).history().returnRecoveryPending(),
@@ -887,7 +888,7 @@ final class DedicatedStoryIntegration {
                 "origin anchor must remain while recovery is pending");
             disconnectNow(server,current);
             current=null;
-            var stored=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),profile.getId(),1L);
+            var stored=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),playerId,1L);
             check(stored.history().returnRecoveryPending(),"logout must leave recovery intent on disk");
             check(stored.history().returnAnchor().filter(expected::equals).isPresent(),
                 "logout must leave the exact origin on disk");
