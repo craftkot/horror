@@ -100,15 +100,18 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
         raise RuntimeError("Social presentation changed real server membership")
     print("UNWRITTEN_CLIENT_SOCIAL_OK: two clients, shared identity, private projection and cleanup", flush=True)
 
-    def wait_log_line(path, predicate, seconds=60):
+    def wait_log_line(path, predicate, seconds=60, after_offset=0):
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             if path.exists():
-                for line in reversed(path.read_text(errors="replace").splitlines()):
+                with path.open("r", errors="replace") as log_file:
+                    log_file.seek(after_offset)
+                    lines = log_file.readlines()
+                for line in reversed(lines):
                     if predicate(line):
                         return line
             time.sleep(0.25)
-        raise RuntimeError(f"Missing server event in {path} after {seconds}s")
+        raise RuntimeError(f"Missing new server event in {path} after offset {after_offset} within {seconds}s")
 
     def parse_xyz(line):
         match = re.search(r"x=([-+0-9.eE]+) y=([-+0-9.eE]+) z=([-+0-9.eE]+)", line)
@@ -146,17 +149,26 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
     execute("effect give UnwrittenCI2 minecraft:resistance 180 4 true")
     # Night Vision is for recording clarity, not part of the encounter's mechanics.
-    execute("effect give UnwrittenCI minecraft:night_vision 180 0 true")
-    execute("effect give UnwrittenCI2 minecraft:night_vision 180 0 true")
+    # Minecraft effect durations are ticks: 1800 = 90 seconds, enough for the full scene.
+    execute("effect give UnwrittenCI minecraft:night_vision 1800 0 true")
+    execute("effect give UnwrittenCI2 minecraft:night_vision 1800 0 true")
     require("tp UnwrittenCI 112.5 201 96.5 -90 0", "Teleported")
     require("tp UnwrittenCI2 84.5 201 96.5 -90 0", "Teleported")
 
     # The real partner stays elsewhere in the chamber. The synthetic friend will borrow their skin.
+    # Ignore all earlier social-test events in the same server log. Only use events
+    # generated after this cinematic starts, otherwise the camera can aim at a stale mimic.
+    cinematic_log_offset = server_log.stat().st_size if server_log.exists() else 0
     print("UNWRITTEN_CINEMATIC_RECORDING_START", flush=True)
     time.sleep(2)
     require("unwritten_ci_social_join UnwrittenCI", "UNWRITTEN_CI_SOCIAL_JOIN")
 
-    mimic_start = wait_log_line(server_log, lambda line: "UNWRITTEN_CINEMATIC_MIMIC_START" in line, 45)
+    mimic_start = wait_log_line(
+        server_log,
+        lambda line: "UNWRITTEN_CINEMATIC_MIMIC_START" in line and "viewer=UnwrittenCI" in line,
+        45,
+        cinematic_log_offset,
+    )
     mimic_start_pos = parse_xyz(mimic_start)
     start_yaw = aim_at(112.5, 96.5, mimic_start_pos[0], mimic_start_pos[2])
     require(f"tp UnwrittenCI 112.5 201 96.5 {start_yaw:.2f} 0", "Teleported")
@@ -169,6 +181,7 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
             server_log,
             lambda line: "UNWRITTEN_CINEMATIC_MIMIC_PHASE" in line and "phase=MIRROR" in line,
             25,
+            cinematic_log_offset,
         )
     mirror_pos = parse_xyz(mimic_mirror)
     mirror_yaw = aim_at(112.5, 96.5, mirror_pos[0], mirror_pos[2])
@@ -178,8 +191,9 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     # After the mirrored friend has watched and copied the player, the actual Stalker takes its place.
     chase_line = wait_log_line(
         server_log,
-        lambda line: "UNWRITTEN_CINEMATIC_CHASE_START" in line,
+        lambda line: "UNWRITTEN_CINEMATIC_CHASE_START" in line and "viewer=UnwrittenCI" in line,
         50,
+        cinematic_log_offset,
     )
     chase_pos = parse_xyz(chase_line)
     execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
