@@ -353,6 +353,9 @@ public final class RiftController {
     // Bound the total snapshot payload retained from one damaged SavedData record.
     // This is a conservative estimate; the NBT parser has already materialized its input.
     private static final long MAX_SNAPSHOT_RETAINED_ESTIMATE_BYTES=64L*1024L*1024L;
+    // Avoid reserving a full 95k-entry hash table for malformed or mostly-invalid saves.
+    // The set grows only as validated snapshot positions are encountered during load.
+    private static final int SNAPSHOT_POSITION_DEDUP_INITIAL_CAPACITY=8192;
     // Only disposable CI worlds can stop after a small fracture to test
     // recovery when fewer than 160 blocks were damaged.
     private static final int EFFECTIVE_MAX_EDITS = CI_TEST
@@ -391,6 +394,33 @@ public final class RiftController {
     // Bound the copied queue when loading damaged NBT to avoid unbounded growth.
     private static int boundedSnapshotCount(int value) {
         return Math.max(0,Math.min(MAX_EDITS,value));
+    }
+
+    private static int snapshotPositionDedupInitialCapacity(int snapshotCount) {
+        return Math.min(boundedSnapshotCount(snapshotCount),SNAPSHOT_POSITION_DEDUP_INITIAL_CAPACITY);
+    }
+
+    /** Allocate duplicate-position storage only after the first validated snapshot is found. */
+    private static final class SnapshotPositionDeduplicator {
+        private final int initialCapacity;
+        private LongOpenHashSet positions;
+
+        SnapshotPositionDeduplicator(int snapshotCount) {
+            initialCapacity=snapshotPositionDedupInitialCapacity(snapshotCount);
+        }
+
+        boolean add(long packedPosition) {
+            if(positions==null) positions=new LongOpenHashSet(initialCapacity);
+            return positions.add(packedPosition);
+        }
+
+        boolean isAllocated() {
+            return positions!=null;
+        }
+
+        int initialCapacity() {
+            return initialCapacity;
+        }
     }
 
     /** Count snapshot-list entries that exceed the retained recovery queue cap. */
@@ -2030,7 +2060,7 @@ public final class RiftController {
             // A fractured block is recorded once. Keep the oldest valid record for a
             // position and quarantine later duplicates so conflicting NBT cannot make
             // recovery depend on cursor order after a damaged save or interrupted write.
-            var seenSnapshotPositions=new it.unimi.dsi.fastutil.longs.LongOpenHashSet(snapshotCount);
+            var seenSnapshotPositions=new SnapshotPositionDeduplicator(snapshotCount);
             for(int i=0;i<snapshotCount;i++) {
                 CompoundTag entry=saved.getCompound(i);
                 long candidateEstimate=boundedSnapshotPayloadEstimate(entry);
@@ -5457,6 +5487,20 @@ public final class RiftController {
 
     private static void verifyDuplicateRecoverySnapshotQuarantine() {
         BlockPos duplicatePos=new BlockPos(4,64,5);
+        SnapshotPositionDeduplicator allocationProbe=new SnapshotPositionDeduplicator(MAX_EDITS);
+        boolean startsUnallocated=!allocationProbe.isAllocated();
+        boolean firstPositionAccepted=allocationProbe.add(duplicatePos.asLong());
+        boolean allocatedOnFirstValidPosition=allocationProbe.isAllocated();
+        boolean duplicatePositionRejected=!allocationProbe.add(duplicatePos.asLong());
+        boolean boundedInitialCapacity=snapshotPositionDedupInitialCapacity(-1)==0
+            && snapshotPositionDedupInitialCapacity(0)==0
+            && snapshotPositionDedupInitialCapacity(1)==1
+            && snapshotPositionDedupInitialCapacity(SNAPSHOT_POSITION_DEDUP_INITIAL_CAPACITY)
+                ==SNAPSHOT_POSITION_DEDUP_INITIAL_CAPACITY
+            && snapshotPositionDedupInitialCapacity(MAX_EDITS)==SNAPSHOT_POSITION_DEDUP_INITIAL_CAPACITY
+            && allocationProbe.initialCapacity()==SNAPSHOT_POSITION_DEDUP_INITIAL_CAPACITY;
+        boolean dedupAllocationProfile=startsUnallocated && firstPositionAccepted
+            && allocatedOnFirstValidPosition && duplicatePositionRejected && boundedInitialCapacity;
         ListTag snapshots=new ListTag();
         CompoundTag first=new CompoundTag();
         first.putLong("pos",duplicatePos.asLong());
@@ -5490,9 +5534,10 @@ public final class RiftController {
             roundTrip.retainedSnapshotEstimateBytes==boundedSnapshotPayloadEstimate(first);
         if(!(oldestRecordKept && duplicatePayloadQuarantined && cursorPreserved
             && activeRecoveryPreserved && retainedBudgetCountsOnlyTrustedPayload
-            && loaded.isDirty() && roundTrip.isDirty()))
+            && dedupAllocationProfile && loaded.isDirty() && roundTrip.isDirty()))
             throw new IllegalStateException("CI duplicate recovery snapshot position quarantine regression");
         LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_DUPLICATE_SNAPSHOT_POSITION_QUARANTINE_VERIFIED entries=2 retained=1 quarantined=1 oldestWins=true cursorPreserved=true budgetSafe=true roundTrip=true");
+        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_DEDUP_ALLOCATION_VERIFIED initialCapacity=8192 lazy=true firstValidAllocates=true duplicateRejected=true bounded=true");
     }
 
     private static void verifyCompletedRecoveryStateQuarantine() {
