@@ -63,7 +63,7 @@ tasks.named('test') { enabled = false }
     def task = tasks.register("run" + testName, JavaExec) {
         dependsOn tasks.named('testClasses')
         classpath = sourceSets.test.runtimeClasspath
-        mainClass = 'dev.unwritten.' + testName
+        mainClass = testName == 'EssentialFriendBridgeTest' ? 'dev.unwritten.client.' + testName : 'dev.unwritten.' + testName
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     }
     tasks.named('check') { dependsOn task }
