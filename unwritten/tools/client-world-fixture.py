@@ -1,4 +1,5 @@
 """Drive only the isolated localhost CI server. No external accounts or servers."""
+from pathlib import Path
 import re
 import socket
 import struct
@@ -59,4 +60,39 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
         raise RuntimeError("Stalker summon failed")
     if "UNWRITTEN_REAL_COOP_OK" not in execute("unwritten_ci_real_coop UnwrittenCI"):
         raise RuntimeError("Real two-client co-op sequence did not start")
+    client1 = Path("/tmp/unwritten-world-client1.log")
+    client2 = Path("/tmp/unwritten-world-client2.log")
+    def wait_marker(path, marker, seconds=60):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if path.exists() and marker in path.read_text(errors="replace"):
+                return
+            time.sleep(0.5)
+        raise RuntimeError(f"Missing client evidence: {marker} in {path}")
+    def require(command, marker):
+        if marker not in execute(command):
+            raise RuntimeError(f"Missing server evidence: {marker}")
+    wait_marker(client1, "UNWRITTEN_CLIENT_WORLD_OK")
+    wait_marker(client2, "UNWRITTEN_CLIENT_WORLD_OK")
+    wait_marker(client1, "UNWRITTEN_COOP_CLIENT_OK: received personalized cue event.unwritten.coop.footsteps")
+    wait_marker(client2, "UNWRITTEN_COOP_CLIENT_OK: received personalized cue event.unwritten.coop.breath")
+    require("unwritten_ci_social_join UnwrittenCI", "UNWRITTEN_CI_SOCIAL_JOIN")
+    wait_marker(client1, "UNWRITTEN_CI_GHOST_OK")
+    require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
+    wait_marker(client1, "UNWRITTEN_CI_GHOST_CLEAN_OK")
+    execute("forceload add 32 -16 47 15")
+    execute("fill 36 200 -6 46 200 6 minecraft:stone")
+    execute("fill 36 201 -6 46 205 6 minecraft:air")
+    require("tp UnwrittenCI2 40.5 201 0.5 0 0", "Teleported")
+    require("unwritten_ci_social_hide UnwrittenCI", "UNWRITTEN_CI_SOCIAL_HIDE")
+    wait_marker(client1, "UNWRITTEN_CI_HIDE_OK")
+    wait_marker(client1, "UNWRITTEN_CI_COPY_OK")
+    require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
+    wait_marker(client1, "UNWRITTEN_CI_HIDE_CLEAN_OK")
+    if "UNWRITTEN_CI_SOCIAL_LEAK" in client2.read_text(errors="replace"):
+        raise RuntimeError("Private social sequence leaked to the second client")
+    online = execute("list")
+    if not re.search(r"\bUnwrittenCI\b", online) or not re.search(r"\bUnwrittenCI2\b", online):
+        raise RuntimeError("Social presentation changed real server membership")
+    print("UNWRITTEN_CLIENT_SOCIAL_OK: two clients, shared identity, private projection and cleanup", flush=True)
     print("UNWRITTEN_CLIENT_FIXTURE_OK", flush=True)

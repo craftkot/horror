@@ -1,6 +1,9 @@
 package dev.unwritten;
 
 import com.mojang.logging.LogUtils;
+import dev.unwritten.client.TabPresentation;
+import java.util.ArrayList;
+import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -22,6 +25,60 @@ final class ClientSmoke {
  private static boolean coopReported;
  private static boolean worldConnectRequested;
  private static int worldConnectTicks;
+ private static UUID ghostId,copyId;
+ private static boolean ghostSeen,ghostCleared,hiddenSeen,copySeen,hideCleared,leakReported;
+ @SubscribeEvent
+ static void socialWorldSmoke(ClientTickEvent.Post event){
+  if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
+  var mc=Minecraft.getInstance();var connection=mc.getConnection();
+  if(mc.level==null||mc.player==null||connection==null)return;
+  var listed=new ArrayList<>(connection.getListedOnlinePlayers());
+  var visible=TabPresentation.filter(listed);
+  var ghost=listed.stream().filter(info->SocialPolicy.isFictionalName(info.getProfile().name())).findFirst().orElse(null);
+  if(mc.player.getGameProfile().name().equals("UnwrittenCI2")){
+   boolean leaked=ghost!=null||visible.size()!=listed.size()
+       ||mc.level.players().stream().anyMatch(p->connection.getPlayerInfo(p.getUUID())!=null
+           &&(SocialPolicy.isFictionalName(p.getGameProfile().name())
+              ||p!=mc.player&&p.getGameProfile().name().equals("UnwrittenCI2")));
+   if(leaked&&!leakReported){leakReported=true;LogUtils.getLogger().error("UNWRITTEN_CI_SOCIAL_LEAK");}
+   return;
+  }
+  var peer=listed.stream().filter(info->info.getProfile().name().equals("UnwrittenCI2")).findFirst().orElse(null);
+  if(peer==null)return;
+  if(!ghostSeen&&ghost!=null){
+   var id=ghost.getProfile().id();
+   var projection=mc.level.players().stream().filter(p->p.getUUID().equals(id)).findFirst().orElse(null);
+   if(projection!=null&&ghost.getSkin().equals(peer.getSkin())){
+    ghostId=id;ghostSeen=true;
+    LogUtils.getLogger().info("UNWRITTEN_CI_GHOST_OK: listed identity, live projection and donor skin");
+   }
+  }
+  if(ghostSeen&&!ghostCleared&&connection.getPlayerInfo(ghostId)==null
+      &&mc.level.players().stream().noneMatch(p->p.getUUID().equals(ghostId))){
+   ghostCleared=true;LogUtils.getLogger().info("UNWRITTEN_CI_GHOST_CLEAN_OK");
+  }
+  if(!ghostCleared)return;
+  boolean peerHidden=visible.stream().noneMatch(info->info.getProfile().id().equals(peer.getProfile().id()));
+  if(peerHidden&&!hiddenSeen){
+   hiddenSeen=true;LogUtils.getLogger().info("UNWRITTEN_CI_HIDE_OK: real profile retained, presentation hidden");
+  }
+  if(hiddenSeen&&peerHidden&&!copySeen){
+   var copy=mc.level.players().stream().filter(p->!p.getUUID().equals(peer.getProfile().id())
+       &&p.getGameProfile().name().equals(peer.getProfile().name())).findFirst().orElse(null);
+   if(copy!=null){
+    var info=connection.getPlayerInfo(copy.getUUID());
+    if(info!=null&&info.getSkin().equals(peer.getSkin())
+        &&listed.stream().noneMatch(row->row.getProfile().id().equals(copy.getUUID()))){
+     copyId=copy.getUUID();copySeen=true;
+     LogUtils.getLogger().info("UNWRITTEN_CI_COPY_OK: unlisted synthetic copy with donor skin");
+    }
+   }
+  }
+  if(copySeen&&!hideCleared&&!peerHidden&&connection.getPlayerInfo(copyId)==null
+      &&mc.level.players().stream().noneMatch(p->p.getUUID().equals(copyId))){
+   hideCleared=true;LogUtils.getLogger().info("UNWRITTEN_CI_HIDE_CLEAN_OK: real row restored, copy removed");
+  }
+ }
  static void rendered(){
   if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
   var mc=Minecraft.getInstance();

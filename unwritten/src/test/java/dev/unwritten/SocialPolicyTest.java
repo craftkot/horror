@@ -3,6 +3,7 @@ import java.util.*;
 public class SocialPolicyTest {
  public static void main(String[] args){
   var r=new Random(1);
+  if(!SocialPolicy.isFictionalName("nUlL")||SocialPolicy.isFictionalName("UnwrittenCI")||SocialPolicy.isFictionalName(null))throw new AssertionError("fictional identity classification");
   for(int i=0;i<100;i++){
    var name=SocialPolicy.choose(List.of("nUlL","NobodyHere"),r).orElseThrow();
    if(name.equalsIgnoreCase("Null")||name.equalsIgnoreCase("NobodyHere")||!name.matches("[A-Za-z0-9_]{1,16}"))throw new AssertionError("name");

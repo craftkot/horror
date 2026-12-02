@@ -69,7 +69,7 @@ public final class UnwrittenMod {
             &&Boolean.getBoolean("unwritten.clientWorldSmokeServer");
         if(storyIntegration||clientWorldSmoke){
             NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
-                DedicatedStoryIntegration.register(event,returns,dimensions,shrineTrials,landmarkLore,epilogue,chases,coop,this::session));
+                DedicatedStoryIntegration.register(event,returns,dimensions,shrineTrials,landmarkLore,epilogue,chases,coop,social,mimics,this::session));
             if(storyIntegration)LogUtils.getLogger().info("Unwritten: dedicated story integration command enabled.");
             if(clientWorldSmoke)LogUtils.getLogger().info("Unwritten: client-world smoke commands enabled.");
         }
@@ -179,6 +179,9 @@ public final class UnwrittenMod {
         memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||presenceSequences.busy(p));
         epilogue.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p)||memoryHaunts.busy(p));
         coop.tick(event.getServer().getPlayerList().getPlayers(),this::coopBlocked);
+        // Only the isolated dev smoke fixture drives encounters explicitly.
+        if(!net.neoforged.fml.loading.FMLEnvironment.isProduction()
+            &&Boolean.getBoolean("unwritten.clientWorldSmokeServer"))return;
         if (ticks % 20 != 0) return;
         var players = event.getServer().getPlayerList().getPlayers();
         var online = new HashSet<UUID>();

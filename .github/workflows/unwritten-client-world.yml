@@ -1,7 +1,7 @@
 name: Unwritten in-world client
 on:
   push:
-    branches: [the-unwritten-26.3, unwritten-world-client]
+    branches: [the-unwritten-26.3, unwritten-world-client, unwritten-social-26.3]
     paths: ['unwritten/**', '.github/workflows/unwritten-client-world.yml']
   workflow_dispatch:
 jobs:
@@ -77,12 +77,13 @@ jobs:
           fixture_pid=$!
           for _ in $(seq 1 600); do
             if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log \
+                && grep -Fq 'UNWRITTEN_CLIENT_SOCIAL_OK' /tmp/unwritten-world-fixture.log \
                 && grep -Fq 'UNWRITTEN_REAL_COOP_OK' /tmp/unwritten-world-server.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client1.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client2.log \
                 && grep -Fq 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-client1.log \
                 && grep -Fq 'UNWRITTEN_COOP_CLIENT_OK' /tmp/unwritten-world-client2.log; then
-              echo 'Two actual Minecraft clients joined the same server, rendered Stalker, and received their distinct co-op cues.'
+              echo 'Two actual clients received distinct co-op cues and verified private social identity, projection, skin and cleanup.'
               exit 0
             fi
             if ! kill -0 "$server_pid" 2>/dev/null || ! kill -0 "$clients_pid" 2>/dev/null; then break; fi

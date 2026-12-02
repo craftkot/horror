@@ -4,6 +4,7 @@ import java.util.random.RandomGenerator;
 public final class SocialPolicy {
  public static final int DURATION=600;
  private static final List<String> NAMES=List.of("Null","Absent_","Player_404","NobodyHere","Unknown_");
+ public static boolean isFictionalName(String name){return name!=null&&NAMES.stream().anyMatch(name::equalsIgnoreCase);}
  public static Optional<String> choose(Collection<String> occupied,RandomGenerator rng){
   var names=new ArrayList<>(NAMES);
   names.removeIf(n->occupied.stream().anyMatch(n::equalsIgnoreCase));

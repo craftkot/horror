@@ -47,7 +47,7 @@ final class DedicatedStoryIntegration {
                                         Function<ServerPlayer,PlayerStateStore.State> state){}
     private static DeathRecoveryFixture pendingDeathRecovery;
     static void register(RegisterCommandsEvent event, DimensionReturnManager returns,
-                         DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, StoryEpilogue epilogue, ChaseEncounter chases, CoopHaunts coop,
+                         DimensionTravelManager travel, ShrineTrials trials, LandmarkLore lore, StoryEpilogue epilogue, ChaseEncounter chases, CoopHaunts coop, SocialAnomalies social, MimicEncounter mimics,
                          Function<ServerPlayer,PlayerStateStore.State> state) {
         event.getDispatcher().register(Commands.literal("unwritten_ci_roundtrip")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
@@ -119,6 +119,35 @@ final class DedicatedStoryIntegration {
                     ctx.getSource().sendSuccess(()->Component.literal(marker),false);
                     return 1;
                 })));
+        // Only the isolated graphical-client test enables these commands.
+        if(Boolean.getBoolean("unwritten.clientWorldSmokeServer")){
+            event.getDispatcher().register(Commands.literal("unwritten_ci_social_join")
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                .then(Commands.argument("viewer",EntityArgument.player()).executes(ctx->{
+                    var viewer=EntityArgument.getPlayer(ctx,"viewer");
+                    check(!social.busy(viewer)&&!mimics.active(viewer),"Social fixture must start clean");
+                    social.join(viewer,ctx.getSource().getServer().getPlayerList().getPlayers());
+                    check(social.busy(viewer),"Synthetic join must start");
+                    ctx.getSource().sendSuccess(()->Component.literal("UNWRITTEN_CI_SOCIAL_JOIN"),false);
+                    return 1;
+                })));
+            event.getDispatcher().register(Commands.literal("unwritten_ci_social_hide")
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                .then(Commands.argument("viewer",EntityArgument.player()).executes(ctx->{
+                    var viewer=EntityArgument.getPlayer(ctx,"viewer");
+                    check(!social.busy(viewer)&&!mimics.active(viewer),"Departure fixture must start clean");
+                    social.hideReal(viewer,ctx.getSource().getServer().getPlayerList().getPlayers());
+                    check(social.busy(viewer),"Distant real departure must start");
+                    ctx.getSource().sendSuccess(()->Component.literal("UNWRITTEN_CI_SOCIAL_HIDE"),false);
+                    return 1;
+                })));
+            event.getDispatcher().register(Commands.literal("unwritten_ci_social_clear")
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS)).executes(ctx->{
+                    mimics.restoreAll();social.restoreAll();chases.clear();
+                    ctx.getSource().sendSuccess(()->Component.literal("UNWRITTEN_CI_SOCIAL_CLEAR"),false);
+                    return 1;
+                }));
+        }
         event.getDispatcher().register(Commands.literal("unwritten_ci_jigsaws_prepare")
             .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
             .executes(ctx -> {
