@@ -114,7 +114,7 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
                 and particle_y<camera_y-.25
                 and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z<=8.5*8.5
                 and search_limit==6
-                and math.isclose(scale,3.0,rel_tol=0.0,abs_tol=1.0E-6)):
+                and math.isclose(scale,4.0,rel_tol=0.0,abs_tol=1.0E-6)):
             return True
     return False
 
@@ -178,9 +178,9 @@ def verify_under_canopy_fixture_marker_profile():
     valid=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
            "x=522 z=513 leafTopY=78.88 leafBlockY=77 particleBlockY=78 particleY=78.24 "
            "cameraY=78.62 cameraDeltaX=-6.0 cameraDeltaZ=5.0 maxSearchBlocks=6 "
-           "palette=under-canopy scale=3.0 loadedOnly=true radius=48 clientOnly=true")
+           "palette=under-canopy scale=4.0 loadedOnly=true radius=48 clientOnly=true")
     wrong_fixture=valid.replace("x=522 z=513","x=523 z=513")
-    wrong_scale=valid.replace("scale=3.0","scale=2.85")
+    wrong_scale=valid.replace("scale=4.0","scale=3.0")
     wrong_leaf_height=valid.replace("leafBlockY=77","leafBlockY=76")
     if (not has_under_canopy_fixture_marker(valid,522,513,77)
             or has_under_canopy_fixture_marker(wrong_fixture,522,513,77)
@@ -233,11 +233,11 @@ def verify_canopy_numeric_marker_profiles():
         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
         "x=514 z=513 leafTopY=79.74 leafBlockY=78 particleBlockY=77 particleY=77.24 "
         "cameraY=79.62 cameraDeltaX=3.0 cameraDeltaZ=4.0 maxSearchBlocks=6 "
-        "palette=under-canopy scale=3.0 loadedOnly=true radius=48 clientOnly=true"
+        "palette=under-canopy scale=4.0 loadedOnly=true radius=48 clientOnly=true"
     )
     invalid_particle_block=valid_runtime.replace("particleBlockY=77","particleBlockY=78")
     invalid_camera_distance=valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=9.0")
-    invalid_scale=valid_runtime.replace("scale=3.0","scale=2.85")
+    invalid_scale=valid_runtime.replace("scale=4.0","scale=3.0")
     if (not canopy_under_canopy_runtime_marker_matches(valid_runtime)
             or canopy_under_canopy_runtime_marker_matches(invalid_particle_block)
             or canopy_under_canopy_runtime_marker_matches(invalid_camera_distance)

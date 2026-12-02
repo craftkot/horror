@@ -989,7 +989,8 @@ public final class RiftClientState {
         private static final Vector3f GROUND_CANOPY_ACCENT_LIFTED_END_COLOR=new Vector3f(.46F,.14F,.82F);
         // Under-canopy motes sit near the ground plane, so give this rare fallback a stronger
         // cached violet transition instead of increasing the shared eight-particle budget.
-        private static final float GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE=3.0F;
+        // Reserve the maximum vanilla dust scale for the rare under-canopy fallback; the particle budget stays fixed.
+        private static final float GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE=4.0F;
         private static final Vector3f GROUND_CANOPY_ACCENT_UNDER_CANOPY_START_COLOR=new Vector3f(.98F,.62F,1.0F);
         private static final Vector3f GROUND_CANOPY_ACCENT_UNDER_CANOPY_END_COLOR=new Vector3f(.58F,.18F,.92F);
         private static final DustColorTransitionOptions GROUND_CANOPY_ACCENT_DUST=
@@ -4775,7 +4776,7 @@ public final class RiftClientState {
                 && GROUND_CANOPY_ACCENT_UNDER_CANOPY_END_COLOR.y>GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.y
                 && GROUND_CANOPY_ACCENT_UNDER_CANOPY_END_COLOR.z>GROUND_CANOPY_ACCENT_LIFTED_END_COLOR.z
                 && GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE>GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_SCALE
-                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE<=3.0F
+                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE<=4.0F
                 && isCanopyAccentTransitionOptionValid(GROUND_CANOPY_ACCENT_UNDER_CANOPY_DUST,
                     GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_SCALE,
                     GROUND_CANOPY_ACCENT_UNDER_CANOPY_START_COLOR,GROUND_CANOPY_ACCENT_UNDER_CANOPY_END_COLOR)
