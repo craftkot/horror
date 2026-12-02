@@ -917,7 +917,9 @@ final class DedicatedStoryIntegration {
                 "origin anchor must remain while recovery is pending");
             disconnectNow(server,current);
             current=null;
-            var stored=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),playerId,1L);
+            PlayerStateStore.State stored;
+            try{stored=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),playerId,1L);}
+            catch(java.io.IOException ex){throw new IllegalStateException("Could not reload persisted death-recovery state",ex);}
             check(stored.history().returnRecoveryPending(),"logout must leave recovery intent on disk");
             check(stored.history().returnAnchor().filter(expected::equals).isPresent(),
                 "logout must leave the exact origin on disk");
