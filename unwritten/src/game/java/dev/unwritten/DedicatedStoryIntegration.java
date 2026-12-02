@@ -915,7 +915,14 @@ final class DedicatedStoryIntegration {
         var profile=new GameProfile(UUID.randomUUID(),"uw-ci-death-reconnect");
         Connected current=connect(server,server.overworld(),profile);
         try{
-            var origin=fixture(server.overworld());
+            var overworld=server.overworld();
+            int originY=overworld.getMaxY()-16;
+            BlockPos origin=new BlockPos(24,originY,24);
+            overworld.getChunk(origin.getX()>>4,origin.getZ()>>4);
+            for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++){
+                overworld.setBlock(origin.offset(dx,-1,dz),Blocks.STONE.defaultBlockState(),3);
+                for(int dy=0;dy<=3;dy++)overworld.setBlock(origin.offset(dx,dy,dz),Blocks.AIR.defaultBlockState(),3);
+            }
             position(current.player(),origin,37f,-11f);
             var expected=anchor(current.player());
             var help=storyLevel(server,"help");
