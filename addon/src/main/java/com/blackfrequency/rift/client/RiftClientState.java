@@ -3403,8 +3403,8 @@ public final class RiftClientState {
         }
 
         // The source column is preferred. If a trunk or low leaves block it, inspect
-        // four camera-ordered cardinal neighbors; every cross-chunk read is gated by
-        // hasChunk and getChunk(..., false), and the vertical scan is capped at three cells.
+        // four cardinal and four camera-ordered diagonal neighbors; every cross-chunk read
+        // is gated by hasChunk and getChunk(..., false), with at most two vertical cells per neighbor.
         private static double findAdjacentCanopyAccentUnderCanopyParticleY(Level level,
                 int sourceX,int sourceZ,Vec3 camera,int leafBlockY,
                 int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor) {
