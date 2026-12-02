@@ -7486,7 +7486,9 @@ def capture_test_world():
                     or "int targetChunkX=canopyAccentChunkCoordinate(targetX);" not in camera_source
                     or "private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera," not in camera_source
                     or "net.minecraft.world.level.ClipContext.Block.OUTLINE" not in camera_source
-                    or "shouldTryCanopyAccentVisibilityFallback(leafTopAccent,safeCamera,cameraAboveAccent,cameraOccluded)" not in camera_source
+                    or not re.search(
+                        r"if\\s*\\(\\s*shouldTryCanopyAccentVisibilityFallback\\(\\s*leafTopAccent\\s*,\\s*safeCamera\\s*,\\s*cameraAboveAccent\\s*,\\s*cameraOccluded\\s*\\)\\s*\\)",
+                        camera_source)
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=true;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=false;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP=new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
