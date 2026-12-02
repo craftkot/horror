@@ -7823,7 +7823,7 @@ def capture_test_world():
                 return False
             if not numeric_marker_profile_matches(
                     CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE,log_after,
-                    (0.25,0.24,6,75.24,76.24,77.24,77,77,76)):
+                    (0.25,0.24,6,75.24,76.24,77.24,77,77,76,8,3,2)):
                 print("WORLD_CAPTURE_FAIL: bounded near-camera under-canopy placement profile was not verified",flush=True)
                 return False
             camera_visible_emission_marker=(
