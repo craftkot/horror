@@ -2064,9 +2064,15 @@ public final class RiftController {
             for(int i=0;i<snapshotCount;i++) {
                 CompoundTag entry=saved.getCompound(i);
                 long candidateEstimate=boundedSnapshotPayloadEstimate(entry);
+                long packedPosition=candidateEstimate>0L?entry.getLong("pos"):0L;
+                // With a valid saved anchor, reject impossible positions before they can
+                // allocate or grow the duplicate-position table. Anchorless legacy saves
+                // retain their payloads until the recovery origin can be repaired below.
+                boolean withinSavedAnchor=!anchorCoordinatesValid || (candidateEstimate>0L
+                    && withinFractureRadius(BlockPos.getX(packedPosition),BlockPos.getZ(packedPosition),s.x,s.z));
                 if(candidateEstimate>0L
-                    && withinSnapshotRetentionBudget(s.retainedSnapshotEstimateBytes,candidateEstimate)) {
-                    long packedPosition=entry.getLong("pos");
+                    && withinSnapshotRetentionBudget(s.retainedSnapshotEstimateBytes,candidateEstimate)
+                    && withinSavedAnchor) {
                     if(!seenSnapshotPositions.add(packedPosition)) {
                         s.snapshots.add(new CompoundTag());
                         snapshotStateRepaired=true;
@@ -2079,7 +2085,7 @@ public final class RiftController {
                     s.retainedSnapshotEstimateBytes+=candidateEstimate;
                 } else {
                     // Preserve list indices for recovery cursors, but never retain or re-save
-                    // invalid or aggregate-over-budget NBT payloads.
+                    // malformed, out-of-radius, or aggregate-over-budget NBT payloads.
                     s.snapshots.add(new CompoundTag());
                     snapshotStateRepaired=true;
                     quarantinedSnapshotPayloads++;
@@ -5540,6 +5546,52 @@ public final class RiftController {
         LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_DEDUP_ALLOCATION_VERIFIED initialCapacity=8192 lazy=true firstValidAllocates=true duplicateRejected=true bounded=true");
     }
 
+    private static void verifyOutOfRadiusSnapshotLoadQuarantine() {
+        BlockPos outside=new BlockPos(RADIUS+1,64,0);
+        BlockPos boundary=new BlockPos(RADIUS,64,0);
+        CompoundTag outsideEntry=new CompoundTag();
+        outsideEntry.putLong("pos",outside.asLong());
+        outsideEntry.put("state",NbtUtils.writeBlockState(Blocks.DIRT.defaultBlockState()));
+        CompoundTag boundaryEntry=new CompoundTag();
+        boundaryEntry.putLong("pos",boundary.asLong());
+        boundaryEntry.put("state",NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState()));
+        ListTag snapshots=new ListTag();
+        snapshots.add(outsideEntry);
+        snapshots.add(boundaryEntry);
+
+        CompoundTag anchoredInput=new CompoundTag();
+        anchoredInput.putInt("x",0);
+        anchoredInput.putInt("z",0);
+        anchoredInput.putBoolean("restoring",true);
+        anchoredInput.putInt("edits",2);
+        anchoredInput.putInt("restoreIndex",1);
+        anchoredInput.putInt("restoreScan",1);
+        anchoredInput.put("snapshots",snapshots.copy());
+        State anchored=State.load(anchoredInput);
+        boolean outsideQuarantined=anchored.snapshots.size()==2 && anchored.snapshots.get(0).isEmpty();
+        boolean boundaryRetained=anchored.snapshots.size()==2
+            && anchored.snapshots.get(1).getCompound("state")
+                .equals(NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState()));
+        boolean cursorPreserved=anchored.restoreIndex==1 && anchored.restoreScan==1;
+        boolean radiusBoundaries=withinFractureRadius(RADIUS,0,0,0)
+            && !withinFractureRadius(RADIUS+1,0,0,0)
+            && !withinFractureRadius(Integer.MAX_VALUE,0,Integer.MIN_VALUE,0);
+
+        CompoundTag legacyInput=anchoredInput.copy();
+        legacyInput.remove("x");
+        legacyInput.remove("z");
+        State legacy=State.load(legacyInput);
+        boolean legacyAnchorlessPreserved=legacy.snapshots.size()==2
+            && legacy.snapshots.get(0).getCompound("state")
+                .equals(NbtUtils.writeBlockState(Blocks.DIRT.defaultBlockState()))
+            && legacy.snapshots.get(1).getCompound("state")
+                .equals(NbtUtils.writeBlockState(Blocks.STONE.defaultBlockState()));
+        if(!(outsideQuarantined && boundaryRetained && cursorPreserved
+            && radiusBoundaries && legacyAnchorlessPreserved && anchored.isDirty()))
+            throw new IllegalStateException("CI saved snapshot anchor-radius quarantine regression");
+        LOGGER.info("BLACK_FREQUENCY_TEST RECOVERY_SNAPSHOT_ANCHOR_RADIUS_QUARANTINE_VERIFIED boundaryAccepted=true outsideRejected=true cursorPreserved=true legacyAnchorlessPreserved=true overflowSafe=true");
+    }
+
     private static void verifyCompletedRecoveryStateQuarantine() {
         ListTag staleSnapshots=new ListTag();
         CompoundTag staleEntry=new CompoundTag();
@@ -6422,6 +6474,7 @@ public final class RiftController {
         verifyNaturalBeaconIdPersistence();
         verifyRestoreCursorRepairPersistence();
         verifyDuplicateRecoverySnapshotQuarantine();
+        verifyOutOfRadiusSnapshotLoadQuarantine();
         verifyCompletedRecoveryStateQuarantine();
         verifyInvalidSnapshotWarningRateLimit();
         verifyRecoveryAudienceBounds();
@@ -6930,14 +6983,18 @@ public final class RiftController {
      * circular fracture or beyond build height, even if its NBT was corrupted.
      * Use long arithmetic: damaged coordinates must not overflow the radius test.
      */
+    /** Overflow-safe horizontal bounds shared by save quarantine and world restoration. */
+    private static boolean withinFractureRadius(int x,int z,int anchorX,int anchorZ) {
+        long dx=(long)x-anchorX,dz=(long)z-anchorZ;
+        // Bound each delta before squaring so damaged coordinates cannot overflow the sum.
+        return Math.abs(dx)<=RADIUS && Math.abs(dz)<=RADIUS
+            && dx*dx+dz*dz<=(long)RADIUS*RADIUS;
+    }
+
     private static boolean isRestorableSnapshotPosition(BlockPos pos, State s, ServerLevel level) {
-        long dx=(long)pos.getX()-s.x, dz=(long)pos.getZ()-s.z;
-        // Reject large deltas before squaring: two extreme, malformed
-        // coordinates could otherwise overflow even a signed long sum.
         return pos.getY()>=level.getMinBuildHeight()
             && pos.getY()<level.getMaxBuildHeight()
-            && Math.abs(dx)<=RADIUS && Math.abs(dz)<=RADIUS
-            && dx*dx+dz*dz<=(long)RADIUS*RADIUS;
+            && withinFractureRadius(pos.getX(),pos.getZ(),s.x,s.z);
     }
 
     private static LongOpenHashSet beginRestoreTick(State s) {
