@@ -739,13 +739,15 @@ def verify_canopy_fixture_pair_recenter_profile():
 
 def verify_canopy_fixture_mesh_refresh_profile():
     safe_pad=(516,77,518)
-    fixture=(520,76,511)
+    # Keep the fixture in the safe pad's loaded chunk; z=511 crossed into chunk 31.
+    fixture=(520,76,519)
     aim=canopy_fixture_camera_aim(safe_pad,fixture)
     commands=canopy_fixture_mesh_refresh_commands(safe_pad,fixture)
     expected=(
-        "/tp @s 516.5 79.0 518.5 -150.2551 1.5631",
-        "/tp @s 516.5 77.0 518.5 -150.2551 1.5631")
-    if aim is None or commands!=expected:
+        "/tp @s 516.5 79.0 518.5 -75.9638 3.0543",
+        "/tp @s 516.5 77.0 518.5 -75.9638 3.0543")
+    if (aim is None or commands!=expected
+            or canopy_fixture_camera_aim(safe_pad,(520,76,511)) is not None):
         raise RuntimeError("BLACK FREQUENCY stacked-plant fixture camera must face the exact lifted mote")
     yaw,pitch=map(math.radians,aim)
     look=(-math.sin(yaw)*math.cos(pitch),-math.sin(pitch),math.cos(yaw)*math.cos(pitch))
@@ -762,7 +764,6 @@ def verify_canopy_fixture_mesh_refresh_profile():
                    for command in commands)):
         raise RuntimeError("BLACK FREQUENCY fixture camera aim escaped its bounded loaded chunk")
     print("CANOPY_FIXTURE_MESH_REFRESH_PROFILE_VERIFIED verticalDelta=2 absoluteReturn=true cameraFacesLiftedMote=true sameColumn=true sameChunk=true noBlockEdits=true noChunkForce=true commandLengthBounded=true",flush=True)
-
 
 def leaf_edge_fixture_positions(x,y,z,anchor_x,anchor_z):
     values=(x,y,z,anchor_x,anchor_z)
