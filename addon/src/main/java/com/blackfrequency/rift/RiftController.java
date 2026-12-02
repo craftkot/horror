@@ -1148,9 +1148,7 @@ public final class RiftController {
                 int candidateLiftStart=findGravityActivationTrajectoryStart(fieldSamples,true);
                 int candidateSinkStart=findGravityActivationTrajectoryStart(fieldSamples,false);
                 if(candidateLiftStart<0 || candidateSinkStart<0) continue;
-                double candidateSinkCrossCurrent=gravitySinkTrajectoryMaxHorizontalVelocity(
-                    candidateX,candidateZ,probe.x,probe.z,testY,level.getSeaLevel(),
-                    fieldSamples,candidateSinkStart);
+                double candidateSinkCrossCurrent=gravitySinkTrajectoryMaxHorizontalVelocity(candidateX,candidateZ,probe.x,probe.z,testY,level.getSeaLevel(),worldSeed,candidateSinkStart);
                 if(!Double.isFinite(candidateSinkCrossCurrent)) continue;
                 if(!trajectoryPositionFound || candidateSinkCrossCurrent>bestSinkCrossCurrent) {
                     testX=candidateX;
@@ -1305,32 +1303,39 @@ public final class RiftController {
      */
     private static double gravitySinkTrajectoryMaxHorizontalVelocity(
             double x,double z,double anchorX,double anchorZ,double playerY,double seaLevel,
-            double[] fieldSamples,int startTick) {
-        if(fieldSamples==null || startTick<0
-            || startTick+CI_GRAVITY_TRAJECTORY_STEPS>fieldSamples.length
-            || !Double.isFinite(x) || !Double.isFinite(z)
+            long worldSeed,int startTick) {
+        if(startTick<0 || !Double.isFinite(x) || !Double.isFinite(z)
             || !Double.isFinite(anchorX) || !Double.isFinite(anchorZ)
             || !Double.isFinite(playerY) || !Double.isFinite(seaLevel)) return 0.0D;
-        double ax=x-anchorX,ay=playerY-seaLevel,az=z-anchorZ;
-        double fade=gravityAnomalyRadialFade(ax*ax+ay*ay+az*az);
-        if(!Double.isFinite(fade) || fade<=0.0D) return 0.0D;
-        double movementX=0.0D,movementZ=0.0D,maximumHorizontalVelocity=0.0D;
+        double currentX=x,currentY=playerY,currentZ=z;
+        double movementX=0.0D,movementY=0.0D,movementZ=0.0D;
+        double maximumHorizontalVelocity=0.0D;
         for(int step=0;step<CI_GRAVITY_TRAJECTORY_STEPS;step++) {
             int tick=startTick+step;
-            double zone=fieldSamples[tick];
+            double zone=gravityAnomalyField(currentX,currentZ,tick,worldSeed);
             double activation=gravityAnomalyZoneActivation(-zone,GRAVITY_SINK_ZONE_THRESHOLD);
             if(!Double.isFinite(zone) || zone>=-GRAVITY_SINK_ZONE_THRESHOLD
                 || !Double.isFinite(activation) || activation<=0.0D) return 0.0D;
+            double ax=currentX-anchorX,ay=currentY-seaLevel,az=currentZ-anchorZ;
+            double fade=gravityAnomalyRadialFade(ax*ax+ay*ay+az*az);
+            if(!Double.isFinite(fade) || fade<=0.0D) return 0.0D;
             double driftScale=fade*activation;
             double drag=1.0D-.06D*driftScale;
             double sinkShear=gravityAnomalySinkCrossShear(zone);
-            double impulseX=-Math.sin(z*.14D+tick*.022D)*sinkShear*driftScale;
-            double impulseZ=Math.cos(x*.13D-tick*.018D)*sinkShear*driftScale;
+            double impulseX=-Math.sin(currentZ*.14D+tick*.022D)*sinkShear*driftScale;
+            double impulseZ=Math.cos(currentX*.13D-tick*.018D)*sinkShear*driftScale;
             movementX=boundedAnomalyVelocity(boundedSinkDrag(movementX,drag),impulseX);
+            movementY=boundedSinkVelocity(movementY,-.09D*driftScale);
             movementZ=boundedAnomalyVelocity(boundedSinkDrag(movementZ,drag),impulseZ);
-            if(!Double.isFinite(movementX) || !Double.isFinite(movementZ)) return 0.0D;
+            if(!Double.isFinite(movementX) || !Double.isFinite(movementY)
+                || !Double.isFinite(movementZ)) return 0.0D;
             maximumHorizontalVelocity=Math.max(maximumHorizontalVelocity,
                 Math.max(Math.abs(movementX),Math.abs(movementZ)));
+            currentX+=movementX;
+            currentY+=movementY;
+            currentZ+=movementZ;
+            if(!Double.isFinite(currentX) || !Double.isFinite(currentY) || !Double.isFinite(currentZ))
+                return 0.0D;
         }
         return maximumHorizontalVelocity;
     }
