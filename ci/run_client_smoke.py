@@ -113,7 +113,9 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
                 and abs(particle_block-leaf_block)<=search_limit
                 and math.isclose(particle_y,particle_block+.24,rel_tol=0.0,abs_tol=1.0E-6)
                 and particle_y<camera_y-.25
-                and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z<=8.5*8.5
+                and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z<=10.0*10.0
+                and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z
+                    +(camera_y-particle_y)*(camera_y-particle_y)<=24.0*24.0
                 and search_limit==6
                 and math.isclose(scale,4.0,rel_tol=0.0,abs_tol=1.0E-6)):
             return True
@@ -238,11 +240,19 @@ def verify_canopy_numeric_marker_profiles():
         "palette=under-canopy scale=4.0 loadedOnly=true radius=48 clientOnly=true"
     )
     invalid_particle_block=valid_runtime.replace("particleBlockY=77","particleBlockY=78")
-    invalid_camera_distance=valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=9.0")
+    invalid_camera_distance=valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=11.0")
+    invalid_full_camera_distance=valid_runtime.replace("cameraY=79.62","cameraY=110.0")
+    boundary_camera_distance=(valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=10.0")
+        .replace("cameraDeltaZ=4.0","cameraDeltaZ=0.0"))
+    outside_camera_distance=(valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=10.0001")
+        .replace("cameraDeltaZ=4.0","cameraDeltaZ=0.0"))
     invalid_scale=valid_runtime.replace("scale=4.0","scale=3.0")
     if (not canopy_under_canopy_runtime_marker_matches(valid_runtime)
+            or not canopy_under_canopy_runtime_marker_matches(boundary_camera_distance)
+            or canopy_under_canopy_runtime_marker_matches(outside_camera_distance)
             or canopy_under_canopy_runtime_marker_matches(invalid_particle_block)
             or canopy_under_canopy_runtime_marker_matches(invalid_camera_distance)
+            or canopy_under_canopy_runtime_marker_matches(invalid_full_camera_distance)
             or canopy_under_canopy_runtime_marker_matches(invalid_scale)):
         raise RuntimeError("BLACK FREQUENCY under-canopy runtime marker parser regression")
     print("CANOPY_NUMERIC_MARKER_FORMAT_PROFILE_VERIFIED javaFloat=2.85 fixedDecimal=2.850 numeric=true leafExtra=0.48 effective=0.88 underCanopySearch=6 verified=true",flush=True)
@@ -1301,8 +1311,10 @@ def find_canopy_fixture_sample_for_anchor(log_text,anchor_x,anchor_z,safe_pad=No
     # Never fall back to an older client sample: it may already have been
     # changed by the server's fracture scan while a newer mesh is being built.
     match,fixture=matching[0]
-    if safe_pad is not None and canopy_fixture_pair_recenter_plan(safe_pad,fixture) is None:
-        return None
+    if safe_pad is not None:
+        if (canopy_fixture_pair_recenter_plan(safe_pad,fixture) is None
+                or canopy_fixture_mesh_refresh_commands(safe_pad,fixture) is None):
+            return None
     return match
 
 GROUND_MESH_RENDERED_RE=re.compile(
@@ -1377,6 +1389,28 @@ _latest_out_of_reach_probe=(
 if find_canopy_fixture_sample_for_anchor(
         _latest_out_of_reach_probe,4,4,(1,69,7),min_candidates=2) is not None:
     raise RuntimeError("BLACK FREQUENCY canopy fixture must not fall back to a stale reachable sample")
+_fixture_cross_chunk_latest_probe=(
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=-4 sampleZ=8 groundY=67.01 plantX=-4 plantZ=7 arm=0 segment=9 "
+    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true\\n"
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=0 sampleZ=8 groundY=67.01 plantX=0 plantZ=7 arm=0 segment=19 "
+    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true")
+if find_canopy_fixture_sample_for_anchor(
+        _fixture_cross_chunk_latest_probe,-8,8,(-5,69,11),min_candidates=2) is not None:
+    raise RuntimeError("BLACK FREQUENCY latest canopy fixture must be rejected when it crosses the camera chunk")
+_fixture_negative_same_chunk_probe=(
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=-4 sampleZ=8 groundY=67.01 plantX=-4 plantZ=7 arm=0 segment=9 "
+    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true\\n"
+    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
+    "sampleX=-3 sampleZ=8 groundY=67.01 plantX=-3 plantZ=7 arm=0 segment=10 "
+    "anchorX=-8 anchorZ=8 nextScan=true loadedOnly=true radius=48 plantY=67 plantClearable=true")
+_negative_same_chunk_sample=find_canopy_fixture_sample_for_anchor(
+    _fixture_negative_same_chunk_probe,-8,8,(-5,69,11),min_candidates=2)
+if (_negative_same_chunk_sample is None
+        or tuple(map(int,_negative_same_chunk_sample.groups()[3:5]))!=(-3,7)):
+    raise RuntimeError("BLACK FREQUENCY negative-coordinate canopy fixture must retain same-chunk candidates")
 _stale_only_probe=(
     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_FIXTURE_SAMPLE_VERIFIED "
     "sampleX=510 sampleZ=512 groundY=74.01 plantX=510 plantZ=511 arm=0 segment=5 "
@@ -8026,6 +8060,13 @@ def capture_test_world():
             else:
                 print(f"WORLD_CAPTURE: initial sampled columns queued {plant_lifted} stacked-plant accents",flush=True)
             if os.environ.get("BF_ISOLATED_TEST")=="1":
+                fixture_chunk_profile_marker=(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CI_FIXTURE_CAMERA_CHUNK_PROFILE_VERIFIED "
+                    "negativeFloor=true sameChunkAccepted=true boundaryRejected=true crossChunkRejected=true"
+                )
+                if fixture_chunk_profile_marker not in log_after:
+                    print("WORLD_CAPTURE_FAIL: CI canopy fixture camera-chunk profile was not verified",flush=True)
+                    return False
                 fixture_match=re.search(
                     r"BF_CANOPY_STACKED_FIXTURE_VERIFIED x=(-?\d+) y=(-?\d+) z=(-?\d+)",log_after)
                 lifted_pattern=(
@@ -8081,7 +8122,12 @@ def capture_test_world():
                 under_canopy_profile_marker=(
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED"
                 )
+                camera_reach_profile_marker=(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_HORIZONTAL_REACH_PROFILE_VERIFIED "
+                    "maxDistance=10.0 boundaryInclusive=true outsideRejected=true invalidRejected=true"
+                )
                 if (under_canopy_profile_marker not in log_after
+                        or camera_reach_profile_marker not in log_after
                         or not canopy_under_canopy_runtime_marker_matches(log_after)):
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           flush=True)
