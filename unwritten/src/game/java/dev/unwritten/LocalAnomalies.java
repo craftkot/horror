@@ -55,7 +55,12 @@ final class LocalAnomalies {
   var it=active.entrySet().iterator();
   while(it.hasNext()){
    var entry=it.next();var a=entry.getValue();var p=a.player();
-   if(!players.contains(p)||p.level()!=a.world()){it.remove();continue;}
+   if(!players.contains(p)){
+    var replacement=MimicEncounter.replacementViewer(p,players);
+    if(replacement!=null)restore(a,replacement);
+    it.remove();continue;
+   }
+   if(p.level()!=a.world()){restore(a,p);it.remove();continue;}
    double distance=a.blocks().keySet().stream().mapToDouble(pos->p.position().distanceToSqr(Vec3.atCenterOf(pos))).min().orElse(0);
    boolean changed=a.blocks().keySet().stream().anyMatch(pos->!clear(a.world(),pos));
    if(changed||interrupted.test(p)||AnomalyLifetime.expired(a.age(),distance,eligible(p),true)){
@@ -63,11 +68,12 @@ final class LocalAnomalies {
    }else entry.setValue(new Illusion(p,a.world(),a.blocks(),a.age()+1));
   }
  }
- private void restore(Illusion a){
-  var p=a.player();var level=p.level();
-  if(level!=a.world())return;
+ private void restore(Illusion a){restore(a,a.player());}
+ private void restore(Illusion a,ServerPlayer recipient){
+  var level=a.world();
+  if(recipient.level()!=level)return;
   for(var pos:a.blocks().keySet())if(level.hasChunkAt(pos.getX(),pos.getZ()))
-   p.connection.send(new ClientboundBlockUpdatePacket(pos,level.getBlockState(pos)));
+   recipient.connection.send(new ClientboundBlockUpdatePacket(pos,level.getBlockState(pos)));
  }
  private static boolean eligible(ServerPlayer p){return p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&!p.isRemoved();}
  private static boolean clear(ServerLevel l,BlockPos p){return !l.isOutsideBuildHeight(p)&&l.hasChunkAt(p.getX(),p.getZ())&&l.getBlockState(p).isAir()&&l.getFluidState(p).isEmpty();}
