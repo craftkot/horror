@@ -3611,9 +3611,9 @@ public final class RiftClientState {
                 && !shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,0.0D,0.0D,1.0D)
                 && shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,Double.NaN,0.0D,0.0D);
             boolean cameraReachProfile=
-                isCanopyAccentUnderCanopyWithinCameraReach(new Vec3(.5D,70.0D,.5D),9.0D,.5D)
+                isCanopyAccentUnderCanopyWithinCameraReach(new Vec3(.5D,70.0D,.5D),10.5D,.5D)
                 && !isCanopyAccentUnderCanopyWithinCameraReach(
-                    new Vec3(.5D,70.0D,.5D),Math.nextUp(9.0D),.5D)
+                    new Vec3(.5D,70.0D,.5D),Math.nextUp(10.5D),.5D)
                 && !isCanopyAccentUnderCanopyWithinCameraReach(
                     new Vec3(.5D,70.0D,.5D),Double.NaN,.5D);
             boolean valid=visibilityFallbackProfile && visibilityEmissionProfile
