@@ -7388,7 +7388,8 @@ def capture_test_world():
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET=.24D;" not in camera_source
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;" not in camera_source
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS=6;" not in camera_source
-            or "GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y=new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
+            or "private static final int[] GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y=" not in camera_source
+            or "new int[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
             or "private static int canopyAccentUnderCanopyTargetBlockY(int leafBlockY,double cameraY)" not in camera_source
             or "GROUND_CANOPY_ACCENT_LEAF_BLOCK_Y[i]" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LIFTED_DUST=" not in camera_source
