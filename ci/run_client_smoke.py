@@ -2490,6 +2490,10 @@ def verify_restoration_particle_source():
             or "level.setBlock(lower,lowerState,2)" not in source
             or "level.setBlock(upper,upperState,2)" not in source
             or "private static double fissureEdgeParticleY(" not in source
+            or "private static boolean isFissureNonSolidPlantSurface(BlockState state)" not in source
+            or "FISSURE_NON_SOLID_PLANT_PARTICLE_LIFT=1.05D;" not in source
+            or "fissureSurfaceParticleY(y,shapeHeight,isFissureNonSolidPlantSurface(surface))" not in ground_sampler
+            or "SURFACE_FISSURE_NON_SOLID_PLANT_LIFT_VERIFIED lift=1.05 zeroShapeOnly=true partialShapePreserved=true" not in source
             or "fissureEdgeParticleY(particleY,groundSample.canopyCovered," not in source
             or "SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true" not in source
             or "SURFACE_FISSURE_WORLD_BORDER_GUARD_VERIFIED inside=true outsideRejected=true nullRejected=true resultCleared=true" not in source):
@@ -8591,6 +8595,9 @@ def capture_test_world():
                     return False
                 if "BLACK_FREQUENCY_TEST SURFACE_FRACTURE_PARTICLE_AUDIENCE_BOUNDS_VERIFIED maxDistance=32.0 maxDistanceSquared=1024.0 strictBoundary=true invalidRejected=true" not in log_after:
                     print("WORLD_CAPTURE_FAIL: surface fracture particle audience exceeded the packet delivery radius",flush=True)
+                    return False
+                if "BLACK_FREQUENCY_TEST SURFACE_FISSURE_NON_SOLID_PLANT_LIFT_VERIFIED lift=1.05 zeroShapeOnly=true partialShapePreserved=true" not in log_after:
+                    print("WORLD_CAPTURE_FAIL: fissure particles did not verify the non-solid plant visibility lift",flush=True)
                     return False
                 if "BLACK_FREQUENCY_TEST IDLE_BEACON_VIOLET_PALETTE_VERIFIED red=0.48 green=0.14 blue=0.98 scale=0.9 count=6 intervalTicks=20 cached=true" not in log_after:
                     print("WORLD_CAPTURE_FAIL: bright violet beacon palette was not verified",flush=True)

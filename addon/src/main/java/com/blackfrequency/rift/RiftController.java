@@ -2815,6 +2815,9 @@ public final class RiftController {
     }
 
     private static final int FISSURE_SURFACE_SEARCH_DEPTH=32;
+    // Empty-shape plants (notably tall grass) occupy the visual surface but report no outline height.
+    // Lift dust just above their one-block foliage so the ground fissure remains visible to players.
+    private static final double FISSURE_NON_SOLID_PLANT_PARTICLE_LIFT=1.05D;
     // Canopy accents may rise above leaves, but must remain visually tied to nearby terrain.
     private static final int FISSURE_CANOPY_ACCENT_MAX_LIFT=8;
     // Include leaves in the initial heightmap so the bounded scan can actually traverse canopy.
@@ -3130,7 +3133,7 @@ public final class RiftController {
             if(isFissureGroundSupport(support,level,cursor)) {
                 result.surfaceY=y;
                 result.canopyTopY=canopyCovered?canopyTopY:Integer.MIN_VALUE;
-                result.particleY=fissureSurfaceParticleY(y,shapeHeight);
+                result.particleY=fissureSurfaceParticleY(y,shapeHeight,isFissureNonSolidPlantSurface(surface));
                 result.canopyCovered=canopyCovered;
                 return true;
             }
@@ -3144,10 +3147,21 @@ public final class RiftController {
      * layer occupies the first air cell; spawning at +0.10 would hide particles
      * inside that layer. Clamp shape height to one block and reject non-finite data.
      */
+    private static boolean isFissureNonSolidPlantSurface(BlockState state) {
+        return state!=null && state.getBlock() instanceof net.minecraft.world.level.block.BushBlock;
+    }
+
     private static double fissureSurfaceParticleY(int surfaceY,double shapeHeight) {
-        double boundedHeight=Double.isFinite(shapeHeight)
+        return fissureSurfaceParticleY(surfaceY,shapeHeight,false);
+    }
+
+    private static double fissureSurfaceParticleY(int surfaceY,double shapeHeight,boolean nonSolidPlant) {
+        boolean finiteShapeHeight=Double.isFinite(shapeHeight);
+        double boundedHeight=finiteShapeHeight
             ? Math.max(0.0D,Math.min(1.0D,shapeHeight)) : 0.0D;
-        return surfaceY+boundedHeight+0.10D;
+        boolean emptyPlantShape=nonSolidPlant && finiteShapeHeight && boundedHeight<=1.0E-7D;
+        double lift=emptyPlantShape ? FISSURE_NON_SOLID_PLANT_PARTICLE_LIFT : 0.10D;
+        return surfaceY+boundedHeight+lift;
     }
 
     private static double fissureEdgeParticleY(double surfaceParticleY,boolean canopyCovered,
@@ -3182,7 +3196,14 @@ public final class RiftController {
             && Math.abs(missingTopFallback-65.10D)<1.0E-9D
             && Math.abs(upperBoundaryFallback-65.10D)<1.0E-9D
             && Double.isNaN(fissureEdgeParticleY(Double.NaN,true,80,-64,320));
-        if(!partialShapeRetained || !scratchReusable || !canopyEdgeLift
+        boolean nonSolidPlantLift=
+            isFissureNonSolidPlantSurface(Blocks.TALL_GRASS.defaultBlockState())
+            && !isFissureNonSolidPlantSurface(Blocks.STONE.defaultBlockState())
+            && Math.abs(fissureSurfaceParticleY(65,0.0D,true)-66.05D)<1.0E-9D
+            && Math.abs(fissureSurfaceParticleY(65,.5D,true)-65.60D)<1.0E-9D
+            && Math.abs(fissureSurfaceParticleY(65,0.0D,false)-65.10D)<1.0E-9D
+            && Math.abs(fissureSurfaceParticleY(65,Double.NaN,true)-65.10D)<1.0E-9D;
+        if(!partialShapeRetained || !scratchReusable || !canopyEdgeLift || !nonSolidPlantLift
             || Math.abs(fissureSurfaceParticleY(65,0.0D)-65.10D)>1.0E-9D
             || Math.abs(fissureSurfaceParticleY(65,1.0D)-66.10D)>1.0E-9D
             || Math.abs(fissureSurfaceParticleY(65,Double.NaN)-65.10D)>1.0E-9D
@@ -3190,6 +3211,7 @@ public final class RiftController {
             || Math.abs(fissureSurfaceParticleY(65,2.0D)-66.10D)>1.0E-9D)
             throw new IllegalStateException("CI fissure surface particle height/sample reuse regression");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_PARTICLE_HEIGHT_VERIFIED");
+        LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_NON_SOLID_PLANT_LIFT_VERIFIED lift=1.05 zeroShapeOnly=true partialShapePreserved=true");
         LOGGER.info("BLACK_FREQUENCY_TEST SURFACE_FISSURE_CANOPY_EDGE_LIFT_VERIFIED exposedUsesSurface=true canopyLift=0.12 invalidTopFallback=true finiteSurfaceRequired=true bounded=true");
         scratch.canopyCovered=true;
         scratch.canopyTopY=80;
