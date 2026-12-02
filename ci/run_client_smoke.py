@@ -1024,7 +1024,6 @@ def verify_canopy_fixture_beacon_reservation_profile():
 
 
 verify_leaf_edge_fixture_command_profile()
-verify_canopy_fixture_beacon_reservation_profile()
 verify_isolated_block_center_teleport_confirmation_profile()
 verify_isolated_chat_type_profile()
 verify_isolated_clipboard_paste_profile()
@@ -1225,6 +1224,9 @@ if (_anchor_change_sample is None
         or tuple(map(int,_anchor_change_sample.groups()[7:9]))!=(4,-12)
         or _anchor_change_reset is None):
     raise RuntimeError("BLACK FREQUENCY same-session canopy fixture anchor reset regression")
+
+# Run the beacon-reservation profile only after its log selector is defined and self-tested.
+verify_canopy_fixture_beacon_reservation_profile()
 def is_valid_deferred_restore_chunk_event(x,z,chunk_x,chunk_z,anchor_x,anchor_z,radius):
     values=(x,z,chunk_x,chunk_z,anchor_x,anchor_z,radius)
     if any(type(value) is not int for value in values):
