@@ -1944,7 +1944,10 @@ def verify_restoration_particle_source():
             or "if(!level.hasChunk(loadedChunkX,loadedChunkZ))" not in gravity_probe_body
             or "for(int offsetX=4;offsetX<=12;offsetX+=4)" not in gravity_probe_body
             or "for(int offsetZ=4;offsetZ<=12;offsetZ+=4)" not in gravity_probe_body
-            or "gravitySinkTrajectoryMaxHorizontalVelocity(candidateX,candidateZ,probe.x,probe.z,testY,level.getSeaLevel(),fieldSamples,candidateSinkStart)" not in gravity_probe_body
+            or not re.search(
+                r"gravitySinkTrajectoryMaxHorizontalVelocity\\(\\s*candidateX,candidateZ,probe\\.x,probe\\.z,"
+                r"testY,level\\.getSeaLevel\\(\\),\\s*fieldSamples,candidateSinkStart\\)",
+                gravity_probe_body)
             or "bestSinkCrossCurrent<.006D" not in gravity_probe_body
             or "private static double gravitySinkTrajectoryMaxHorizontalVelocity(" not in source
             or "minChunkX!=loadedChunkX || maxChunkX!=loadedChunkX" not in gravity_probe_body
