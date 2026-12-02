@@ -3403,16 +3403,14 @@ public final class RiftClientState {
         // four camera-ordered cardinal neighbors; every cross-chunk read is gated by
         // hasChunk and getChunk(..., false), and the vertical scan is capped at three cells.
         private static double findAdjacentCanopyAccentUnderCanopyParticleY(Level level,
-                int sourceX,int sourceZ,double cameraX,double cameraY,double cameraZ,int leafBlockY,
+                int sourceX,int sourceZ,Vec3 camera,int leafBlockY,
                 int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor) {
-            if(level==null || cursor==null || !Double.isFinite(cameraX)
-                || !Double.isFinite(cameraY) || !Double.isFinite(cameraZ)
+            if(level==null || cursor==null || !isSafeCameraPosition(camera)
                 || !level.hasChunk(sourceX>>4,sourceZ>>4)) return Double.NaN;
-            int targetBlockY=canopyAccentUnderCanopyTargetBlockY(leafBlockY,cameraY);
+            int targetBlockY=canopyAccentUnderCanopyTargetBlockY(leafBlockY,camera.y);
             if(targetBlockY==Integer.MIN_VALUE) return Double.NaN;
-            Vec3 cameraPosition=new Vec3(cameraX,cameraY,cameraZ);
-            double cameraDeltaX=cameraX-(sourceX+.5D);
-            double cameraDeltaZ=cameraZ-(sourceZ+.5D);
+            double cameraDeltaX=camera.x-(sourceX+.5D);
+            double cameraDeltaZ=camera.z-(sourceZ+.5D);
             for(int pass=0;pass<GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS;pass++) {
                 int offsetX=canopyAccentUnderCanopyAdjacentOffsetX(pass,cameraDeltaX,cameraDeltaZ);
                 int offsetZ=canopyAccentUnderCanopyAdjacentOffsetZ(pass,cameraDeltaX,cameraDeltaZ);
@@ -3447,8 +3445,8 @@ public final class RiftClientState {
                     double particleY=canopyAccentUnderCanopyParticleY(
                         (int)candidateY-1,0,(double)surfaceY);
                     if(Double.isFinite(particleY)
-                        && particleY<cameraY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
-                        && !isCanopyAccentParticleOccluded(level,cameraPosition,
+                        && particleY<camera.y-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
+                        && !isCanopyAccentParticleOccluded(level,camera,
                             targetX+.5D,particleY,targetZ+.5D))
                         return particleY;
                 }
@@ -3514,8 +3512,7 @@ public final class RiftClientState {
                 }
             }
             return findAdjacentCanopyAccentUnderCanopyParticleY(
-                level,blockX,blockZ,camera.x,camera.y,camera.z,leafBlockY,
-                worldAnchorX,worldAnchorZ,cursor);
+                level,blockX,blockZ,camera,leafBlockY,worldAnchorX,worldAnchorZ,cursor);
         }
 
         private static void verifyCanopyAccentUnderCanopyPlacementProfile() {
