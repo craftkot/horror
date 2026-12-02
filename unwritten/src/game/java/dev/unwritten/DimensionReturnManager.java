@@ -110,7 +110,11 @@ final class DimensionReturnManager {
    cancelReturn(id);
    origins.discard(id);
    boolean fromStoryDeath=storyDeaths.remove(id);
-   if(fromStoryDeath)respawnArrivalGrace.put(id,100);
+   if(fromStoryDeath){
+    respawnArrivalGrace.put(id,100);
+    var playerState=state.apply(player);
+    if(playerState.history().markReturnRecoveryPending())save.accept(id,playerState);
+   }
    scheduleRecovery(player,fromStoryDeath);
   }
  }
@@ -128,10 +132,20 @@ final class DimensionReturnManager {
  private void scheduleRecovery(ServerPlayer player,boolean fromStoryDeath){
   UUID id=player.getUUID();
   recoveries.remove(id);
-  var anchor=state.apply(player).history().returnAnchor().orElse(null);
+  var playerState=state.apply(player);
+  var history=playerState.history();
+  var anchor=history.returnAnchor().orElse(null);
+  if(anchor==null){
+   if(history.returnRecoveryPending()){
+    history.clearReturnAnchor();
+    save.accept(id,playerState);
+   }
+   return;
+  }
   String current=player.level().dimension().identifier().toString();
-  if(ReturnAnchorPolicy.shouldRecover(anchor,current,fromStoryDeath))
-   recoveries.put(id,new Recovery(player,fromStoryDeath,0));
+  boolean required=fromStoryDeath||history.returnRecoveryPending();
+  if(ReturnAnchorPolicy.shouldRecover(anchor,current,required))
+   recoveries.put(id,new Recovery(player,required,0));
  }
  private void tickRecoveries(MinecraftServer server){
   var it=recoveries.entrySet().iterator();

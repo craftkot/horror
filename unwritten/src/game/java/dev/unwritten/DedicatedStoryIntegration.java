@@ -99,6 +99,7 @@ final class DedicatedStoryIntegration {
                 check(fixture.state().apply(fixture.vanilla()).history().returnAnchor()
                     .filter(fixture.vanillaAnchor()::equals).isPresent(),
                     "Unrelated anchor must remain untouched after vanilla death");
+                storyDeathReconnectRecovery(fixture.server(),fixture.returns(),fixture.travel(),fixture.state());
                 String marker="UNWRITTEN_DEATH_RECOVERY_OK: real kill/respawn events, independent story origins, vanilla-death isolation";
                 LogUtils.getLogger().info(marker);
                 ctx.getSource().sendSuccess(()->Component.literal(marker),false);
@@ -861,6 +862,45 @@ final class DedicatedStoryIntegration {
             LogUtils.getLogger().info("UNWRITTEN_DEATH_RECOVERY_STARTED: waiting for normal server ticks");
         } finally {
             if(!handedOff)for(var connected:live)disconnectNow(server,connected);
+        }
+    }
+
+    /** A story-death recovery must survive the respawn player's immediate logout and a fresh login. */
+    private static void storyDeathReconnectRecovery(MinecraftServer server,DimensionReturnManager returns,
+                                                    DimensionTravelManager travel,
+                                                    Function<ServerPlayer,PlayerStateStore.State> state){
+        var profile=new GameProfile(UUID.randomUUID(),"uw-ci-death-reconnect");
+        Connected current=connect(server,server.overworld(),profile);
+        try{
+            var origin=fixture(server.overworld());
+            position(current.player(),origin,37f,-11f);
+            var expected=anchor(current.player());
+            enter(travel,current.player(),"help",storyLevel(server,"help"));
+            var dead=current.player();
+            forceDeath(dead,"Disconnect-during-recovery player");
+            var respawn=server.getPlayerList().respawn(dead,false,Entity.RemovalReason.KILLED);
+            current=new Connected(respawn,current.connection());
+            check(respawn!=dead&&respawn.isAlive(),"death reconnect fixture must create a live replacement");
+            check(state.apply(respawn).history().returnRecoveryPending(),
+                "story-death recovery intent must be persisted at respawn");
+            check(state.apply(respawn).history().returnAnchor().filter(expected::equals).isPresent(),
+                "origin anchor must remain while recovery is pending");
+            disconnectNow(server,current);
+            current=null;
+            var stored=PlayerStateStore.load(server.getWorldPath(LevelResource.ROOT).resolve("unwritten"),profile.getId(),1L);
+            check(stored.history().returnRecoveryPending(),"logout must leave recovery intent on disk");
+            check(stored.history().returnAnchor().filter(expected::equals).isPresent(),
+                "logout must leave the exact origin on disk");
+            current=connect(server,server.overworld(),profile);
+            check(returns.hasPendingRecovery(current.player().getUUID()),
+                "fresh login in the anchor dimension must reschedule interrupted story-death recovery");
+            returns.tick(server);
+            verifyReturn(current.player(),expected,state);
+            check(!state.apply(current.player()).history().returnRecoveryPending(),
+                "successful same-dimension recovery must consume the persisted intent");
+            LogUtils.getLogger().info("UNWRITTEN_DEATH_RECONNECT_OK: persisted pending recovery after logout");
+        }finally{
+            if(current!=null)disconnectNow(server,current);
         }
     }
 

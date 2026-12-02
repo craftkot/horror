@@ -28,6 +28,7 @@ public final class PlayerHistory {
  private final LinkedHashMap<Area,Integer> visits=new LinkedHashMap<>(16,.75f,true);
  private Bed bed;
  private ReturnAnchor returnAnchor;
+ private boolean returnRecoveryPending;
  private MemoryTrail trail=new MemoryTrail();
  public enum Landmark { MEMORIAL, GATE }
  private final EnumSet<Landmark> landmarks=EnumSet.noneOf(Landmark.class);
@@ -52,10 +53,18 @@ public final class PlayerHistory {
   return true;
  }
  public Optional<ReturnAnchor> returnAnchor(){return Optional.ofNullable(returnAnchor);}
+ /** Persisted intent to finish the return after a story death, including across logout/restart. */
+ public boolean returnRecoveryPending(){return returnRecoveryPending;}
+ public boolean markReturnRecoveryPending(){
+  if(returnAnchor==null)return false;
+  returnRecoveryPending=true;
+  return true;
+ }
  /** Call only after a dimension transfer to the saved origin actually succeeds. */
  public Optional<ReturnAnchor> clearReturnAnchor(){
   var previous=returnAnchor;
   returnAnchor=null;
+  returnRecoveryPending=false;
   return Optional.ofNullable(previous);
  }
  private Area current;
@@ -68,7 +77,7 @@ public final class PlayerHistory {
  public int familiarity(Area area){return visits.getOrDefault(area,0);}
  public int dwell(){return dwell;}
  public void write(DataOutput out)throws IOException{
-  out.writeInt(6);out.writeInt(visits.size());
+  out.writeInt(7);out.writeInt(visits.size());
   for(var e:visits.entrySet()){out.writeUTF(e.getKey().dimension());out.writeInt(e.getKey().x());out.writeInt(e.getKey().z());out.writeInt(e.getValue());}
   out.writeBoolean(bed!=null);
   if(bed!=null){out.writeUTF(bed.dimension());out.writeInt(bed.x());out.writeInt(bed.y());out.writeInt(bed.z());}
@@ -80,9 +89,10 @@ public final class PlayerHistory {
   trail.write(out);
   out.writeByte((discovered(Landmark.MEMORIAL)?1:0)|(discovered(Landmark.GATE)?2:0));
   out.writeByte((completedTrial(ShrineTrialPolicy.Kind.HELP)?1:0)|(completedTrial(ShrineTrialPolicy.Kind.SACRIFICE)?2:0)|(epilogueSeen?4:0));
+  out.writeBoolean(returnRecoveryPending);
  }
  public static PlayerHistory read(DataInput in)throws IOException{
-  int version=in.readInt();if(version<1||version>6)throw new IOException("Unknown history version");
+  int version=in.readInt();if(version<1||version>7)throw new IOException("Unknown history version");
   int count=in.readInt();if(count<0||count>256)throw new IOException("Invalid history size");
   var h=new PlayerHistory();
   for(int i=0;i<count;i++){var a=new Area(in.readUTF(),in.readInt(),in.readInt());int v=in.readInt();if(v<1||v>10000)throw new IOException("Invalid visits");h.visits.put(a,v);}
@@ -100,6 +110,10 @@ public final class PlayerHistory {
    if((bits&1)!=0)h.completeTrial(ShrineTrialPolicy.Kind.HELP);
    if((bits&2)!=0)h.completeTrial(ShrineTrialPolicy.Kind.SACRIFICE);
    h.epilogueSeen=(bits&4)!=0;
+  }
+  if(version>=7){
+   h.returnRecoveryPending=in.readBoolean();
+   if(h.returnRecoveryPending&&h.returnAnchor==null)throw new IOException("Pending story recovery without a return anchor");
   }
   return h;
  }

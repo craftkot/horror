@@ -27,15 +27,18 @@ public class ReturnAnchorPolicyTest {
    var otherState=PlayerStateStore.fresh(6);
    var otherAnchor=new PlayerHistory.ReturnAnchor("minecraft:the_nether",-44.25,32,91.75,-45,15);
    state.history().rememberReturnAnchor(anchor);
+   if(!state.history().markReturnRecoveryPending())throw new AssertionError("story death recovery intent must require an anchor");
    otherState.history().rememberReturnAnchor(otherAnchor);
    PlayerStateStore.save(dir,id,state);
    PlayerStateStore.save(dir,otherId,otherState);
    var loaded=PlayerStateStore.load(dir,id,7);
    var otherLoaded=PlayerStateStore.load(dir,otherId,8);
    if(!anchor.equals(loaded.history().returnAnchor().orElseThrow()))throw new AssertionError("state store roundtrip");
+   if(!loaded.history().returnRecoveryPending())throw new AssertionError("story-death recovery intent must survive disk persistence");
    if(!otherAnchor.equals(otherLoaded.history().returnAnchor().orElseThrow()))throw new AssertionError("second player's independent return anchor");
    if(anchor.equals(otherLoaded.history().returnAnchor().orElseThrow()))throw new AssertionError("player state leaked across UUIDs");
-   if(!anchor.equals(loaded.history().clearReturnAnchor().orElseThrow())||loaded.history().returnAnchor().isPresent())throw new AssertionError("clear after success");
+   if(!anchor.equals(loaded.history().clearReturnAnchor().orElseThrow())||loaded.history().returnAnchor().isPresent()||loaded.history().returnRecoveryPending())throw new AssertionError("successful return clears anchor and recovery intent");
+   if(PlayerStateStore.load(dir,otherId,8).history().returnRecoveryPending())throw new AssertionError("recovery intent must not leak between players");
    var legacy=new ByteArrayOutputStream();
    try(var out=new DataOutputStream(legacy)){out.writeInt(2);out.writeInt(0);out.writeBoolean(false);}
    var migrated=PlayerHistory.read(new DataInputStream(new ByteArrayInputStream(legacy.toByteArray())));
