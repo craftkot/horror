@@ -912,10 +912,11 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET=.24D;
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;
         private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS=6;
-        // If the source column is blocked, inspect four cardinal cells first, then four
-        // camera-facing diagonals; each column is limited to two already-loaded air cells.
+        // Preserve the original three-cell cardinal search; diagonals extend coverage with
+        // a cheaper two-cell window so the extra directions do not double the probe budget.
         private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS=8;
-        private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS=2;
+        private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS=3;
+        private static final int GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS=2;
         // Push lifted motes deeper into the adjacent air cell so their billboards clear dense leaf edges.
         // The 0.85-block clearance stays inside one neighboring cell and remains loaded-air/radius bounded.
         private static final double GROUND_CANOPY_ACCENT_LEAF_EDGE_OFFSET=1.35D;
@@ -3402,9 +3403,15 @@ public final class RiftClientState {
             return 0;
         }
 
+        private static int canopyAccentUnderCanopyAdjacentSearchBlocks(int pass) {
+            if(pass<0 || pass>=GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS) return 0;
+            return pass<4 ? GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS
+                : GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS;
+        }
+
         // The source column is preferred. If a trunk or low leaves block it, inspect
-        // four cardinal and four camera-ordered diagonal neighbors; every cross-chunk read
-        // is gated by hasChunk and getChunk(..., false), with at most two vertical cells per neighbor.
+        // four cardinal neighbors (three vertical cells) then four camera-ordered diagonals
+        // (two cells); cross-chunk reads remain gated by hasChunk and getChunk(..., false).
         private static double findAdjacentCanopyAccentUnderCanopyParticleY(Level level,
                 int sourceX,int sourceZ,Vec3 camera,int leafBlockY,
                 int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor) {
@@ -3418,6 +3425,8 @@ public final class RiftClientState {
                 int offsetX=canopyAccentUnderCanopyAdjacentOffsetX(pass,cameraDeltaX,cameraDeltaZ);
                 int offsetZ=canopyAccentUnderCanopyAdjacentOffsetZ(pass,cameraDeltaX,cameraDeltaZ);
                 if((offsetX==0 && offsetZ==0) || Math.abs(offsetX)>1 || Math.abs(offsetZ)>1) continue;
+                int searchBlocks=canopyAccentUnderCanopyAdjacentSearchBlocks(pass);
+                if(searchBlocks<=0) continue;
                 long targetXValue=(long)sourceX+offsetX;
                 long targetZValue=(long)sourceZ+offsetZ;
                 if(targetXValue<Integer.MIN_VALUE || targetXValue>Integer.MAX_VALUE
@@ -3437,8 +3446,7 @@ public final class RiftClientState {
                     net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     targetX&15,targetZ&15);
                 if(surfaceY<=level.getMinBuildHeight() || surfaceY>=level.getMaxBuildHeight()) continue;
-                long minimumSearchY=Math.max((long)surfaceY,
-                    (long)targetBlockY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS+1L);
+                long minimumSearchY=Math.max((long)surfaceY,(long)targetBlockY-searchBlocks+1L);
                 for(long candidateY=targetBlockY;candidateY>=minimumSearchY;candidateY--) {
                     if(candidateY<level.getMinBuildHeight() || candidateY>=level.getMaxBuildHeight()) break;
                     cursor.set(targetX,(int)candidateY,targetZ);
@@ -3590,7 +3598,14 @@ public final class RiftClientState {
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET-.24D)<1.0E-9D
                 && GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS==6
                 && GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS==8
-                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS==2
+                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS==3
+                && GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS==2
+                && canopyAccentUnderCanopyAdjacentSearchBlocks(0)==3
+                && canopyAccentUnderCanopyAdjacentSearchBlocks(3)==3
+                && canopyAccentUnderCanopyAdjacentSearchBlocks(4)==2
+                && canopyAccentUnderCanopyAdjacentSearchBlocks(7)==2
+                && canopyAccentUnderCanopyAdjacentSearchBlocks(8)==0
+                && canopyAccentUnderCanopyAdjacentSearchBlocks(-1)==0
                 && adjacentCameraOrder
                 && shouldPlaceCanopyAccentBelowCamera(81.74D,78.62D)
                 && shouldPlaceCanopyAccentBelowCamera(78.74D,78.62D)
@@ -3614,13 +3629,14 @@ public final class RiftClientState {
                 throw new IllegalStateException("BLACK FREQUENCY under-canopy accent placement regression");
             canopyUnderCanopyPlacementProfileLogged=true;
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED cameraBelowLeafPlane=true cameraClearance={} verticalOffset={} maxSearchBlocks={} nearPlane=true directY={} onePlantY={} twoPlantsY={} targetNear={} targetBelow={} targetLower={} bounded=true finite=true loadedColumnOnly=true adjacentColumns={} adjacentSearchBlocks={} cameraFacingOrder=true",
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PLACEMENT_PROFILE_VERIFIED cameraBelowLeafPlane=true cameraClearance={} verticalOffset={} maxSearchBlocks={} nearPlane=true directY={} onePlantY={} twoPlantsY={} targetNear={} targetBelow={} targetLower={} bounded=true finite=true loadedColumnOnly=true adjacentColumns={} adjacentSearchBlocks={} diagonalSearchBlocks={} cameraFacingOrder=true",
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS,
                 direct,onePlant,twoPlants,targetNear,targetBelow,targetLower,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS,
-                GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS);
+                GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS,
+                GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_PROFILE_VERIFIED leafTopOnly=true cameraAboveOrOccluded=true sameChunkRay=true loadedOnly=true radiusBounded=true particleBudgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(

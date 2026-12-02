@@ -63,7 +63,7 @@ CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE=re.compile(
     r"maxSearchBlocks=([-+0-9.eE]+) nearPlane=true directY=([-+0-9.eE]+) "
     r"onePlantY=([-+0-9.eE]+) twoPlantsY=([-+0-9.eE]+) targetNear=([-+0-9.eE]+) "
     r"targetBelow=([-+0-9.eE]+) targetLower=([-+0-9.eE]+) bounded=true finite=true loadedColumnOnly=true "
-    r"adjacentColumns=([0-9]+) adjacentSearchBlocks=([0-9]+) cameraFacingOrder=true"
+    r"adjacentColumns=([0-9]+) adjacentSearchBlocks=([0-9]+) diagonalSearchBlocks=([0-9]+) cameraFacingOrder=true"
 )
 CANOPY_UNDER_CANOPY_RUNTIME_RE=re.compile(
     r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
@@ -222,14 +222,14 @@ def verify_canopy_numeric_marker_profiles():
             "cameraBelowLeafPlane=true cameraClearance=0.25 verticalOffset=0.24 maxSearchBlocks=6 "
             "nearPlane=true directY=75.24 onePlantY=76.24 twoPlantsY=77.24 "
             "targetNear=77 targetBelow=77 targetLower=76 bounded=true finite=true loadedColumnOnly=true "
-            "adjacentColumns=8 adjacentSearchBlocks=2 cameraFacingOrder=true"
+            "adjacentColumns=8 adjacentSearchBlocks=3 diagonalSearchBlocks=2 cameraFacingOrder=true"
         )
         if (not numeric_marker_profile_matches(CANOPY_LIFTED_PARTICLE_PROFILE_RE,lifted_marker,(1.75,2.85))
                 or not numeric_marker_profile_matches(CANOPY_FOLIAGE_CLEARANCE_PROFILE_RE,clearance_marker,(0.4,1.75,2.85))
                 or not numeric_marker_profile_matches(CANOPY_LEAF_CLEARANCE_PROFILE_RE,leaf_clearance_marker,(0.48,0.88))
                 or not numeric_marker_profile_matches(CANOPY_FOLIAGE_VISIBILITY_PROFILE_RE,foliage_visibility_marker,(0.48,2.85,0.88,8))
                 or not numeric_marker_profile_matches(CANOPY_UNDER_CANOPY_PLACEMENT_PROFILE_RE,under_canopy_marker,
-                    (0.25,0.24,6,75.24,76.24,77.24,77,77,76,8,2))):
+                    (0.25,0.24,6,75.24,76.24,77.24,77,77,76,8,3,2))):
             raise RuntimeError("BLACK FREQUENCY canopy numeric marker parser regression")
     valid_runtime=(
         "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
@@ -7597,7 +7597,11 @@ def capture_test_world():
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;" not in camera_source
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS=6;" not in camera_source
             or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS=8;" not in camera_source
-            or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS=2;" not in camera_source
+            or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS=3;" not in camera_source
+            or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS=2;" not in camera_source
+            or "private static int canopyAccentUnderCanopyAdjacentSearchBlocks(int pass)" not in camera_source
+            or "return pass<4 ? GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS" not in camera_source
+            or "GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS;" not in camera_source
             or "int towardX=cameraDeltaX>=0.0D?1:-1;" not in camera_source
             or "int towardZ=cameraDeltaZ>=0.0D?1:-1;" not in camera_source
             or "if((offsetX==0 && offsetZ==0) || Math.abs(offsetX)>1 || Math.abs(offsetZ)>1) continue;" not in camera_source
