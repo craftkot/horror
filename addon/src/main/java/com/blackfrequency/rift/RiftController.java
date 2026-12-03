@@ -3997,6 +3997,11 @@ public final class RiftController {
                 int blockX=(int)Math.floor(px),blockZ=(int)Math.floor(pz);
                 if(!isFissureSampleWithinRadius(blockX,blockZ,s.x,s.z)
                     || !findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)) continue;
+                // Keep the final camera target inside the dimension's legal build interval.
+                // The shared sampler performs the primary height preflight; this consumer guard
+                // prevents an invalid/reused sample from becoming a client-facing ray target.
+                if(groundSample.surfaceY<level.getMinBuildHeight()
+                    || groundSample.surfaceY>=level.getMaxBuildHeight()) continue;
                 net.minecraft.world.phys.Vec3 target=new net.minecraft.world.phys.Vec3(
                     px,groundSample.particleY,pz);
                 if(!fissureRayChunksLoaded(eye,target,(chunkX,chunkZ)->level.hasChunk(chunkX,chunkZ))) continue;
