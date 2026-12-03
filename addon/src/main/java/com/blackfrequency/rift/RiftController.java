@@ -5971,7 +5971,7 @@ public final class RiftController {
         // automation. Re-aim only this disposable CI player at the physical
         // beacon; the next mouse click must still trigger the normal block event.
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
-            net.minecraft.world.phys.Vec3.atCenterOf(beacon));
+            new net.minecraft.world.phys.Vec3(beacon.getX()+.5D,beacon.getY()+.25D,beacon.getZ()+.5D));
         player.connection.teleport(player.getX(),player.getY(),player.getZ(),
             player.getYRot(),player.getXRot());
         player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
@@ -8384,7 +8384,7 @@ public final class RiftController {
                     // Aim from the player's eyes at the actual beacon hitbox instead of
                     // relying on a fixed pitch that misses on different terrain heights.
                     demoPlayer.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
-                        net.minecraft.world.phys.Vec3.atCenterOf(demoPos));
+                        new net.minecraft.world.phys.Vec3(demoPos.getX()+.5D,demoPos.getY()+.25D,demoPos.getZ()+.5D));
                     // The client must receive the post-lookAt rotation before XTest sends
                     // the real right-click; teleportTo's earlier packet used the old angle.
                     demoPlayer.connection.teleport(demoPlayer.getX(),demoPlayer.getY(),demoPlayer.getZ(),
