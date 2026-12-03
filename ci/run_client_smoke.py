@@ -8191,12 +8191,27 @@ def capture_test_world():
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_BELOW_LEAF_PLANE_GUARD_VERIFIED "
                     "strictBoundary=true aboveRejected=true invalidRejected=true"
                 )
-                if (under_canopy_profile_marker not in log_after
-                        or camera_reach_profile_marker not in log_after
-                        or camera_below_leaf_marker not in log_after
-                        or not canopy_under_canopy_runtime_marker_matches(log_after)):
+                under_canopy_runtime_verified=canopy_under_canopy_runtime_marker_matches(log_after)
+                missing_under_canopy_evidence=[
+                    name for name,present in (
+                        ("placement-profile",under_canopy_profile_marker in log_after),
+                        ("camera-reach-profile",camera_reach_profile_marker in log_after),
+                        ("camera-below-leaf-profile",camera_below_leaf_marker in log_after),
+                        ("runtime-placement",under_canopy_runtime_verified),
+                    ) if not present
+                ]
+                if missing_under_canopy_evidence:
+                    budget_matches=list(re.finditer(
+                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BUDGET_VERIFIED [^\\r\\n]*",
+                        log_after))
+                    last_budget=budget_matches[-1].group(0) if budget_matches else "unavailable"
+                    runtime_marker_count=len(re.findall(
+                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED",
+                        log_after))
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
-                          flush=True)
+                          {"missingEvidence":missing_under_canopy_evidence,
+                           "runtimePlacementMarkers":runtime_marker_count,
+                           "lastCandidateBudget":last_budget},flush=True)
                     return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
