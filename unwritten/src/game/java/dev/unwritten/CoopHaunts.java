@@ -14,6 +14,7 @@ final class CoopHaunts {
  private final Map<UUID,Integer> cooldown=new HashMap<>();
  private final Map<UUID,Integer> pairedSeconds=new HashMap<>();
  private final Set<UUID> witnessed=new HashSet<>();
+ private final Set<UUID> lastViewer=new HashSet<>();
  boolean busy(ServerPlayer p){return active.stream().anyMatch(pair->pair.first()==p||pair.second()==p);}
  boolean start(ServerPlayer p,List<ServerPlayer> online,Predicate<ServerPlayer> blocked){
   return start(p,online,blocked,false);
@@ -32,16 +33,22 @@ final class CoopHaunts {
  // Called once per second. A pair receives a quiet cue after 150 available
  // seconds together, even in a lit base, then a rarer private double.
  void observe(ServerPlayer p,List<ServerPlayer> online,Predicate<ServerPlayer> blocked){
-  if(!available(p,blocked)||partner(p,online,blocked)==null){pairedSeconds.remove(p.getUUID());return;}
-  boolean repeat=witnessed.contains(p.getUUID());
+  if(!available(p,blocked)){pairedSeconds.remove(p.getUUID());return;}
+  var target=partner(p,online,blocked);
+  if(target==null){pairedSeconds.remove(p.getUUID());return;}
+  boolean repeat=witnessed.contains(p.getUUID())&&witnessed.contains(target.getUUID());
   int elapsed=pairedSeconds.merge(p.getUUID(),1,Integer::sum);
   if(PresenceSequencePolicy.coopDue(repeat,elapsed)){
-   start(p,online,blocked,repeat);
+   // The server iterates players in a stable order. Explicitly rotate the
+   // witness so that the host does not always receive the private double.
+   if(lastViewer.contains(p.getUUID())&&!lastViewer.contains(target.getUUID()))begin(target,p,repeat);
+   else begin(p,target,repeat);
   }
  }
  private boolean begin(ServerPlayer p,ServerPlayer target,boolean revealCopy){
   pairedSeconds.remove(p.getUUID());pairedSeconds.remove(target.getUUID());
   witnessed.add(p.getUUID());witnessed.add(target.getUUID());
+  lastViewer.add(p.getUUID());lastViewer.remove(target.getUUID());
   active.add(new Pair(p,target,p.level(),0,revealCopy));
   cooldown.put(p.getUUID(),PresenceSequencePolicy.COOP_COOLDOWN);
   cooldown.put(target.getUUID(),PresenceSequencePolicy.COOP_COOLDOWN);
@@ -55,7 +62,7 @@ final class CoopHaunts {
   tick(online,blocked,null);
  }
  void tick(List<ServerPlayer> online,Predicate<ServerPlayer> blocked,MimicEncounter mimics){
-  pairedSeconds.keySet().removeIf(id->online.stream().noneMatch(p->p.getUUID().equals(id)));
+  pairedSeconds.keySet().removeIf(id->online.stream().noneMatch(p->p.getUUID().equals(id)&&eligible(p)));
   cooldown.replaceAll((id,left)->left-1);
   cooldown.entrySet().removeIf(e->e.getValue()<=0||online.stream().noneMatch(p->p.getUUID().equals(e.getKey())));
   var it=active.listIterator();
@@ -88,5 +95,5 @@ final class CoopHaunts {
   }
  }
  private static void message(ServerPlayer p,String key){p.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.GRAY,ChatFormatting.ITALIC));}
- void clear(){active.clear();cooldown.clear();pairedSeconds.clear();witnessed.clear();}
+ void clear(){active.clear();cooldown.clear();pairedSeconds.clear();witnessed.clear();lastViewer.clear();}
 }

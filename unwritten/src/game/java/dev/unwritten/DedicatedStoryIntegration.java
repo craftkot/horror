@@ -607,7 +607,10 @@ final class DedicatedStoryIntegration {
             check(second.teleportTo(overworld,firstOrigin.getX()+3.5,firstOrigin.getY(),firstOrigin.getZ()+.5,java.util.Set.of(),0,0,true),"bring second player to co-op fixture");
             position(first,firstOrigin,0,0);
             check(!coop.start(first,players,p->p==second),"busy teammate excluded");
-            check(coop.start(first,players,p->false)&&coop.busy(first)&&coop.busy(second),"paired private scare");
+            for(int i=0;i<149;i++){coop.observe(first,players,p->false);coop.observe(second,players,p->false);}
+            check(!coop.busy(first)&&!coop.busy(second),"no early automatic pair");
+            coop.observe(first,players,p->false);coop.observe(second,players,p->false);
+            check(coop.busy(first)&&coop.busy(second),"automatic paired private scare after 150 seconds");
             check(!coop.start(second,players,p->false),"no duplicate paired scare");
             for(int i=0;i<60;i++)coop.tick(players,p->false);
             check(coop.busy(first)&&coop.busy(second),"both active after first cues");
@@ -615,10 +618,13 @@ final class DedicatedStoryIntegration {
             check(!coop.busy(first)&&!coop.busy(second),"interruption cancels pair");
             check(!coop.start(first,players,p->false),"pair cooldown");
             for(int i=0;i<PresenceSequencePolicy.COOP_COOLDOWN;i++)coop.tick(players,p->false);
-            check(coop.start(second,players,p->false,true),"pair can retry after cooldown with a private double");
+            for(int i=0;i<299;i++){coop.observe(first,players,p->false);coop.observe(second,players,p->false);}
+            check(!coop.busy(first)&&!coop.busy(second),"repeat pair waits 300 seconds");
+            coop.observe(first,players,p->false);coop.observe(second,players,p->false);
+            check(coop.busy(first)&&coop.busy(second),"repeat automatic pair after cooldown");
             for(int i=0;i<=PresenceSequencePolicy.COOP_DURATION;i++)coop.tick(players,p->false,mimics);
             check(!coop.busy(first)&&!coop.busy(second),"pair expires");
-            check(mimics.active(second)&&!mimics.active(first),"only the selected viewer sees a double of the real partner");
+            check(mimics.active(second)&&!mimics.active(first),"witness rotates to the second player, only that viewer sees the real partner's double");
             mimics.restoreAll();
             LogUtils.getLogger().info("UNWRITTEN_COOP_OK: nearby pair, independent presentation, interruption and cooldown");
         } finally {
