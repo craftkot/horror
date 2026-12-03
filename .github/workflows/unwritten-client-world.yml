@@ -92,6 +92,8 @@ jobs:
             if grep -Fq 'UNWRITTEN_CLIENT_FIXTURE_OK' /tmp/unwritten-world-fixture.log \
                 && grep -Fq 'UNWRITTEN_CINEMATIC_EVENT_OK' /tmp/unwritten-world-fixture.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_SOCIAL_OK' /tmp/unwritten-world-fixture.log \
+                && grep -Fq 'UNWRITTEN_CI_PAIR_PRIVATE_OK' /tmp/unwritten-world-fixture.log \
+                && grep -Fq 'UNWRITTEN_CI_MELEE_OK' /tmp/unwritten-world-fixture.log \
                 && grep -Fq 'UNWRITTEN_CI_FRIEND_ALIAS_RESPONSE_OK' /tmp/unwritten-world-server.log \
                 && grep -Fq 'UNWRITTEN_REAL_COOP_OK' /tmp/unwritten-world-server.log \
                 && grep -Fq 'UNWRITTEN_CLIENT_WORLD_OK' /tmp/unwritten-world-client1.log \

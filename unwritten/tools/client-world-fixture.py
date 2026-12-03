@@ -155,6 +155,47 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     require("tp UnwrittenCI 112.5 201 96.5 -90 0", "Teleported")
     require("tp UnwrittenCI2 84.5 201 96.5 -90 0", "Teleported")
 
+    # Prove a paired double and the real donor coexist on one client only.
+    require("tp UnwrittenCI2 115.5 201 96.5 0 0", "Teleported")
+    require("unwritten_ci_coop_double UnwrittenCI", "UNWRITTEN_CI_COOP_DOUBLE")
+    wait_marker(client1, "UNWRITTEN_CI_PAIR_DOUBLE_OK")
+    require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
+    wait_marker(client1, "UNWRITTEN_CI_PAIR_DOUBLE_CLEAN_OK")
+    if "UNWRITTEN_CI_SOCIAL_LEAK" in client2.read_text(errors="replace"):
+        raise RuntimeError("Paired double leaked to donor client")
+    print("UNWRITTEN_CI_PAIR_PRIVATE_OK", flush=True)
+
+    # Real AI, real health loss, no /damage command and no simulated attack.
+    execute("effect clear UnwrittenCI minecraft:resistance")
+    execute("effect clear UnwrittenCI2 minecraft:resistance")
+    execute("gamerule naturalRegeneration false")
+    execute("effect give UnwrittenCI minecraft:instant_health 1 4 true")
+    execute("effect give UnwrittenCI2 minecraft:instant_health 1 4 true")
+    time.sleep(1)
+    def health(name):
+        response = execute(f"data get entity {name} Health")
+        match = re.search(r"([-+0-9.]+)f?\\s*$", response)
+        if not match:
+            raise RuntimeError(f"Cannot read health: {response}")
+        return float(match.group(1))
+    first_health = health("UnwrittenCI")
+    second_health = health("UnwrittenCI2")
+    require("unwritten_ci_chase UnwrittenCI", "UNWRITTEN_CI_CHASE")
+    deadline = time.monotonic() + 20
+    while health("UnwrittenCI") >= first_health:
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Real Stalker AI did not damage its target")
+        time.sleep(0.5)
+    require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
+    if health("UnwrittenCI2") < second_health:
+        raise RuntimeError("Stalker damaged the non-target player")
+    print("UNWRITTEN_CI_MELEE_OK: actual health loss, partner unharmed", flush=True)
+    execute("effect give UnwrittenCI minecraft:instant_health 1 4 true")
+    execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
+    execute("effect give UnwrittenCI2 minecraft:resistance 180 4 true")
+    require("tp UnwrittenCI 112.5 201 96.5 -90 0", "Teleported")
+    require("tp UnwrittenCI2 84.5 201 96.5 -90 0", "Teleported")
+
     # The real partner stays elsewhere in the chamber. The synthetic friend will borrow their skin.
     # Ignore all earlier social-test events in the same server log. Only use events
     # generated after this cinematic starts, otherwise the camera can aim at a stale mimic.

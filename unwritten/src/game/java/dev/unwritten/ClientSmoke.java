@@ -25,7 +25,8 @@ final class ClientSmoke {
  private static boolean coopReported;
  private static boolean worldConnectRequested;
  private static int worldConnectTicks;
- private static UUID ghostId,copyId;
+ private static UUID ghostId,copyId,pairedCopyId;
+ private static boolean pairedCopySeen,pairedCopyCleared;
  private static boolean ghostSeen,ghostCleared,hiddenSeen,copySeen,hideCleared,leakReported,friendFallbackReported;
  @SubscribeEvent
  static void socialWorldSmoke(ClientTickEvent.Post event){
@@ -64,6 +65,23 @@ final class ClientSmoke {
   }
   if(!ghostCleared)return;
   boolean peerHidden=visible.stream().noneMatch(info->info.getProfile().id().equals(peer.getProfile().id()));
+  if(hideCleared&&!peerHidden&&!pairedCopySeen){
+   boolean realPresent=mc.level.players().stream().anyMatch(p->p.getUUID().equals(peer.getProfile().id()));
+   var doublePlayer=mc.level.players().stream().filter(p->!p.getUUID().equals(peer.getProfile().id())
+       &&p.getGameProfile().name().equals(peer.getProfile().name())).findFirst().orElse(null);
+   if(realPresent&&doublePlayer!=null){
+    var info=connection.getPlayerInfo(doublePlayer.getUUID());
+    if(info!=null&&info.getSkin().equals(peer.getSkin())
+        &&listed.stream().noneMatch(row->row.getProfile().id().equals(doublePlayer.getUUID()))){
+     pairedCopyId=doublePlayer.getUUID();pairedCopySeen=true;
+     LogUtils.getLogger().info("UNWRITTEN_CI_PAIR_DOUBLE_OK: real partner and private double coexist with matching skins");
+    }
+   }
+  }
+  if(pairedCopySeen&&!pairedCopyCleared&&connection.getPlayerInfo(pairedCopyId)==null
+      &&mc.level.players().stream().noneMatch(p->p.getUUID().equals(pairedCopyId))){
+   pairedCopyCleared=true;LogUtils.getLogger().info("UNWRITTEN_CI_PAIR_DOUBLE_CLEAN_OK");
+  }
   if(peerHidden&&!hiddenSeen){
    hiddenSeen=true;LogUtils.getLogger().info("UNWRITTEN_CI_HIDE_OK: real profile retained, presentation hidden");
   }
@@ -123,7 +141,7 @@ final class ClientSmoke {
   var mc=Minecraft.getInstance();
   if(!rendererReady||mc.gui.overlay()!=null||!(mc.gui.screen() instanceof TitleScreen))return;
   reported=true;
-  LogUtils.getLogger().info("UNWRITTEN_CLIENT_SMOKE_OK: title screen and vanilla Husk fallback renderer");
+  LogUtils.getLogger().info("UNWRITTEN_CLIENT_SMOKE_OK: title screen and original Watcher renderer");
  }
  private ClientSmoke(){}
 }

@@ -124,6 +124,24 @@ final class DedicatedStoryIntegration {
                 })));
         // Only the isolated graphical-client test enables these commands.
         if(Boolean.getBoolean("unwritten.clientWorldSmokeServer")){
+            event.getDispatcher().register(Commands.literal("unwritten_ci_coop_double")
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                .then(Commands.argument("viewer",EntityArgument.player()).executes(ctx->{
+                    var viewer=EntityArgument.getPlayer(ctx,"viewer");
+                    var online=ctx.getSource().getServer().getPlayerList().getPlayers();
+                    coop.clear();
+                    check(coop.start(viewer,online,p->false,true),"Paired double must start");
+                    ctx.getSource().sendSuccess(()->Component.literal("UNWRITTEN_CI_COOP_DOUBLE"),false);
+                    return 1;
+                })));
+            event.getDispatcher().register(Commands.literal("unwritten_ci_chase")
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                .then(Commands.argument("viewer",EntityArgument.player()).executes(ctx->{
+                    var viewer=EntityArgument.getPlayer(ctx,"viewer");
+                    check(chases.start(viewer,viewer.position().add(0,0,3)),"Real melee chase must start");
+                    ctx.getSource().sendSuccess(()->Component.literal("UNWRITTEN_CI_CHASE"),false);
+                    return 1;
+                })));
             event.getDispatcher().register(Commands.literal("unwritten_ci_social_join")
                 .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
                 .then(Commands.argument("viewer",EntityArgument.player()).executes(ctx->{

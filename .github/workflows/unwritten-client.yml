@@ -36,7 +36,10 @@ jobs:
           MESA_LOADER_DRIVER_OVERRIDE: 'llvmpipe'
         run: |
           set -euo pipefail
-          mkdir -p unwritten/run/client
+          mkdir -p unwritten/run/client/config
+          # Headless CI cannot click NeoForge's nonfatal load-warning screen.
+          # Warnings still appear in the logs; fatal errors remain fatal.
+          printf 'showLoadWarnings = false\n' > unwritten/run/client/config/neoforge-client.toml
           printf 'lang:en_us\nfullscreen:false\nrenderDistance:4\n' > unwritten/run/client/options.txt
           xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' glxinfo -B || true
           export XDG_RUNTIME_DIR="$(mktemp -d)"
@@ -47,7 +50,7 @@ jobs:
           trap 'kill -- -"$client_pid" 2>/dev/null || true' EXIT
           for _ in $(seq 1 600); do
             if grep -Fq 'UNWRITTEN_CLIENT_SMOKE_OK: title screen' /tmp/unwritten-client.log; then
-              echo 'Client reached the title screen with original Stalker geometry and texture.'
+              echo 'Client reached the title screen and initialized the original Watcher renderer.'
               exit 0
             fi
             if grep -Fq 'Failed to create backend Vulkan' /tmp/unwritten-client.log && grep -Fq 'Failed to create backend OpenGL' /tmp/unwritten-client.log; then
