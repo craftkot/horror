@@ -8284,12 +8284,11 @@ def capture_test_world():
                                 "sampleDistance":nearest[1],
                                 "plantDistance":nearest[2],
                                 "observations":len(measured)}
-                            camera_fixture_horizontal_distance=math.hypot(
-                                last_camera_pose[0]-(fixture_x+0.5),
-                                last_camera_pose[2]-(fixture_z+0.5))
-                            camera_fixture_plant_horizontal_distance=math.hypot(
-                                last_camera_pose[0]-(fixture_plant_x+0.5),
-                                last_camera_pose[2]-(fixture_plant_z+0.5))
+                            # Keep the reported reach values tied to the same nearest
+                            # observation used by nearestCameraFixtureSample. The last sample
+                            # is logged separately and may be far from the final camera.
+                            camera_fixture_horizontal_distance=nearest[1]
+                            camera_fixture_plant_horizontal_distance=nearest[2]
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           {"missingEvidence":missing_under_canopy_evidence,
                            "runtimePlacementMarkers":runtime_marker_count,
