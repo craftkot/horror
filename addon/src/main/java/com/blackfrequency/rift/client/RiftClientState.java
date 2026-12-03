@@ -3491,11 +3491,22 @@ public final class RiftClientState {
         // Search the source column first. Only if it is obstructed do we inspect
         // nearby loaded air; the source-column fallback remains unchanged.
         // Reuse the render callback's immutable camera vector instead of allocating one per candidate.
+        // A stacked BushBlock occupies cells above the sampled support surface. Use its
+        // actual upper occupied cell as the canopy plane; the lower half alone can put a
+        // camera just below the real top but incorrectly above the lower-half plane.
+        private static int canopyAccentUnderCanopyEffectiveLeafBlockY(int leafBlockY,int supportBlockY,
+                int skippedPlants) {
+            if(skippedPlants<0 || skippedPlants>GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS)
+                return leafBlockY;
+            long plantTop=(long)supportBlockY+(long)skippedPlants;
+            if(plantTop<Integer.MIN_VALUE || plantTop>Integer.MAX_VALUE) return leafBlockY;
+            return Math.max(leafBlockY,(int)plantTop);
+        }
+
         private static double findCanopyAccentUnderCanopyParticleY(Level level,int blockX,int blockZ,
                 double groundY,Vec3 camera,int leafBlockY,
                 int worldAnchorX,int worldAnchorZ,BlockPos.MutableBlockPos cursor) {
             if(level==null || cursor==null || !Double.isFinite(groundY) || !isSafeCameraPosition(camera)
-                || !isCanopyAccentCameraBelowLeafPlane(leafBlockY,camera.y)
                 || !level.hasChunk(blockX>>4,blockZ>>4)) return Double.NaN;
             double supportBlockValue=Math.ceil(groundY)-1.0D;
             if(!Double.isFinite(supportBlockValue)
@@ -3508,9 +3519,12 @@ public final class RiftClientState {
             BlockState firstHead=level.getBlockState(cursor);
             int skippedPlants=canopyAccentPlantSurfaceSkippedPlants(
                 level,blockX,supportBlockY,blockZ,firstHead,cursor);
+            int effectiveLeafBlockY=canopyAccentUnderCanopyEffectiveLeafBlockY(
+                leafBlockY,supportBlockY,skippedPlants);
+            if(!isCanopyAccentCameraBelowLeafPlane(effectiveLeafBlockY,camera.y)) return Double.NaN;
             if(skippedPlants>=0 && skippedPlants<=GROUND_CANOPY_ACCENT_MAX_SKIPPED_PLANTS) {
                 long firstClearY=firstHeadY+(long)skippedPlants;
-                int targetBlockY=canopyAccentUnderCanopyTargetBlockY(leafBlockY,camera.y);
+                int targetBlockY=canopyAccentUnderCanopyTargetBlockY(effectiveLeafBlockY,camera.y);
                 if(targetBlockY!=Integer.MIN_VALUE && (long)targetBlockY>=firstClearY) {
                     long minimumSearchY=Math.max(firstClearY,
                         (long)targetBlockY-GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_SEARCH_BLOCKS+1L);
@@ -3550,7 +3564,7 @@ public final class RiftClientState {
                 }
             }
             return findAdjacentCanopyAccentUnderCanopyParticleY(
-                level,blockX,blockZ,camera,leafBlockY,worldAnchorX,worldAnchorZ,cursor);
+                level,blockX,blockZ,camera,effectiveLeafBlockY,worldAnchorX,worldAnchorZ,cursor);
         }
 
         private static void verifyCanopyAccentUnderCanopyPlacementProfile() {
@@ -3624,6 +3638,14 @@ public final class RiftClientState {
                     new Vec3(.5D,70.0D,.5D),Math.nextUp(10.5D),.5D)
                 && !isCanopyAccentUnderCanopyWithinCameraReach(
                     new Vec3(.5D,70.0D,.5D),Double.NaN,.5D);
+            boolean stackedPlantLeafPlaneProfile=
+                canopyAccentUnderCanopyEffectiveLeafBlockY(77,77,1)==78
+                && isCanopyAccentCameraBelowLeafPlane(
+                    canopyAccentUnderCanopyEffectiveLeafBlockY(77,77,1),78.62D)
+                && !isCanopyAccentCameraBelowLeafPlane(77,78.62D)
+                && canopyAccentUnderCanopyEffectiveLeafBlockY(77,77,0)==77
+                && canopyAccentUnderCanopyEffectiveLeafBlockY(77,77,-1)==77
+                && canopyAccentUnderCanopyEffectiveLeafBlockY(77,Integer.MAX_VALUE,2)==77;
             boolean cameraBelowLeafPlaneProfile=
                 isCanopyAccentCameraBelowLeafPlane(77,77.999999D)
                 && !isCanopyAccentCameraBelowLeafPlane(77,78.0D)
@@ -3632,6 +3654,7 @@ public final class RiftClientState {
                 && !isCanopyAccentCameraBelowLeafPlane(77,Double.NaN);
             boolean valid=visibilityFallbackProfile && visibilityEmissionProfile
                 && cameraFacingEmissionProfile && cameraReachProfile && cameraBelowLeafPlaneProfile
+                && stackedPlantLeafPlaneProfile
                 && Double.isFinite(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE)
                 && Math.abs(GROUND_CANOPY_ACCENT_CAMERA_CLEARANCE-.05D)<1.0E-9D
                 && Math.abs(GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE-.25D)<1.0E-9D
