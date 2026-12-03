@@ -8208,10 +8208,18 @@ def capture_test_world():
                     runtime_marker_count=len(re.findall(
                         r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED",
                         log_after))
+                    camera_pose_matches=list(re.finditer(
+                        r"BLACK_FREQUENCY_TEST CLIENT_CAMERA_POSE x=([-+0-9.eE]+) y=([-+0-9.eE]+) z=([-+0-9.eE]+) yaw=([-+0-9.eE]+) pitch=([-+0-9.eE]+)",
+                        log_after))
+                    last_camera_pose=(
+                        tuple(float(value) for value in camera_pose_matches[-1].groups())
+                        if camera_pose_matches else None
+                    )
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           {"missingEvidence":missing_under_canopy_evidence,
                            "runtimePlacementMarkers":runtime_marker_count,
-                           "lastCandidateBudget":last_budget},flush=True)
+                           "lastCandidateBudget":last_budget,
+                           "lastCameraPose":last_camera_pose},flush=True)
                     return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
