@@ -190,7 +190,7 @@ public final class UnwrittenMod {
         presenceSequences.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat,apparitions);
         memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||presenceSequences.busy(p));
         epilogue.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p)||memoryHaunts.busy(p));
-        coop.tick(event.getServer().getPlayerList().getPlayers(),this::coopBlocked);
+        coop.tick(event.getServer().getPlayerList().getPlayers(),this::coopBlocked,mimics);
         // Only the isolated dev smoke fixture drives encounters explicitly.
         if(!net.neoforged.fml.loading.FMLEnvironment.isProduction()
             &&Boolean.getBoolean("unwritten.clientWorldSmokeServer"))return;
@@ -219,6 +219,7 @@ public final class UnwrittenMod {
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
             memoryHaunts.observe(p,session.history());
             epilogue.start(p,safe&&!coop.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            coop.observe(p,players,this::coopBlocked);
             var decision=session.director().tick(obs,!coop.busy(p)&&!epilogue.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
             if(decision.isPresent())play(p,decision.orElseThrow());
             else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,coop.busy(p)||epilogue.busy(p)||directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p));
@@ -258,7 +259,7 @@ public final class UnwrittenMod {
             case HELP_CALL -> presenceSequences.start(p,PresenceSequencePolicy.Kind.HELP_CALL);
             case SACRIFICE_PROCESSION -> presenceSequences.start(p,PresenceSequencePolicy.Kind.SACRIFICE_PROCESSION);
             case NULL_ECHO -> presenceSequences.start(p,PresenceSequencePolicy.Kind.NULL_ECHO);
-            case COOP_WITNESS -> coop.start(p,p.level().getServer().getPlayerList().getPlayers(),this::coopBlocked);
+            case COOP_WITNESS -> coop.start(p,p.level().getServer().getPlayerList().getPlayers(),this::coopBlocked,decision.stage()>=4);
             case SACRIFICE -> {
                 var director=session(p).director();
                 if(director.ritualSite().isEmpty())RitualStructures.trySacrifice(p).ifPresent(pos->{

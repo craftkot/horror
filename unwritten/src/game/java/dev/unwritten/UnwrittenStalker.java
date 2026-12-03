@@ -4,6 +4,7 @@ import com.github.alexmodguy.alexscaves.server.entity.living.WatcherEntity;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.level.Level;
 
 /**
@@ -18,7 +19,8 @@ final class UnwrittenStalker extends WatcherEntity {
 
  @Override
  protected void registerGoals() {
-  // ChaseEncounter owns all targeting and navigation for this temporary story mob.
+  // ChaseEncounter owns target selection. Restore actual contact attacks.
+  this.goalSelector.addGoal(1,new MeleeAttackGoal(this,1.2,false));
  }
 
  @Override

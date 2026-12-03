@@ -29,6 +29,8 @@ public final class PresenceSequencePolicyTest {
   check(!PresenceSequencePolicy.reactsToLook(PresenceSequencePolicy.Kind.HELP_CALL,24,5)&&PresenceSequencePolicy.reactsToLook(PresenceSequencePolicy.Kind.HELP_CALL,24,6),"Help gaze threshold");
   check(!PresenceSequencePolicy.validWorld(PresenceSequencePolicy.Kind.HELP_CALL,"minecraft:overworld"),"wrong world rejected");
   check(PresenceSequencePolicy.coopEligible(false,true,3)&&!PresenceSequencePolicy.coopEligible(true,true,5)&&!PresenceSequencePolicy.coopEligible(false,false,5),"co-op event gating");
+  check(!PresenceSequencePolicy.coopDue(false,149)&&PresenceSequencePolicy.coopDue(false,150),"first paired cue timing");
+  check(!PresenceSequencePolicy.coopDue(true,299)&&PresenceSequencePolicy.coopDue(true,300),"repeat paired cue timing");
   check(PresenceSequencePolicy.coopDistance(576)&&!PresenceSequencePolicy.coopDistance(577)&&!PresenceSequencePolicy.coopDistance(Double.NaN),"co-op range");
  }
  private static void check(boolean b,String label){if(!b)throw new AssertionError(label);}

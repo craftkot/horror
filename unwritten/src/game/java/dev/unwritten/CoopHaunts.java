@@ -9,17 +9,40 @@ import net.minecraft.sounds.SoundEvents;
 
 /** Two nearby players experience a deliberately different private account of one event. */
 final class CoopHaunts {
- private record Pair(ServerPlayer first,ServerPlayer second,Object world,int age){}
+ private record Pair(ServerPlayer first,ServerPlayer second,Object world,int age,boolean revealCopy){}
  private final List<Pair> active=new ArrayList<>();
  private final Map<UUID,Integer> cooldown=new HashMap<>();
+ private final Map<UUID,Integer> pairedSeconds=new HashMap<>();
+ private final Set<UUID> witnessed=new HashSet<>();
  boolean busy(ServerPlayer p){return active.stream().anyMatch(pair->pair.first()==p||pair.second()==p);}
  boolean start(ServerPlayer p,List<ServerPlayer> online,Predicate<ServerPlayer> blocked){
+  return start(p,online,blocked,false);
+ }
+ boolean start(ServerPlayer p,List<ServerPlayer> online,Predicate<ServerPlayer> blocked,boolean revealCopy){
   if(!available(p,blocked))return false;
-  var target=online.stream().filter(other->other!=p&&available(other,blocked)
+  var target=partner(p,online,blocked);
+  if(target==null)return false;
+  return begin(p,target,revealCopy);
+ }
+ private ServerPlayer partner(ServerPlayer p,List<ServerPlayer> online,Predicate<ServerPlayer> blocked){
+  return online.stream().filter(other->other!=p&&available(other,blocked)
      &&other.level()==p.level()&&PresenceSequencePolicy.coopDistance(other.distanceToSqr(p)))
      .min(Comparator.comparingDouble(other->other.distanceToSqr(p))).orElse(null);
-  if(target==null)return false;
-  active.add(new Pair(p,target,p.level(),0));
+ }
+ // Called once per second. A pair receives a quiet cue after 150 available
+ // seconds together, even in a lit base, then a rarer private double.
+ void observe(ServerPlayer p,List<ServerPlayer> online,Predicate<ServerPlayer> blocked){
+  if(!available(p,blocked)||partner(p,online,blocked)==null){pairedSeconds.remove(p.getUUID());return;}
+  boolean repeat=witnessed.contains(p.getUUID());
+  int elapsed=pairedSeconds.merge(p.getUUID(),1,Integer::sum);
+  if(PresenceSequencePolicy.coopDue(repeat,elapsed)){
+   start(p,online,blocked,repeat);
+  }
+ }
+ private boolean begin(ServerPlayer p,ServerPlayer target,boolean revealCopy){
+  pairedSeconds.remove(p.getUUID());pairedSeconds.remove(target.getUUID());
+  witnessed.add(p.getUUID());witnessed.add(target.getUUID());
+  active.add(new Pair(p,target,p.level(),0,revealCopy));
   cooldown.put(p.getUUID(),PresenceSequencePolicy.COOP_COOLDOWN);
   cooldown.put(target.getUUID(),PresenceSequencePolicy.COOP_COOLDOWN);
   return true;
@@ -29,6 +52,10 @@ final class CoopHaunts {
  }
  private static boolean eligible(ServerPlayer p){return p.isAlive()&&!p.isRemoved()&&!p.isCreative()&&!p.isSpectator()&&!p.isSleeping();}
  void tick(List<ServerPlayer> online,Predicate<ServerPlayer> blocked){
+  tick(online,blocked,null);
+ }
+ void tick(List<ServerPlayer> online,Predicate<ServerPlayer> blocked,MimicEncounter mimics){
+  pairedSeconds.keySet().removeIf(id->online.stream().noneMatch(p->p.getUUID().equals(id)));
   cooldown.replaceAll((id,left)->left-1);
   cooldown.entrySet().removeIf(e->e.getValue()<=0||online.stream().noneMatch(p->p.getUUID().equals(e.getKey())));
   var it=active.listIterator();
@@ -51,10 +78,15 @@ final class CoopHaunts {
     Apparitions.soundBehind(a,SoundEvents.AMBIENT_CAVE.value(),.5f,.8f);
     Apparitions.soundBehind(b,SoundEvents.AMBIENT_CAVE.value(),.5f,.8f);
     message(a,"event.unwritten.coop.end");message(b,"event.unwritten.coop.end");
+    if(pair.revealCopy()&&mimics!=null){
+     // Only A receives the synthetic double of B, not the actual player.
+     mimics.startCopy(a,UUID.randomUUID(),b);
+     it.remove();continue;
+    }
    }
-   it.set(new Pair(a,b,pair.world(),pair.age()+1));
+   it.set(new Pair(a,b,pair.world(),pair.age()+1,pair.revealCopy()));
   }
  }
  private static void message(ServerPlayer p,String key){p.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.GRAY,ChatFormatting.ITALIC));}
- void clear(){active.clear();cooldown.clear();}
+ void clear(){active.clear();cooldown.clear();pairedSeconds.clear();witnessed.clear();}
 }

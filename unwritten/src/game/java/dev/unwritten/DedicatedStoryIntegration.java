@@ -615,9 +615,11 @@ final class DedicatedStoryIntegration {
             check(!coop.busy(first)&&!coop.busy(second),"interruption cancels pair");
             check(!coop.start(first,players,p->false),"pair cooldown");
             for(int i=0;i<PresenceSequencePolicy.COOP_COOLDOWN;i++)coop.tick(players,p->false);
-            check(coop.start(second,players,p->false),"pair can retry after cooldown");
-            for(int i=0;i<=PresenceSequencePolicy.COOP_DURATION;i++)coop.tick(players,p->false);
+            check(coop.start(second,players,p->false,true),"pair can retry after cooldown with a private double");
+            for(int i=0;i<=PresenceSequencePolicy.COOP_DURATION;i++)coop.tick(players,p->false,mimics);
             check(!coop.busy(first)&&!coop.busy(second),"pair expires");
+            check(mimics.active(second)&&!mimics.active(first),"only the selected viewer sees a double of the real partner");
+            mimics.restoreAll();
             LogUtils.getLogger().info("UNWRITTEN_COOP_OK: nearby pair, independent presentation, interruption and cooldown");
         } finally {
             chases.clear();
