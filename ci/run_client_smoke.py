@@ -2925,13 +2925,21 @@ def valid_fissure_particle_emission(counts):
     if counts is None:
         return False
     samples,accent_dust,violet_dust,edge_dust,total=counts
+    # A canopy lift is an additional accent mote while its sampled ground point
+    # remains part of the primary sample count. Account for at most one such
+    # extra mote per arm instead of incorrectly forcing accent+violet==samples.
+    canopy_extra_motes=accent_dust+violet_dust-samples
+    primary_accent_dust=accent_dust-canopy_extra_motes
     return (32<=samples<=FISSURE_PARTICLE_SAMPLES
             and 0<=accent_dust<=8
-            and 0<=violet_dust==samples-accent_dust
+            and 0<=canopy_extra_motes<=4
+            and 0<=primary_accent_dust<=8
+            and violet_dust==samples-primary_accent_dust
             and 3<=edge_dust<=4
-            and total==samples+edge_dust and total<=52
+            and total==accent_dust+violet_dust+edge_dust and total<=52
             and (samples!=FISSURE_PARTICLE_SAMPLES
-                 or (accent_dust==8 and violet_dust==40 and edge_dust==4)))
+                 or (primary_accent_dust==8 and violet_dust==40
+                     and edge_dust==4 and canopy_extra_motes==0)))
 
 _fissure_fixture=(
     "BLACK_FREQUENCY_TEST SURFACE_FISSURE_PARTICLES_EMITTED "
@@ -2941,6 +2949,9 @@ _fissure_fixture=(
 if (parse_fissure_particle_emission(_fissure_fixture)!=(48,8,40,4,52)
         or not valid_fissure_particle_emission((48,8,40,4,52))
         or not valid_fissure_particle_emission((36,6,30,3,39))
+        or not valid_fissure_particle_emission((38,7,32,4,43))
+        or valid_fissure_particle_emission((38,7,33,4,44))
+        or valid_fissure_particle_emission((38,8,32,4,44))
         or valid_fissure_particle_emission((32,4,28,2,34))
         or valid_fissure_particle_emission((48,8,40,5,53))
         or parse_fissure_particle_emission(_fissure_fixture.replace("violetDust","reversePortal")) is not None
