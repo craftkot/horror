@@ -3327,17 +3327,19 @@ public final class RiftController {
                     FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
                 accentDustMotes+=FISSURE_MOTES_PER_SAMPLE;
             }
-            if(armAccentSamples>=2*FISSURE_MOTES_PER_SAMPLE) {
-                if(canopyAccentSegment>0) {
-                    level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
-                        canopyAccentX,canopyAccentY+.025D+canopyAccentPulse,canopyAccentZ,
-                        FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
-                    canopyAccentArms++;
-                } else {
-                    level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
-                        secondAccentX,secondAccentY+secondAccentPulse,secondAccentZ,
-                        FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
-                }
+            // A single sampled crack accent must not hide the canopy cue: retain the
+            // ground anchor and spend the second per-arm accent slot on the verified canopy.
+            // With two samples, the same slot is used; never emit a third accent.
+            if(canopyAccentSegment>0 && armAccentSamples>=FISSURE_MOTES_PER_SAMPLE) {
+                level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
+                    canopyAccentX,canopyAccentY+.025D+canopyAccentPulse,canopyAccentZ,
+                    FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
+                canopyAccentArms++;
+                accentDustMotes+=FISSURE_MOTES_PER_SAMPLE;
+            } else if(armAccentSamples>=2*FISSURE_MOTES_PER_SAMPLE) {
+                level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
+                    secondAccentX,secondAccentY+secondAccentPulse,secondAccentZ,
+                    FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
                 accentDustMotes+=FISSURE_MOTES_PER_SAMPLE;
             }
             // Emit exactly one edge accent per arm that had a valid, already-loaded sample.
