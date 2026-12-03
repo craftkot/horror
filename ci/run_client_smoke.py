@@ -8217,7 +8217,9 @@ def capture_test_world():
                     )
                     fixture_matches=list(CANOPY_FIXTURE_SAMPLE_RE.finditer(log_after))
                     last_fixture_sample=None
+                    nearest_camera_fixture_sample=None
                     camera_fixture_horizontal_distance=None
+                    camera_fixture_plant_horizontal_distance=None
                     if fixture_matches:
                         fixture_match=fixture_matches[-1]
                         fixture_x=int(fixture_match.group(1))
@@ -8229,8 +8231,30 @@ def capture_test_world():
                                               "plantX":fixture_plant_x,"plantZ":fixture_plant_z,
                                               "anchorX":int(fixture_match.group(8)),
                                               "anchorZ":int(fixture_match.group(9))}
-                        camera_fixture_plant_horizontal_distance=None
                         if last_camera_pose is not None:
+                            measured=[]
+                            for candidate in fixture_matches:
+                                sample_x,sample_z=int(candidate.group(1)),int(candidate.group(2))
+                                plant_x,plant_z=int(candidate.group(4)),int(candidate.group(5))
+                                sample_distance=math.hypot(
+                                    last_camera_pose[0]-(sample_x+0.5),
+                                    last_camera_pose[2]-(sample_z+0.5))
+                                plant_distance=math.hypot(
+                                    last_camera_pose[0]-(plant_x+0.5),
+                                    last_camera_pose[2]-(plant_z+0.5))
+                                measured.append((min(sample_distance,plant_distance),
+                                                 sample_distance,plant_distance,candidate))
+                            nearest=min(measured,key=lambda item:item[0])
+                            nearest_match=nearest[3]
+                            nearest_camera_fixture_sample={
+                                "x":int(nearest_match.group(1)),
+                                "z":int(nearest_match.group(2)),
+                                "plantX":int(nearest_match.group(4)),
+                                "plantZ":int(nearest_match.group(5)),
+                                "nearestDistance":nearest[0],
+                                "sampleDistance":nearest[1],
+                                "plantDistance":nearest[2],
+                                "observations":len(measured)}
                             camera_fixture_horizontal_distance=math.hypot(
                                 last_camera_pose[0]-(fixture_x+0.5),
                                 last_camera_pose[2]-(fixture_z+0.5))
@@ -8243,6 +8267,7 @@ def capture_test_world():
                            "lastCandidateBudget":last_budget,
                            "lastCameraPose":last_camera_pose,
                            "lastFixtureSample":last_fixture_sample,
+                           "nearestCameraFixtureSample":nearest_camera_fixture_sample,
                            "cameraFixtureHorizontalDistance":camera_fixture_horizontal_distance,
                            "cameraFixtureWithinUnderCanopyReach":(
                                camera_fixture_horizontal_distance is not None
