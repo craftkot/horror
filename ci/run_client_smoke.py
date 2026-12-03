@@ -8202,7 +8202,7 @@ def capture_test_world():
                 ]
                 if missing_under_canopy_evidence:
                     budget_matches=list(re.finditer(
-                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BUDGET_VERIFIED [^\\r\\n]*",
+                        r"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_BUDGET_VERIFIED [^\r\n]*",
                         log_after))
                     last_budget=budget_matches[-1].group(0) if budget_matches else "unavailable"
                     runtime_marker_count=len(re.findall(
