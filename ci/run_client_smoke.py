@@ -2450,7 +2450,7 @@ def verify_restoration_particle_source():
             or border_guard<0 or chunk_guard<0 or border_guard>chunk_guard
             or "BlockState surface=level.getBlockState(cursor);" not in ground_sampler
             or "double shapeHeight=surface.isAir() ? 0.0D" not in ground_sampler
-            or "result.particleY=fissureSurfaceParticleY(y,shapeHeight);" not in ground_sampler
+            or "result.particleY=fissureSurfaceParticleY(y,shapeHeight,isFissureNonSolidPlantSurface(surface));" not in ground_sampler
             or "findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)" not in fissure_emitter
             or "double particleY=groundSample.particleY;" not in fissure_emitter
             or "findFissureGroundSample(level,blockX,blockZ,cursor,groundSample)" not in target_body
