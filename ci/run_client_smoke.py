@@ -8222,14 +8222,21 @@ def capture_test_world():
                         fixture_match=fixture_matches[-1]
                         fixture_x=int(fixture_match.group(1))
                         fixture_z=int(fixture_match.group(2))
+                        fixture_plant_x=int(fixture_match.group(4))
+                        fixture_plant_z=int(fixture_match.group(5))
                         last_fixture_sample={"x":fixture_x,"z":fixture_z,
                                               "groundY":float(fixture_match.group(3)),
+                                              "plantX":fixture_plant_x,"plantZ":fixture_plant_z,
                                               "anchorX":int(fixture_match.group(8)),
                                               "anchorZ":int(fixture_match.group(9))}
+                        camera_fixture_plant_horizontal_distance=None
                         if last_camera_pose is not None:
                             camera_fixture_horizontal_distance=math.hypot(
                                 last_camera_pose[0]-(fixture_x+0.5),
                                 last_camera_pose[2]-(fixture_z+0.5))
+                            camera_fixture_plant_horizontal_distance=math.hypot(
+                                last_camera_pose[0]-(fixture_plant_x+0.5),
+                                last_camera_pose[2]-(fixture_plant_z+0.5))
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           {"missingEvidence":missing_under_canopy_evidence,
                            "runtimePlacementMarkers":runtime_marker_count,
@@ -8239,7 +8246,11 @@ def capture_test_world():
                            "cameraFixtureHorizontalDistance":camera_fixture_horizontal_distance,
                            "cameraFixtureWithinUnderCanopyReach":(
                                camera_fixture_horizontal_distance is not None
-                               and camera_fixture_horizontal_distance<=10.0)},flush=True)
+                               and camera_fixture_horizontal_distance<=10.0),
+                           "cameraFixturePlantHorizontalDistance":camera_fixture_plant_horizontal_distance,
+                           "cameraFixturePlantWithinUnderCanopyReach":(
+                               camera_fixture_plant_horizontal_distance is not None
+                               and camera_fixture_plant_horizontal_distance<=10.0)},flush=True)
                     return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
