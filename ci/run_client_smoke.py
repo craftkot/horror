@@ -260,6 +260,35 @@ def verify_canopy_numeric_marker_profiles():
 
 verify_canopy_numeric_marker_profiles()
 
+
+def classify_canopy_runtime_failure(runtime_markers, nearest_distance, max_distance=10.0):
+    if runtime_markers > 0:
+        return "runtime-marker-present"
+    if (nearest_distance is not None and math.isfinite(nearest_distance)
+            and nearest_distance <= max_distance):
+        return "nearby-fixture-without-runtime-placement"
+    if nearest_distance is not None and math.isfinite(nearest_distance):
+        return "no-fixture-within-camera-reach"
+    return "camera-or-fixture-telemetry-missing"
+
+
+def verify_canopy_runtime_failure_classification():
+    cases=(
+        (1,6.4,"runtime-marker-present"),
+        (0,6.4,"nearby-fixture-without-runtime-placement"),
+        (0,10.0,"nearby-fixture-without-runtime-placement"),
+        (0,10.0001,"no-fixture-within-camera-reach"),
+        (0,None,"camera-or-fixture-telemetry-missing"),
+        (0,float("nan"),"camera-or-fixture-telemetry-missing"),
+    )
+    for markers,distance,expected in cases:
+        if classify_canopy_runtime_failure(markers,distance)!=expected:
+            raise RuntimeError("BLACK FREQUENCY canopy runtime failure classification regression")
+    print("CANOPY_RUNTIME_FAILURE_CLASSIFICATION_VERIFIED inclusiveReach=10.0 nearbyFixtureDistinctFromMissingPlacement=true finiteGuard=true",flush=True)
+
+
+verify_canopy_runtime_failure_classification()
+
 def canopy_fallback_coverage_valid(profile,horizontal_edge_verified,vertical_edge_verified,under_canopy_verified,exact_lifted_fixture_verified=False):
     if profile not in {"normal","sparse","green-phase"}:
         return False
@@ -8268,6 +8297,9 @@ def capture_test_world():
                            "lastCameraPose":last_camera_pose,
                            "lastFixtureSample":last_fixture_sample,
                            "nearestCameraFixtureSample":nearest_camera_fixture_sample,
+                           "runtimeFailureClass":classify_canopy_runtime_failure(
+                               runtime_marker_count,
+                               (nearest_camera_fixture_sample or {}).get("nearestDistance")),
                            "cameraFixtureHorizontalDistance":camera_fixture_horizontal_distance,
                            "cameraFixtureWithinUnderCanopyReach":(
                                camera_fixture_horizontal_distance is not None
