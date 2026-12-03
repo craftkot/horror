@@ -8215,11 +8215,28 @@ def capture_test_world():
                         tuple(float(value) for value in camera_pose_matches[-1].groups())
                         if camera_pose_matches else None
                     )
+                    fixture_matches=list(CANOPY_FIXTURE_SAMPLE_RE.finditer(log_after))
+                    last_fixture_sample=None
+                    camera_fixture_horizontal_distance=None
+                    if fixture_matches:
+                        fixture_match=fixture_matches[-1]
+                        fixture_x=int(fixture_match.group(1))
+                        fixture_z=int(fixture_match.group(2))
+                        last_fixture_sample={"x":fixture_x,"z":fixture_z,
+                                              "groundY":float(fixture_match.group(3)),
+                                              "anchorX":int(fixture_match.group(8)),
+                                              "anchorZ":int(fixture_match.group(9))}
+                        if last_camera_pose is not None:
+                            camera_fixture_horizontal_distance=math.hypot(
+                                last_camera_pose[0]-(fixture_x+0.5),
+                                last_camera_pose[2]-(fixture_z+0.5))
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           {"missingEvidence":missing_under_canopy_evidence,
                            "runtimePlacementMarkers":runtime_marker_count,
                            "lastCandidateBudget":last_budget,
-                           "lastCameraPose":last_camera_pose},flush=True)
+                           "lastCameraPose":last_camera_pose,
+                           "lastFixtureSample":last_fixture_sample,
+                           "cameraFixtureHorizontalDistance":camera_fixture_horizontal_distance},flush=True)
                     return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
