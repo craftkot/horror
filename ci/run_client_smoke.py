@@ -8236,7 +8236,10 @@ def capture_test_world():
                            "lastCandidateBudget":last_budget,
                            "lastCameraPose":last_camera_pose,
                            "lastFixtureSample":last_fixture_sample,
-                           "cameraFixtureHorizontalDistance":camera_fixture_horizontal_distance},flush=True)
+                           "cameraFixtureHorizontalDistance":camera_fixture_horizontal_distance,
+                           "cameraFixtureWithinUnderCanopyReach":(
+                               camera_fixture_horizontal_distance is not None
+                               and camera_fixture_horizontal_distance<=10.0)},flush=True)
                     return False
             stacked_priority_marker=(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_STACKED_PLANT_PRIORITY_PROFILE_VERIFIED "
