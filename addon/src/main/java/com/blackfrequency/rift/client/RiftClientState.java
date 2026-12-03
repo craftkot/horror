@@ -4155,7 +4155,6 @@ public final class RiftClientState {
                 boolean underCanopyAccent=false;
                 boolean underCanopyAdjacent=false;
                 int underCanopyTargetX=x,underCanopyTargetZ=z;
-                boolean safeCamera=isSafeCameraPosition(camera);
                 boolean cameraAboveAccent=shouldPlaceCanopyAccentBelowCamera(accentY,camera.y);
                 boolean cameraOccluded=leafTopAccent && safeCamera && !cameraAboveAccent
                     && isCanopyAccentParticleOccluded(level,camera,x+.5D,accentY,z+.5D);
