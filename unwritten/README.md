@@ -7,12 +7,12 @@ Original adaptive horror mod for Minecraft 26.3, NeoForge 26.3.0.118, Java 25. E
 - Bounded region visit history and per-world, per-player versioned state files under unwritten/. Periodic, disconnect and shutdown saves.
 - Data-pack registered Help and Sacrifice story dimensions with a safe spawn manager, story-triggered transitions and distinct horror-pressure tuning.
 - Karma changes from killing monsters (+1), passive land or water creatures (-3).
-- Targeted spatial sounds, a temporary client-only watcher using a vanilla enderman placeholder, and a dedicated registered Stalker mob for bounded server-side chase encounters.
+- Targeted spatial sounds and private apparitions rendered with the original Watcher model, plus a dedicated registered Stalker mob for bounded server-side chase encounters.
 - Private temporary obsidian apparition restored from authoritative world state, without changing actual blocks.
 
 ## Model and asset provenance
-- The social mimic uses Minecraft's vanilla player renderer, source player's skin and equipment data.
-- The Stalker now uses the **original Watcher model, texture, glow layers and animations from Alex's Caves**, through the 26.3 NeoForge continuation **Alex's Caves Continued 1.1.3**. The project does not copy or repackage those assets; it uses the source mod's renderer at runtime.
+- The social mimic uses Minecraft's vanilla player renderer, source player's skin and equipment data; this is intentional because it impersonates a real player.
+- The Stalker and distant apparitions use the **original Watcher model, texture, glow layers and animations from Alex's Caves**, through the 26.3 NeoForge continuation **Alex's Caves Continued 1.1.3**. The project does not copy or repackage those assets; it uses the source mod's renderer at runtime.
 - Required runtime dependencies: [Alex's Caves Continued](https://modrinth.com/mod/alexs-caves-continued) (LGPL-3.0) and [CodxLib](https://modrinth.com/mod/codxlib) (required by Alex's Caves Continued). Install the NeoForge 26.3 builds on both server and clients. A small compatibility mixin maps Alex's Caves 1.1.3's removed `ModConfig.Type.COMMON` reference to NeoForge 26.3's equivalent `LOCAL`; it does not patch or repackage the dependency.
 - The source model is a Watcher, not a bespoke Stalker design. The Unwritten AI owns its movement/chase; the original Watcher possession mechanic is explicitly disabled in this adapter.
 - The Broken Script and The Stalker Horror assets are not copied: their published asset terms do not grant unrestricted reuse. A compatible source model is used instead.

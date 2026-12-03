@@ -64,7 +64,7 @@ final class Apparitions {
         float facing=facing(point,p.position());
         int id=nextId--;
         p.connection.send(new ClientboundAddEntityPacket(id,UUID.randomUUID(),point.x,point.y,point.z,
-            0f,facing,Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace(mine?"husk":"enderman"))),0,Vec3.ZERO,facing));
+            0f,facing,Objects.requireNonNull(BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("unwritten","stalker"))),0,Vec3.ZERO,facing));
         active.put(p.getUUID(),new Ghost(id,p,p.level(),point,0,0,stalk,mine,-1,0));
         return true;
     }
