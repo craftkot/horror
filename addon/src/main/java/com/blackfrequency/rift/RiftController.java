@@ -3318,22 +3318,13 @@ public final class RiftController {
                 surfaceYTotal+=particleY;
                 samples++;
             }
-            // Preserve two bright accents per arm. In a bounded canopy column, move the
-            // second accent above leaves instead of spending another particle or packet.
+            // Keep the first accent anchored to the sampled fissure surface so the crack
+            // remains readable beneath nearby leaves; only the second accent may lift above
+            // a bounded canopy. This preserves the per-arm particle budget and camera cue.
             if(armAccentSamples>=FISSURE_MOTES_PER_SAMPLE) {
-                // A single valid accent sample is enough to place one visible mote above
-                // a bounded canopy. Keep the same particle budget; do not require a second
-                // sample merely to make the fissure readable from beneath the leaves.
-                if(canopyAccentSegment>0 && armAccentSamples<2*FISSURE_MOTES_PER_SAMPLE) {
-                    level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
-                        canopyAccentX,canopyAccentY+.025D+canopyAccentPulse,canopyAccentZ,
-                        FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
-                    canopyAccentArms++;
-                } else {
-                    level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
-                        firstAccentX,firstAccentY+firstAccentPulse,firstAccentZ,
-                        FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
-                }
+                level.sendParticles(SURFACE_FISSURE_ACCENT_DUST,
+                    firstAccentX,firstAccentY+firstAccentPulse,firstAccentZ,
+                    FISSURE_MOTES_PER_SAMPLE,.045,.025,.045,.006);
                 accentDustMotes+=FISSURE_MOTES_PER_SAMPLE;
             }
             if(armAccentSamples>=2*FISSURE_MOTES_PER_SAMPLE) {
