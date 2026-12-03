@@ -4106,9 +4106,10 @@ public final class RiftClientState {
             long dimensionSalt=canopyAccentDimensionSalt(level.dimension().location().toString());
             int start=canopyAccentCandidateIndex(groundCanopyAccentCandidateCursor,0,candidateCount);
             Vec3 cameraLook=canopyAccentCameraLookVector();
-            double cameraX=isSafeCameraPosition(camera)?camera.x:Double.NaN;
-            double cameraY=isSafeCameraPosition(camera)?camera.y:Double.NaN;
-            double cameraZ=isSafeCameraPosition(camera)?camera.z:Double.NaN;
+            boolean safeCamera=isSafeCameraPosition(camera);
+            double cameraX=safeCamera?camera.x:Double.NaN;
+            double cameraY=safeCamera?camera.y:Double.NaN;
+            double cameraZ=safeCamera?camera.z:Double.NaN;
             int orderedCount=buildCanopyAccentSpatialOrder(GROUND_CANOPY_ACCENT_X,GROUND_CANOPY_ACCENT_Z,
                 GROUND_CANOPY_ACCENT_Y,GROUND_CANOPY_ACCENT_ARM,candidateCount,start,
                 GROUND_CANOPY_ACCENT_SPATIAL_ORDER,GROUND_CANOPY_ACCENT_SPATIAL_SELECTED,
