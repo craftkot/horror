@@ -7842,7 +7842,7 @@ def capture_test_world():
                     or "int cameraChunkX=canopyAccentChunkCoordinate(camera.x);" not in camera_source
                     or "int targetChunkX=canopyAccentChunkCoordinate(targetX);" not in camera_source
                     or "private static boolean isCanopyAccentParticleOccluded(Level level,Vec3 camera," not in camera_source
-                    or "net.minecraft.world.level.ClipContext.Block.OUTLINE" not in camera_source
+                    or "net.minecraft.world.level.ClipContext.Block.COLLIDER" not in camera_source
                     or "findCanopyAccentUnderCanopyParticleY(level,x,z,groundY,camera,leafBlockY,worldAnchorX,worldAnchorZ,SURFACE_CURSOR)" not in camera_source_compact
                     or not under_canopy_camera_method
                     or "new Vec3(" in under_canopy_camera_method.group(0)
