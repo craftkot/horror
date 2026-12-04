@@ -264,9 +264,11 @@ def verify_canopy_numeric_marker_profiles():
     invalid_particle_block=valid_runtime.replace("particleBlockY=77","particleBlockY=78")
     invalid_camera_distance=valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=11.0")
     invalid_full_camera_distance=valid_runtime.replace("cameraY=79.62","cameraY=110.0")
-    boundary_camera_distance=(valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=10.0")
+    boundary_camera_distance=(valid_runtime.replace(
+        "cameraDeltaX=3.0",f"cameraDeltaX={CANOPY_UNDER_CANOPY_CAMERA_HORIZONTAL_REACH}")
         .replace("cameraDeltaZ=4.0","cameraDeltaZ=0.0"))
-    outside_camera_distance=(valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=10.0001")
+    outside_camera_distance=(valid_runtime.replace(
+        "cameraDeltaX=3.0",f"cameraDeltaX={math.nextafter(CANOPY_UNDER_CANOPY_CAMERA_HORIZONTAL_REACH,math.inf)}")
         .replace("cameraDeltaZ=4.0","cameraDeltaZ=0.0"))
     invalid_scale=valid_runtime.replace("scale=4.0","scale=3.0")
     if (not canopy_under_canopy_runtime_marker_matches(valid_runtime)
