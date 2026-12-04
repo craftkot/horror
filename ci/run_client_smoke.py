@@ -109,7 +109,8 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
             continue
         if (all(math.isfinite(value) for value in
                 (leaf_top,particle_y,camera_y,camera_delta_x,camera_delta_z,scale))
-                and leaf_top>camera_y and particle_block==math.floor(particle_y)
+                and leaf_top>camera_y and particle_block<leaf_block
+                and particle_block==math.floor(particle_y)
                 and abs(particle_block-leaf_block)<=search_limit
                 and math.isclose(particle_y,particle_block+.24,rel_tol=0.0,abs_tol=1.0E-6)
                 and particle_y<camera_y-.25
