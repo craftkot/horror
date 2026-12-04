@@ -3443,7 +3443,7 @@ public final class RiftClientState {
             if(targetBlockY==Integer.MIN_VALUE) return Double.NaN;
             double cameraDeltaX=camera.x-(sourceX+.5D);
             double cameraDeltaZ=camera.z-(sourceZ+.5D);
-            int rejectedRange=0,rejectedBorder=0,rejectedChunk=0,rejectedSurface=0;
+            int rejectedAnchorRadius=0,rejectedCameraReach=0,rejectedBorder=0,rejectedChunk=0,rejectedSurface=0;
             int rejectedOccupied=0,rejectedHeight=0,rejectedOcclusion=0,airCandidates=0;
             for(int pass=0;pass<GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS;pass++) {
                 int offsetX=canopyAccentUnderCanopyAdjacentOffsetX(pass,cameraDeltaX,cameraDeltaZ);
@@ -3456,9 +3456,12 @@ public final class RiftClientState {
                 if(targetXValue<Integer.MIN_VALUE || targetXValue>Integer.MAX_VALUE
                     || targetZValue<Integer.MIN_VALUE || targetZValue>Integer.MAX_VALUE) continue;
                 int targetX=(int)targetXValue,targetZ=(int)targetZValue;
-                if(!isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)
-                    || !isCanopyAccentUnderCanopyWithinCameraReach(camera,targetX+.5D,targetZ+.5D)) {
-                    rejectedRange++;
+                if(!isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)) {
+                    rejectedAnchorRadius++;
+                    continue;
+                }
+                if(!isCanopyAccentUnderCanopyWithinCameraReach(camera,targetX+.5D,targetZ+.5D)) {
+                    rejectedCameraReach++;
                     continue;
                 }
                 cursor.set(targetX,targetBlockY,targetZ);
@@ -3513,10 +3516,10 @@ public final class RiftClientState {
             }
             if(VERIFY_GROUND_MESH_PROFILES) {
                 com.mojang.logging.LogUtils.getLogger().info(
-                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_UNDER_CANOPY_MISS sourceX={} sourceZ={} targetBlockY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} columns={} airCandidates={} rejectedRange={} rejectedBorder={} rejectedChunk={} rejectedSurface={} rejectedOccupied={} rejectedHeight={} rejectedOcclusion={} loadedOnly=true radius=48",
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_UNDER_CANOPY_MISS sourceX={} sourceZ={} targetBlockY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} columns={} airCandidates={} rejectedAnchorRadius={} rejectedCameraReach={} rejectedBorder={} rejectedChunk={} rejectedSurface={} rejectedOccupied={} rejectedHeight={} rejectedOcclusion={} loadedOnly=true radius=48",
                     sourceX,sourceZ,targetBlockY,camera.y,cameraDeltaX,cameraDeltaZ,
                     GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS,
-                    airCandidates,rejectedRange,rejectedBorder,rejectedChunk,rejectedSurface,
+                    airCandidates,rejectedAnchorRadius,rejectedCameraReach,rejectedBorder,rejectedChunk,rejectedSurface,
                     rejectedOccupied,rejectedHeight,rejectedOcclusion);
             }
             return Double.NaN;
