@@ -3496,8 +3496,11 @@ public final class RiftClientState {
                     rejectedSurfaceAtOrAboveMax++;
                     continue;
                 }
-                long minimumSearchY=Math.max((long)surfaceY,(long)targetBlockY-searchBlocks+1L);
-                for(long candidateY=targetBlockY;candidateY>=minimumSearchY;candidateY--) {
+                // Keep the bounded probe adjacent to the sampled ground, not at the top of a tall canopy gap.
+                // Otherwise a high targetBlockY can spend the entire budget above the valid particle-height band.
+                long minimumSearchY=(long)surfaceY+1L;
+                long maximumSearchY=Math.min((long)targetBlockY,minimumSearchY+(long)searchBlocks-1L);
+                for(long candidateY=maximumSearchY;candidateY>=minimumSearchY;candidateY--) {
                     if(candidateY<level.getMinBuildHeight() || candidateY>=level.getMaxBuildHeight()) break;
                     cursor.set(targetX,(int)candidateY,targetZ);
                     if(!level.getWorldBorder().isWithinBounds(cursor)) break;
