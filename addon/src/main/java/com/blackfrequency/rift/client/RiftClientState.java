@@ -3485,6 +3485,12 @@ public final class RiftClientState {
                         return particleY;
                 }
             }
+            if(VERIFY_GROUND_MESH_PROFILES) {
+                com.mojang.logging.LogUtils.getLogger().info(
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_UNDER_CANOPY_MISS sourceX={} sourceZ={} targetBlockY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} columns={} loadedOnly=true radius=48",
+                    sourceX,sourceZ,targetBlockY,camera.y,cameraDeltaX,cameraDeltaZ,
+                    GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS);
+            }
             return Double.NaN;
         }
 
