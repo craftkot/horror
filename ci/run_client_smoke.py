@@ -7839,6 +7839,7 @@ def capture_test_world():
                     or not re.search(
                         r"if\s*\(\s*VERIFY_GROUND_MESH_PROFILES\s*&&\s*!canopyAccentLeafEdgeFallbackRuntimeLogged\s*\)\s*\{\s*com\.mojang\.logging\.LogUtils\.getLogger\(\)\.info\(\s*\"BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LEAF_EDGE_ALTERNATE_APPLIED",
                         camera_source)
+                    or "boolean cameraAboveAccent=safeCamera && shouldPlaceCanopyAccentBelowCamera(accentY,camera.y);" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=true;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP[candidate]=false;" not in camera_source
                     or "GROUND_CANOPY_ACCENT_LEAF_TOP=new boolean[GROUND_CANOPY_ACCENT_CANDIDATE_BUDGET];" not in camera_source
