@@ -3333,7 +3333,7 @@ public final class RiftClientState {
             if(!Double.isFinite(distanceSquared) || distanceSquared<.01D || distanceSquared>24.0D*24.0D)
                 return true;
             var hit=level.clip(new net.minecraft.world.level.ClipContext(
-                camera,target,net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                camera,target,net.minecraft.world.level.ClipContext.Block.COLLIDER,
                 net.minecraft.world.level.ClipContext.Fluid.NONE,Minecraft.getInstance().player));
             return hit.getType()!=net.minecraft.world.phys.HitResult.Type.MISS
                 && camera.distanceToSqr(hit.getLocation())>.09D
