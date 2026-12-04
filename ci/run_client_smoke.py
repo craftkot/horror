@@ -8290,6 +8290,13 @@ def capture_test_world():
                             # is logged separately and may be far from the final camera.
                             camera_fixture_horizontal_distance=nearest[1]
                             camera_fixture_plant_horizontal_distance=nearest[2]
+                    adjacent_fixture_particle_match=re.search(
+                        r"adjacent stacked-plant particle verified.*?['\"]particleY['\"]\s*:\s*(-?\d+(?:\.\d+)?)",
+                        log_after)
+                    adjacent_fixture_particle_y=(
+                        float(adjacent_fixture_particle_match.group(1))
+                        if adjacent_fixture_particle_match else None)
+                    camera_y=last_camera_pose[1] if last_camera_pose is not None else None
                     print("WORLD_CAPTURE_FAIL: Normal canopy camera did not receive a verified near-camera under-canopy accent",
                           {"missingEvidence":missing_under_canopy_evidence,
                            "runtimePlacementMarkers":runtime_marker_count,
@@ -8297,6 +8304,10 @@ def capture_test_world():
                            "lastCameraPose":last_camera_pose,
                            "lastFixtureSample":last_fixture_sample,
                            "nearestCameraFixtureSample":nearest_camera_fixture_sample,
+                           "adjacentFixtureParticleY":adjacent_fixture_particle_y,
+                           "adjacentFixtureParticleAboveCamera":(
+                               adjacent_fixture_particle_y is not None and camera_y is not None
+                               and adjacent_fixture_particle_y>camera_y),
                            "runtimeFailureClass":classify_canopy_runtime_failure(
                                runtime_marker_count,
                                (nearest_camera_fixture_sample or {}).get("nearestDistance")),
