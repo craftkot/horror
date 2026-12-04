@@ -3445,6 +3445,7 @@ public final class RiftClientState {
             double cameraDeltaZ=camera.z-(sourceZ+.5D);
             int rejectedAnchorRadius=0,rejectedCameraReach=0,rejectedBorder=0,rejectedChunk=0;
             int rejectedSurfaceBelowMin=0,rejectedSurfaceAtOrAboveMax=0;
+            int minimumObservedSurfaceY=Integer.MAX_VALUE,maximumObservedSurfaceY=Integer.MIN_VALUE;
             int rejectedOccupied=0,rejectedHeight=0,rejectedOcclusion=0,airCandidates=0;
             for(int pass=0;pass<GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS;pass++) {
                 int offsetX=canopyAccentUnderCanopyAdjacentOffsetX(pass,cameraDeltaX,cameraDeltaZ);
@@ -3485,6 +3486,8 @@ public final class RiftClientState {
                 int surfaceY=chunk.getHeight(
                     net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     targetX&15,targetZ&15);
+                minimumObservedSurfaceY=Math.min(minimumObservedSurfaceY,surfaceY);
+                maximumObservedSurfaceY=Math.max(maximumObservedSurfaceY,surfaceY);
                 if(surfaceY<=level.getMinBuildHeight()) {
                     rejectedSurfaceBelowMin++;
                     continue;
@@ -3521,7 +3524,7 @@ public final class RiftClientState {
             }
             if(VERIFY_GROUND_MESH_PROFILES) {
                 com.mojang.logging.LogUtils.getLogger().info(
-                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_UNDER_CANOPY_MISS sourceX={} sourceZ={} targetBlockY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} columns={} airCandidates={} rejectedAnchorRadius={} rejectedCameraReach={} rejectedBorder={} rejectedChunk={} rejectedSurfaceBelowMin={} rejectedSurfaceAtOrAboveMax={} rejectedOccupied={} rejectedHeight={} rejectedOcclusion={} loadedOnly=true radius=48",
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_UNDER_CANOPY_MISS sourceX={} sourceZ={} targetBlockY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} columns={} airCandidates={} rejectedAnchorRadius={} rejectedCameraReach={} rejectedBorder={} rejectedChunk={} rejectedSurfaceBelowMin={} rejectedSurfaceAtOrAboveMax={} minObservedSurfaceY={} maxObservedSurfaceY={} minBuildHeight={} maxBuildHeight={} rejectedOccupied={} rejectedHeight={} rejectedOcclusion={} loadedOnly=true radius=48",
                     sourceX,sourceZ,targetBlockY,camera.y,cameraDeltaX,cameraDeltaZ,
                     GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS,
                     airCandidates,rejectedAnchorRadius,rejectedCameraReach,rejectedBorder,rejectedChunk,
