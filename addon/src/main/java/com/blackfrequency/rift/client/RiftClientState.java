@@ -3528,7 +3528,11 @@ public final class RiftClientState {
                     sourceX,sourceZ,targetBlockY,camera.y,cameraDeltaX,cameraDeltaZ,
                     GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS,
                     airCandidates,rejectedAnchorRadius,rejectedCameraReach,rejectedBorder,rejectedChunk,
-                    rejectedSurfaceBelowMin,rejectedSurfaceAtOrAboveMax,rejectedOccupied,rejectedHeight,rejectedOcclusion);
+                    rejectedSurfaceBelowMin,rejectedSurfaceAtOrAboveMax,
+                    minimumObservedSurfaceY==Integer.MAX_VALUE?-1:minimumObservedSurfaceY,
+                    maximumObservedSurfaceY==Integer.MIN_VALUE?-1:maximumObservedSurfaceY,
+                    level.getMinBuildHeight(),level.getMaxBuildHeight(),
+                    rejectedOccupied,rejectedHeight,rejectedOcclusion);
             }
             return Double.NaN;
         }
