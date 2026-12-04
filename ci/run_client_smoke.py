@@ -262,7 +262,7 @@ def verify_canopy_numeric_marker_profiles():
         "palette=under-canopy scale=4.0 loadedOnly=true radius=48 clientOnly=true"
     )
     invalid_particle_block=valid_runtime.replace("particleBlockY=77","particleBlockY=78")
-    invalid_camera_distance=valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=11.0")
+    invalid_camera_distance=valid_runtime.replace("cameraDeltaX=3.0","cameraDeltaX=17.0")
     invalid_full_camera_distance=valid_runtime.replace("cameraY=79.62","cameraY=110.0")
     boundary_camera_distance=(valid_runtime.replace(
         "cameraDeltaX=3.0",f"cameraDeltaX={CANOPY_UNDER_CANOPY_CAMERA_HORIZONTAL_REACH}")
