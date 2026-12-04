@@ -179,9 +179,19 @@ verify_lifted_canopy_fixture_marker_profile()
 
 def verify_under_canopy_fixture_marker_profile():
     valid=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_UNDER_CANOPY_PARTICLE_EMITTED "
-           "x=522 z=513 leafTopY=78.88 leafBlockY=77 particleBlockY=78 particleY=78.24 "
+           "x=522 z=513 leafTopY=78.88 leafBlockY=78 particleBlockY=77 particleY=77.24 "
            "cameraY=78.62 cameraDeltaX=-6.0 cameraDeltaZ=5.0 maxSearchBlocks=6 "
            "palette=under-canopy scale=4.0 loadedOnly=true radius=48 clientOnly=true")
+    # Keep the fixture physically possible: the eye is below the leaf plane,
+    # while the mote occupies the air cell immediately beneath that leaf.
+    geometry={key:float(value) for key,value in re.findall(
+        r"\\b(leafTopY|leafBlockY|particleBlockY|particleY|cameraY)=([-+0-9.eE]+)",valid)}
+    if (len(geometry)!=5
+            or not geometry["particleBlockY"]<geometry["leafBlockY"]
+            or not math.floor(geometry["particleY"])==geometry["particleBlockY"]
+            or not geometry["particleY"]<geometry["cameraY"]<geometry["leafTopY"]
+            or not geometry["leafBlockY"]+1.0>geometry["cameraY"]):
+        raise RuntimeError("BLACK FREQUENCY under-canopy fixture geometry is internally inconsistent")
     wrong_fixture=valid.replace("x=522 z=513","x=523 z=513")
     wrong_scale=valid.replace("scale=4.0","scale=3.0")
     wrong_leaf_height=valid.replace("leafBlockY=77","leafBlockY=76")
