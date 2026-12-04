@@ -912,7 +912,7 @@ public final class RiftClientState {
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_VERTICAL_OFFSET=.24D;
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE=.25D;
         // Keep under-canopy fallback motes within a predictable camera-facing horizontal envelope.
-        private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE=10.0D;
+        private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE=16.0D;
         private static final double GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE_SQUARED=
             GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE
                 *GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE;
