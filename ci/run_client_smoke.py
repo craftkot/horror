@@ -185,10 +185,15 @@ def verify_under_canopy_fixture_marker_profile():
     wrong_fixture=valid.replace("x=522 z=513","x=523 z=513")
     wrong_scale=valid.replace("scale=4.0","scale=3.0")
     wrong_leaf_height=valid.replace("leafBlockY=77","leafBlockY=76")
+    # A lifted mote above the camera proves the adjacent-bush fallback only;
+    # it must never be accepted as evidence of a particle beneath the canopy.
+    lifted_only=("BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_LIFTED_PARTICLE_EMITTED "
+                 "x=522 y=79.4 z=513 skippedPlants=1 source=adjacent loadedOnly=true radius=48 clientOnly=true")
     if (not has_under_canopy_fixture_marker(valid,522,513,77)
             or has_under_canopy_fixture_marker(wrong_fixture,522,513,77)
             or has_under_canopy_fixture_marker(wrong_scale,522,513,77)
-            or has_under_canopy_fixture_marker(wrong_leaf_height,522,513,77)):
+            or has_under_canopy_fixture_marker(wrong_leaf_height,522,513,77)
+            or canopy_under_canopy_runtime_marker_matches(lifted_only)):
         raise RuntimeError("BLACK FREQUENCY exact under-canopy fixture marker regression")
     print("CANOPY_UNDER_CANOPY_FIXTURE_MARKER_PROFILE_VERIFIED exactCoordinates=true boundedCamera=true loadedOnly=true radius=48",flush=True)
 
