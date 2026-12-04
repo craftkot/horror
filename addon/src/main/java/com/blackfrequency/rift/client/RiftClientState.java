@@ -3443,6 +3443,8 @@ public final class RiftClientState {
             if(targetBlockY==Integer.MIN_VALUE) return Double.NaN;
             double cameraDeltaX=camera.x-(sourceX+.5D);
             double cameraDeltaZ=camera.z-(sourceZ+.5D);
+            int rejectedRange=0,rejectedBorder=0,rejectedChunk=0,rejectedSurface=0;
+            int rejectedOccupied=0,rejectedHeight=0,rejectedOcclusion=0,airCandidates=0;
             for(int pass=0;pass<GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS;pass++) {
                 int offsetX=canopyAccentUnderCanopyAdjacentOffsetX(pass,cameraDeltaX,cameraDeltaZ);
                 int offsetZ=canopyAccentUnderCanopyAdjacentOffsetZ(pass,cameraDeltaX,cameraDeltaZ);
@@ -3455,41 +3457,67 @@ public final class RiftClientState {
                     || targetZValue<Integer.MIN_VALUE || targetZValue>Integer.MAX_VALUE) continue;
                 int targetX=(int)targetXValue,targetZ=(int)targetZValue;
                 if(!isCanopyAccentLeafEdgeTargetWithinRadius(targetX,targetZ,worldAnchorX,worldAnchorZ)
-                    || !isCanopyAccentUnderCanopyWithinCameraReach(camera,targetX+.5D,targetZ+.5D))
+                    || !isCanopyAccentUnderCanopyWithinCameraReach(camera,targetX+.5D,targetZ+.5D)) {
+                    rejectedRange++;
                     continue;
+                }
                 cursor.set(targetX,targetBlockY,targetZ);
-                if(!level.getWorldBorder().isWithinBounds(cursor)) continue;
+                if(!level.getWorldBorder().isWithinBounds(cursor)) {
+                    rejectedBorder++;
+                    continue;
+                }
                 if(shouldProbeCanopyAccentTargetChunk(
                         targetX,targetZ,sourceX,sourceZ,true)
-                        && !level.hasChunk(targetX>>4,targetZ>>4)) continue;
+                        && !level.hasChunk(targetX>>4,targetZ>>4)) {
+                    rejectedChunk++;
+                    continue;
+                }
                 var chunk=level.getChunkSource().getChunk(
                     targetX>>4,targetZ>>4,net.minecraft.world.level.chunk.ChunkStatus.FULL,false);
-                if(chunk==null) continue;
+                if(chunk==null) {
+                    rejectedChunk++;
+                    continue;
+                }
                 int surfaceY=chunk.getHeight(
                     net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     targetX&15,targetZ&15);
-                if(surfaceY<=level.getMinBuildHeight() || surfaceY>=level.getMaxBuildHeight()) continue;
+                if(surfaceY<=level.getMinBuildHeight() || surfaceY>=level.getMaxBuildHeight()) {
+                    rejectedSurface++;
+                    continue;
+                }
                 long minimumSearchY=Math.max((long)surfaceY,(long)targetBlockY-searchBlocks+1L);
                 for(long candidateY=targetBlockY;candidateY>=minimumSearchY;candidateY--) {
                     if(candidateY<level.getMinBuildHeight() || candidateY>=level.getMaxBuildHeight()) break;
                     cursor.set(targetX,(int)candidateY,targetZ);
                     if(!level.getWorldBorder().isWithinBounds(cursor)) break;
                     BlockState candidate=level.getBlockState(cursor);
-                    if(!candidate.isAir()) continue;
+                    if(!candidate.isAir()) {
+                        rejectedOccupied++;
+                        continue;
+                    }
+                    airCandidates++;
                     double particleY=canopyAccentUnderCanopyParticleY(
                         (int)candidateY-1,0,(double)surfaceY);
-                    if(Double.isFinite(particleY)
-                        && particleY<camera.y-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE
-                        && !isCanopyAccentParticleOccluded(level,camera,
-                            targetX+.5D,particleY,targetZ+.5D))
-                        return particleY;
+                    if(!Double.isFinite(particleY)
+                        || particleY>=camera.y-GROUND_CANOPY_ACCENT_UNDER_CANOPY_CAMERA_CLEARANCE) {
+                        rejectedHeight++;
+                        continue;
+                    }
+                    if(isCanopyAccentParticleOccluded(level,camera,
+                            targetX+.5D,particleY,targetZ+.5D)) {
+                        rejectedOcclusion++;
+                        continue;
+                    }
+                    return particleY;
                 }
             }
             if(VERIFY_GROUND_MESH_PROFILES) {
                 com.mojang.logging.LogUtils.getLogger().info(
-                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_UNDER_CANOPY_MISS sourceX={} sourceZ={} targetBlockY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} columns={} loadedOnly=true radius=48",
+                    "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_ADJACENT_UNDER_CANOPY_MISS sourceX={} sourceZ={} targetBlockY={} cameraY={} cameraDeltaX={} cameraDeltaZ={} columns={} airCandidates={} rejectedRange={} rejectedBorder={} rejectedChunk={} rejectedSurface={} rejectedOccupied={} rejectedHeight={} rejectedOcclusion={} loadedOnly=true radius=48",
                     sourceX,sourceZ,targetBlockY,camera.y,cameraDeltaX,cameraDeltaZ,
-                    GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS);
+                    GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_COLUMNS,
+                    airCandidates,rejectedRange,rejectedBorder,rejectedChunk,rejectedSurface,
+                    rejectedOccupied,rejectedHeight,rejectedOcclusion);
             }
             return Double.NaN;
         }
