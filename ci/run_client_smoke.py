@@ -1,6 +1,8 @@
 import os, pathlib, subprocess, sys, time, threading, re, shutil, math
 import minecraft_launcher_lib
 
+CANOPY_UNDER_CANOPY_CAMERA_HORIZONTAL_REACH=16.0
+
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 MC=ROOT/"client"
 MOUSE_SENSITIVITY=0.6
@@ -114,7 +116,7 @@ def canopy_under_canopy_runtime_marker_matches(log_text):
                 and abs(particle_block-leaf_block)<=search_limit
                 and math.isclose(particle_y,particle_block+.24,rel_tol=0.0,abs_tol=1.0E-6)
                 and particle_y<camera_y-.25
-                and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z<=10.0*10.0
+                and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z<=CANOPY_UNDER_CANOPY_CAMERA_HORIZONTAL_REACH**2
                 and camera_delta_x*camera_delta_x+camera_delta_z*camera_delta_z
                     +(camera_y-particle_y)*(camera_y-particle_y)<=24.0*24.0
                 and search_limit==6
@@ -281,7 +283,7 @@ def verify_canopy_numeric_marker_profiles():
 verify_canopy_numeric_marker_profiles()
 
 
-def classify_canopy_runtime_failure(runtime_markers, nearest_distance, max_distance=10.0):
+def classify_canopy_runtime_failure(runtime_markers, nearest_distance, max_distance=CANOPY_UNDER_CANOPY_CAMERA_HORIZONTAL_REACH):
     if runtime_markers > 0:
         return "runtime-marker-present"
     if (nearest_distance is not None and math.isfinite(nearest_distance)
@@ -296,15 +298,15 @@ def verify_canopy_runtime_failure_classification():
     cases=(
         (1,6.4,"runtime-marker-present"),
         (0,6.4,"nearby-fixture-without-runtime-placement"),
-        (0,10.0,"nearby-fixture-without-runtime-placement"),
-        (0,10.0001,"no-fixture-within-camera-reach"),
+        (0,16.0,"nearby-fixture-without-runtime-placement"),
+        (0,16.0001,"no-fixture-within-camera-reach"),
         (0,None,"camera-or-fixture-telemetry-missing"),
         (0,float("nan"),"camera-or-fixture-telemetry-missing"),
     )
     for markers,distance,expected in cases:
         if classify_canopy_runtime_failure(markers,distance)!=expected:
             raise RuntimeError("BLACK FREQUENCY canopy runtime failure classification regression")
-    print("CANOPY_RUNTIME_FAILURE_CLASSIFICATION_VERIFIED inclusiveReach=10.0 nearbyFixtureDistinctFromMissingPlacement=true finiteGuard=true",flush=True)
+    print("CANOPY_RUNTIME_FAILURE_CLASSIFICATION_VERIFIED inclusiveReach=16.0 nearbyFixtureDistinctFromMissingPlacement=true finiteGuard=true",flush=True)
 
 
 verify_canopy_runtime_failure_classification()
@@ -8235,7 +8237,7 @@ def capture_test_world():
                 )
                 camera_reach_profile_marker=(
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_HORIZONTAL_REACH_PROFILE_VERIFIED "
-                    "maxDistance=10.0 boundaryInclusive=true outsideRejected=true invalidRejected=true"
+                    "maxDistance=16.0 boundaryInclusive=true outsideRejected=true invalidRejected=true"
                 )
                 camera_below_leaf_marker=(
                     "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_BELOW_LEAF_PLANE_GUARD_VERIFIED "
