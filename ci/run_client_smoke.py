@@ -7832,7 +7832,7 @@ def capture_test_world():
                     or "new Vec3(" in (adjacent_under_canopy_camera_method.group(0) if adjacent_under_canopy_camera_method else "")
                     or "isSafeCameraPosition(camera)" not in (adjacent_under_canopy_camera_method.group(0) if adjacent_under_canopy_camera_method else "")
                     or "isCanopyAccentParticleOccluded(level,camera," not in (adjacent_under_canopy_camera_method.group(0) if adjacent_under_canopy_camera_method else "")
-                    or "findAdjacentCanopyAccentUnderCanopyParticleY(level,blockX,blockZ,camera,leafBlockY,worldAnchorX,worldAnchorZ,cursor)" not in camera_source_compact
+                    or "findAdjacentCanopyAccentUnderCanopyParticleY(level,blockX,blockZ,camera,effectiveLeafBlockY,worldAnchorX,worldAnchorZ,cursor)" not in camera_source_compact
                     or not re.search(
                         r"boolean\s+visibilityFallbackRequired\s*=\s*shouldTryCanopyAccentVisibilityFallback\(\s*leafTopAccent\s*,\s*safeCamera\s*,\s*cameraAboveAccent\s*,\s*cameraOccluded\s*\)\s*;\s*if\s*\(\s*visibilityFallbackRequired\s*\)",
                         camera_source)
