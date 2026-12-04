@@ -3675,9 +3675,12 @@ public final class RiftClientState {
                 && !shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,0.0D,0.0D,1.0D)
                 && shouldEmitCanopyAccentInCameraView(2.5D,1.0D,.5D,.5D,1.0D,.5D,Double.NaN,0.0D,0.0D);
             boolean cameraReachProfile=
-                isCanopyAccentUnderCanopyWithinCameraReach(new Vec3(.5D,70.0D,.5D),10.5D,.5D)
+                isCanopyAccentUnderCanopyWithinCameraReach(
+                    new Vec3(.5D,70.0D,.5D),
+                    .5D+GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE,.5D)
                 && !isCanopyAccentUnderCanopyWithinCameraReach(
-                    new Vec3(.5D,70.0D,.5D),Math.nextUp(10.5D),.5D)
+                    new Vec3(.5D,70.0D,.5D),
+                    Math.nextUp(.5D+GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE),.5D)
                 && !isCanopyAccentUnderCanopyWithinCameraReach(
                     new Vec3(.5D,70.0D,.5D),Double.NaN,.5D);
             boolean stackedPlantLeafPlaneProfile=
@@ -3745,7 +3748,8 @@ public final class RiftClientState {
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_ADJACENT_SEARCH_BLOCKS,
                 GROUND_CANOPY_ACCENT_UNDER_CANOPY_DIAGONAL_SEARCH_BLOCKS);
             com.mojang.logging.LogUtils.getLogger().info(
-                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_HORIZONTAL_REACH_PROFILE_VERIFIED maxDistance=10.0 boundaryInclusive=true outsideRejected=true invalidRejected=true");
+                "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_CAMERA_HORIZONTAL_REACH_PROFILE_VERIFIED maxDistance={} boundaryInclusive=true outsideRejected=true invalidRejected=true",
+                GROUND_CANOPY_ACCENT_UNDER_CANOPY_MAX_CAMERA_HORIZONTAL_DISTANCE);
             com.mojang.logging.LogUtils.getLogger().info(
                 "BLACK_FREQUENCY_TEST GROUND_CANOPY_ACCENT_OCCLUSION_FALLBACK_PROFILE_VERIFIED leafTopOnly=true cameraAboveOrOccluded=true sameChunkRay=true loadedOnly=true radiusBounded=true particleBudgetUnchanged=true");
             com.mojang.logging.LogUtils.getLogger().info(
