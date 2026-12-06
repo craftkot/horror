@@ -13,6 +13,9 @@ neoForge {
         client {
             client()
             gameDirectory = project.file('run/client')
+            if (providers.gradleProperty('unwrittenEssentialSmoke').isPresent()) {
+                systemProperty 'unwritten.essentialApiSmoke', 'true'
+            }
             if (providers.gradleProperty('unwrittenClientSmoke').isPresent()) {
                 systemProperty 'unwritten.clientSmoke', 'true'
             }
@@ -54,6 +57,9 @@ repositories {
     mavenCentral()
 }
 dependencies {
+    if (providers.gradleProperty('unwrittenEssentialSmoke').isPresent()) {
+        runtimeOnly 'maven.modrinth:k2ZPuTBm:bi53CEze'
+    }
     // Optional voicechat API is provided by the original NeoForge mod.
     compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.6.0'
     if (providers.gradleProperty('unwrittenVoiceChat').isPresent()) {
@@ -76,11 +82,11 @@ tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 
 // Existing tests are standalone Java main programs, not JUnit.
 tasks.named('test') { enabled = false }
-['DirectorTest','WorldLogicTest','PersistenceTest','AnomalyLifetimeTest','ReferenceKarmaTest','SleepTest','WatcherPolicyTest','OrePolicyTest','ChasePolicyTest','MinePolicyTest','MimicPolicyTest','NarrativePolicyTest','TimePolicyTest','SocialPolicyTest','SkinLinksTest','HelpCorridorTest','SacrificeLayoutTest','ReturnAnchorPolicyTest','ReturnOriginTrackerTest','DimensionReturnPolicyTest','DimensionTravelPolicyTest','ShrineTrialPolicyTest','MemoryTrailTest','PresenceSequencePolicyTest','StructurePlacementJournalPolicyTest','FriendAliasPolicyTest','VoiceWordBankTest','EssentialFriendBridgeTest'].each { testName ->
+['DirectorTest','WorldLogicTest','PersistenceTest','AnomalyLifetimeTest','ReferenceKarmaTest','SleepTest','WatcherPolicyTest','OrePolicyTest','ChasePolicyTest','MinePolicyTest','MimicPolicyTest','NarrativePolicyTest','TimePolicyTest','SocialPolicyTest','SkinLinksTest','HelpCorridorTest','SacrificeLayoutTest','ReturnAnchorPolicyTest','ReturnOriginTrackerTest','DimensionReturnPolicyTest','DimensionTravelPolicyTest','ShrineTrialPolicyTest','MemoryTrailTest','PresenceSequencePolicyTest','StructurePlacementJournalPolicyTest','FriendAliasPolicyTest','VoiceWordBankTest','EssentialFriendBridgeTest','FriendSkinCacheTest'].each { testName ->
     def task = tasks.register("run" + testName, JavaExec) {
         dependsOn tasks.named('testClasses')
         classpath = sourceSets.test.runtimeClasspath
-        mainClass = testName == 'EssentialFriendBridgeTest' ? 'dev.unwritten.client.' + testName : 'dev.unwritten.' + testName
+        mainClass = testName in ['EssentialFriendBridgeTest','FriendSkinCacheTest'] ? 'dev.unwritten.client.' + testName : 'dev.unwritten.' + testName
         javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
     }
     tasks.named('check') { dependsOn task }

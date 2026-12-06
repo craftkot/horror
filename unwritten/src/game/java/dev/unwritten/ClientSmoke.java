@@ -19,6 +19,13 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 /** Only active in the opt-in development client smoke run. */
 @EventBusSubscriber(modid="unwritten",value=Dist.CLIENT)
 final class ClientSmoke {
+ private static boolean essentialApiReported;
+ @SubscribeEvent static void essentialApiSmoke(net.neoforged.neoforge.client.event.ClientTickEvent.Post event){
+  if(essentialApiReported||!Boolean.getBoolean("unwritten.essentialApiSmoke"))return;
+  if(dev.unwritten.client.EssentialFriendBridge.apiShape()){
+   essentialApiReported=true;com.mojang.logging.LogUtils.getLogger().info("UNWRITTEN_ESSENTIAL_REAL_API_OK");
+  }
+ }
  static boolean rendererReady;
  private static boolean reported;
  private static int submitted;

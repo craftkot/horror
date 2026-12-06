@@ -6,7 +6,19 @@ import dev.unwritten.FriendAliasPolicy;
 import net.minecraft.client.Minecraft;
 
 /** Read-only optional Essential integration, with no account/session-token access. */
-final class EssentialFriendBridge {
+public final class EssentialFriendBridge {
+ /** Checks the loaded real Essential API without opening accounts or accessing friend data. */
+ public static boolean apiShape(){
+  try{
+   Class<?> t=Class.forName("gg.essential.Essential",false,EssentialFriendBridge.class.getClassLoader());
+   t.getMethod("getInstance");
+   var relationships=t.getMethod("getConnectionManager").getReturnType().getMethod("getRelationshipManager").getReturnType();
+   if(!Map.class.isAssignableFrom(relationships.getMethod("getFriends").getReturnType()))return false;
+   java.lang.reflect.Method method;
+   try{method=t.getMethod("mojangAPI");}catch(NoSuchMethodException e){method=t.getMethod("getMojangAPI");}
+   return CompletableFuture.class.isAssignableFrom(method.getReturnType().getMethod("getName",UUID.class).getReturnType());
+  }catch(ReflectiveOperationException|LinkageError|RuntimeException e){return false;}
+ }
  record Friend(UUID id,String name){}
  static void requestFriend(Consumer<Friend> completion){
   try{
