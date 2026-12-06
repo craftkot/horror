@@ -200,3 +200,26 @@ jobs:
           name: the-unwritten-alpha
           path: unwritten/build/libs/*.jar
           if-no-files-found: error
+
+  private-pack:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: the-unwritten-alpha
+          path: /tmp/unwritten-tested
+      - name: Validate pack generator and create pinned co-op modpack
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 unwritten/tools/create-mrpack.py --self-test
+          mapfile -t jars < <(find /tmp/unwritten-tested -type f -name 'the-unwritten-*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar')
+          test "${#jars[@]}" -eq 1
+          python3 unwritten/tools/create-mrpack.py --jar "${jars[0]}" --output dist/The-Unwritten-Coop.mrpack --version "0.1.0-${GITHUB_SHA:0:8}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-unwritten-coop-pack
+          path: dist/The-Unwritten-Coop.mrpack
+          if-no-files-found: error
