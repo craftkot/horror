@@ -129,6 +129,7 @@ final class MimicEncounter {
     // Never send stale cleanup to a new login.
     var replacement=replacementViewer(p,players);
     if(replacement!=null)remove(e,replacement);
+    else VoiceHooks.cancel(e.profileId());
     it.remove();continue;
    }
    if(p.level()!=e.world()||!p.isAlive()||p.isCreative()||p.isSpectator()||chases.hasChase(p)
@@ -158,6 +159,15 @@ final class MimicEncounter {
     var reveal=v;remove(e);it.remove();chases.start(p,reveal);continue;
    }
    boolean mirror=phase==MimicPolicy.Phase.MIRROR;
+   // Only a copy of the actual donor may use their voice; fictional friend aliases never do.
+   if(e.ownProfile()){
+    VoiceHooks.move(e.profileId(),v);
+    if(age==30||age==160){
+     var context=mirror?VoiceWordBank.Context.MIRROR:
+       p.level().canSeeSky(p.blockPosition())?VoiceWordBank.Context.APPROACH:VoiceWordBank.Context.UNDERGROUND;
+     VoiceHooks.speak(p,e.skinSource(),e.profileId(),v,context);
+    }
+   }
    if(age%2==0||phase!=e.phase()){
     float yaw=mirror?MimicPolicy.yaw(p.getYRot()):facing(v,p.position());
     float pitch=mirror?MimicPolicy.pitch(p.getXRot()):0;
@@ -183,9 +193,10 @@ final class MimicEncounter {
  }
  private void remove(Echo e){remove(e,e.viewer());}
  private void remove(Echo e,ServerPlayer recipient){
+  VoiceHooks.cancel(e.profileId());
   if(recipient.level()==e.world())recipient.connection.send(new ClientboundRemoveEntitiesPacket(e.entityId()));
   if(e.ownProfile())recipient.connection.send(new ClientboundPlayerInfoRemovePacket(List.of(e.profileId())));
  }
  void restoreAll(){active.values().forEach(this::remove);active.clear();}
- void clear(){active.clear();nextId=-1000000000;}
+ void clear(){active.values().forEach(e->VoiceHooks.cancel(e.profileId()));active.clear();nextId=-1000000000;}
 }

@@ -152,3 +152,4 @@ jobs:
           java -cp /tmp/unwritten-classes dev.unwritten.PresenceSequencePolicyTest
           java -cp /tmp/unwritten-classes dev.unwritten.StructurePlacementJournalPolicyTest
           java -cp /tmp/unwritten-classes dev.unwritten.FriendAliasPolicyTest
+          java -cp /tmp/unwritten-classes dev.unwritten.VoiceWordBankTest

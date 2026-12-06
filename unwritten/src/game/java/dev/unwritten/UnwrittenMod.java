@@ -178,6 +178,7 @@ public final class UnwrittenMod {
         if(stateDirectory==null)stateDirectory=event.getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten");
         returns.tick(event.getServer());
         dimensions.tick(event.getServer());
+        VoiceHooks.tick();
         chases.tick(event.getServer().getPlayerList().getPlayers());
         mimics.tick(event.getServer().getPlayerList().getPlayers(),chases);
         narrative.tick(event.getServer().getPlayerList().getPlayers(),apparitions,chases,mimics);

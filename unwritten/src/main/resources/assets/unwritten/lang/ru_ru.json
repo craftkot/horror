@@ -91,5 +91,10 @@
   "biome.unwritten.help": "Помощь",
   "biome.unwritten.sacrifice": "Жертвоприношение",
   "dimension.unwritten.help": "Помощь",
-  "dimension.unwritten.sacrifice": "Жертвоприношение"
+  "dimension.unwritten.sacrifice": "Жертвоприношение",
+  "event.unwritten.voice.unavailable": "Голосовая мимикрия недоступна: установите Simple Voice Chat и настройте локальную модель Vosk на компьютере хоста.",
+  "event.unwritten.voice.on": "Голосовая мимикрия включена на этот сеанс. Если другой игрок тоже согласен, мимик сможет использовать отдельные слова из вашего игрового голосового чата. /unwrittenvoice off — выключить и удалить фрагменты.",
+  "event.unwritten.voice.off": "Голосовая мимикрия выключена. Сохранённые слова удалены, воспроизведение остановлено.",
+  "event.unwritten.voice.status_on": "Голосовая мимикрия включена; слов в памяти: %s.",
+  "event.unwritten.voice.status_off": "Голосовая мимикрия выключена; слов в памяти: %s."
 }

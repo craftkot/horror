@@ -91,5 +91,10 @@
   "biome.unwritten.help": "Help",
   "biome.unwritten.sacrifice": "Sacrifice",
   "dimension.unwritten.help": "Help",
-  "dimension.unwritten.sacrifice": "Sacrifice"
+  "dimension.unwritten.sacrifice": "Sacrifice",
+  "event.unwritten.voice.unavailable": "Voice mimicry is unavailable: install Simple Voice Chat and configure the local Vosk model on the host.",
+  "event.unwritten.voice.on": "Voice mimicry enabled for this session. With another consenting player, relevant words from your in-game voice chat can be reused by the mimic. Use /unwrittenvoice off to stop and erase your clips.",
+  "event.unwritten.voice.off": "Voice mimicry disabled. Your stored words have been cleared and playback stopped.",
+  "event.unwritten.voice.status_on": "Voice mimicry enabled; %s recognized words in memory.",
+  "event.unwritten.voice.status_off": "Voice mimicry disabled; stored words: %s."
 }
