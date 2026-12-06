@@ -56,7 +56,7 @@ public final class VoiceMimicPlugin implements VoicechatPlugin,VoiceHooks.Backen
  }
  private synchronized void microphone(MicrophonePacketEvent event){
   var sender=event.getSenderConnection();
-  if(sender==null||sender.isMuted()||sender.isDisabled()||sender.isInGroup()||sessions.size()<2||!ready())return;
+  if(sender==null||sender.isDisabled()||sender.isInGroup()||sessions.size()<2||!ready())return;
   Session s=sessions.get(sender.getPlayer().getUuid());
   if(s==null||!s.live)return;
   byte[] opus=event.getPacket().getOpusEncodedData();

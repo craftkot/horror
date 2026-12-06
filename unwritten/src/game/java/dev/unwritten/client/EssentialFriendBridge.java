@@ -1,49 +1,56 @@
 package dev.unwritten.client;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
-import com.mojang.logging.LogUtils;
+import java.util.concurrent.*;
+import java.util.function.*;
+import dev.unwritten.FriendAliasPolicy;
 import net.minecraft.client.Minecraft;
 
-/** Optional, reflection-only bridge: Unwritten never links against Essential classes. */
+/** Read-only optional Essential integration, with no account/session-token access. */
 final class EssentialFriendBridge {
- static void requestAlias(Consumer<String> completion){
-  if(completion==null)return;
+ record Friend(UUID id,String name){}
+ static void requestFriend(Consumer<Friend> completion){
   try{
-   Class<?> essentialClass=Class.forName("gg.essential.Essential",false,EssentialFriendBridge.class.getClassLoader());
-   Object essential=essentialClass.getMethod("getInstance").invoke(null);
-   var mc=Minecraft.getInstance();
-   var connection=mc.getConnection();
-   requestAlias(essential,id->connection!=null&&connection.getPlayerInfo(id)!=null,completion);
-  }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){
-   LogUtils.getLogger().debug("Unwritten: Essential friend alias unavailable; using built-in social identities ({})",ex.toString());
-   completion.accept("");
-  }
+   Class<?> type=Class.forName("gg.essential.Essential",false,EssentialFriendBridge.class.getClassLoader());
+   Object essential=type.getMethod("getInstance").invoke(null);
+   var mc=Minecraft.getInstance();var connection=mc.getConnection();
+   UUID self=mc.getGameProfile().id();
+   requestFriend(essential,id->id.equals(self)||(connection!=null&&connection.getPlayerInfo(id)!=null),completion);
+  }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){completion.accept(null);}
  }
-
  static void requestAlias(Object essential,Predicate<UUID> connected,Consumer<String> completion){
+  if(completion!=null)requestFriend(essential,connected,friend->completion.accept(friend==null?"":friend.name()));
+ }
+ static void requestFriend(Object essential,Predicate<UUID> connected,Consumer<Friend> completion){
   if(completion==null)return;
-  var finished=new AtomicBoolean();
-  Consumer<String> finish=name->{if(finished.compareAndSet(false,true))completion.accept(name==null?"":name);};
+  CompletableFuture<Friend> answer=new CompletableFuture<>();
+  answer.completeOnTimeout(null,3500,TimeUnit.MILLISECONDS).whenComplete((friend,error)->completion.accept(error==null?friend:null));
   try{
    Object manager=essential.getClass().getMethod("getConnectionManager").invoke(essential);
    Object relationships=manager.getClass().getMethod("getRelationshipManager").invoke(manager);
    Object value=relationships.getClass().getMethod("getFriends").invoke(relationships);
-   if(!(value instanceof Map<?,?> friends)||friends.isEmpty()){finish.accept("");return;}
+   if(!(value instanceof Map<?,?> friends)||friends.isEmpty()){answer.complete(null);return;}
    var candidates=new ArrayList<UUID>();
    for(Object key:friends.keySet())if(key instanceof UUID id&&!connected.test(id))candidates.add(id);
-   if(candidates.isEmpty()){finish.accept("");return;}
    Collections.shuffle(candidates,ThreadLocalRandom.current());
-   Object api=essential.getClass().getMethod("getMojangAPI").invoke(essential);
-   Object result=api.getClass().getMethod("getName",UUID.class).invoke(api,candidates.getFirst());
-   if(!(result instanceof CompletableFuture<?> future)){finish.accept("");return;}
-   future.whenComplete((name,error)->finish.accept(error==null&&name instanceof String?(String)name:""));
-  }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){
-   finish.accept("");
-  }
+   if(candidates.isEmpty()){answer.complete(null);return;}
+   Object api;
+   try{api=essential.getClass().getMethod("mojangAPI").invoke(essential);}
+   catch(NoSuchMethodException legacy){api=essential.getClass().getMethod("getMojangAPI").invoke(essential);}
+   resolve(api,candidates,0,answer);
+  }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){answer.complete(null);}
+ }
+ private static void resolve(Object api,List<UUID> candidates,int index,CompletableFuture<Friend> answer){
+  if(answer.isDone())return;
+  if(index>=Math.min(candidates.size(),3)){answer.complete(null);return;}
+  UUID id=candidates.get(index);
+  try{
+   Object result=api.getClass().getMethod("getName",UUID.class).invoke(api,id);
+   if(!(result instanceof CompletableFuture<?> future)){resolve(api,candidates,index+1,answer);return;}
+   future.whenComplete((name,error)->{
+    if(error==null&&name instanceof String s&&FriendAliasPolicy.valid(s))answer.complete(new Friend(id,s));
+    else resolve(api,candidates,index+1,answer);
+   });
+  }catch(ReflectiveOperationException|LinkageError|RuntimeException ex){resolve(api,candidates,index+1,answer);}
  }
  private EssentialFriendBridge(){}
 }

@@ -4,7 +4,7 @@ import java.util.Optional;
 
 /** Validates the single optional Essential friend alias before it is shown to one viewer. */
 public final class FriendAliasPolicy {
- public static final int REQUEST_TIMEOUT_TICKS=80;
+ public static final int REQUEST_TIMEOUT_TICKS=200;
  public static boolean valid(String name){
   if(name==null||name.length()<3||name.length()>16)return false;
   for(int i=0;i<name.length();i++){

@@ -41,13 +41,13 @@ final class SocialAnomalies {
   if(!online.contains(viewer)||!viewer.isAlive()||viewer.isCreative()||viewer.isSpectator()||viewer.level()!=request.world())return;
   if(Boolean.getBoolean("unwritten.clientWorldSmokeServer"))
    LogUtils.getLogger().info("UNWRITTEN_CI_FRIEND_ALIAS_RESPONSE_OK");
-  startGhost(viewer,online,alias);
+  startGhost(viewer,online,alias,requestId);
  }
- private void startGhost(ServerPlayer viewer,List<ServerPlayer> online,String alias){
+ private void startGhost(ServerPlayer viewer,List<ServerPlayer> online,String alias,UUID requestId){
   var occupied=online.stream().map(p->p.getGameProfile().name()).toList();
   String name=FriendAliasPolicy.accept(alias,occupied).orElseGet(()->SocialPolicy.choose(occupied,rng).orElse(null));
   if(name==null)return;
-  UUID id=UUID.randomUUID();
+  UUID id=requestId; // Correlate the private profile with the client's preloaded skin.
   var source=MimicEncounter.chooseSource(viewer,online,rng);
   MimicEncounter.sendProfile(viewer,id,name,source,true);
   viewer.sendSystemMessage(Component.translatable("multiplayer.player.joined",Component.literal(name)).withStyle(ChatFormatting.YELLOW));
@@ -61,7 +61,7 @@ final class SocialAnomalies {
     it.remove();continue;
    }
    if(request.age()+1>=FriendAliasPolicy.REQUEST_TIMEOUT_TICKS){
-    it.remove();startGhost(viewer,online,"");
+    it.remove();startGhost(viewer,online,"",request.requestId());
    }else entry.setValue(new Pending(viewer,request.requestId(),request.world(),request.age()+1));
   }
  }

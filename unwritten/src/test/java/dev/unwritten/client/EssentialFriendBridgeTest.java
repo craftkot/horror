@@ -12,6 +12,9 @@ public final class EssentialFriendBridgeTest {
   EssentialFriendBridge.requestAlias(essential,id->id.equals(online),resolved::set);
   check("FriendAlias".equals(resolved.get()),"one offline friend username resolved");
   check(offline.equals(api.requested),"connected friend is excluded before Mojang lookup");
+  var selected=new AtomicReference<EssentialFriendBridge.Friend>();
+  EssentialFriendBridge.requestFriend(essential,id->id.equals(online),selected::set);
+  check(selected.get().id().equals(offline)&&selected.get().name().equals("FriendAlias"),"same identity retained for skin lookup");
 
   resolved.set(null);
   EssentialFriendBridge.requestAlias(new FakeEssential(new FakeConnectionManager(new FakeRelationshipManager(Map.of())),api),id->false,resolved::set);
@@ -31,7 +34,7 @@ public final class EssentialFriendBridgeTest {
   private final FakeConnectionManager manager;private final FakeMojangAPI api;
   public FakeEssential(FakeConnectionManager manager,FakeMojangAPI api){this.manager=manager;this.api=api;}
   public FakeConnectionManager getConnectionManager(){return manager;}
-  public FakeMojangAPI getMojangAPI(){return api;}
+  public FakeMojangAPI mojangAPI(){return api;}
  }
  public static final class FakeConnectionManager {
   private final FakeRelationshipManager relationships;
