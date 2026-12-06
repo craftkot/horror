@@ -82,5 +82,14 @@
   "event.unwritten.follow.offer": "%s vanished nearby. If you want to follow, stay near the place of disappearance and use /unwritten follow within 90 seconds.",
   "event.unwritten.follow.unavailable": "The path is no longer available, or you are too far from the place of disappearance.",
   "event.unwritten.lore.archive": "The archive lists a name that no longer belongs to this world. Its last entry mentions a sealed gate.",
-  "event.unwritten.lore.crypt": "The names in the crypt were not buried here. Someone brought them through the gate and tried to erase the way back."
+  "event.unwritten.lore.crypt": "The names in the crypt were not buried here. Someone brought them through the gate and tried to erase the way back.",
+  "event.unwritten.coop.double.0": "Wait. Where did you go?",
+  "event.unwritten.coop.double.1": "I'm right behind you.",
+  "event.unwritten.coop.double.2": "Stop. Don't move.",
+  "event.unwritten.coop.double.3": "Why aren't you looking at me?",
+  "event.unwritten.coop.double.4": "Don't follow the other one.",
+  "biome.unwritten.help": "Help",
+  "biome.unwritten.sacrifice": "Sacrifice",
+  "dimension.unwritten.help": "Help",
+  "dimension.unwritten.sacrifice": "Sacrifice"
 }

@@ -60,6 +60,12 @@ jobs:
           mkdir -p /tmp/unwritten-client1 /tmp/unwritten-client2
           tar -C unwritten --exclude='./run' --exclude='./build' --exclude='./.gradle' -cf - . | tar -C /tmp/unwritten-client1 -xf -
           tar -C unwritten --exclude='./run' --exclude='./build' --exclude='./.gradle' -cf - . | tar -C /tmp/unwritten-client2 -xf -
+          # The copies omit run/, so write options into the actual client directories.
+          mkdir -p /tmp/unwritten-client1/run/client/config /tmp/unwritten-client2/run/client2/config
+          printf 'lang:ru_ru\nfullscreen:false\nrenderDistance:4\ngamma:1.0\ntutorialStep:none\n' > /tmp/unwritten-client1/run/client/options.txt
+          printf 'lang:en_us\nfullscreen:false\nrenderDistance:4\ngamma:1.0\ntutorialStep:none\n' > /tmp/unwritten-client2/run/client2/options.txt
+          printf 'showLoadWarnings = false\n' > /tmp/unwritten-client1/run/client/config/neoforge-client.toml
+          printf 'showLoadWarnings = false\n' > /tmp/unwritten-client2/run/client2/config/neoforge-client.toml
           # One Xvfb server provides a single working GLX screen for both real clients.
           # Separate Gradle processes are still required because runClient tasks are long-lived.
           setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' bash -c '

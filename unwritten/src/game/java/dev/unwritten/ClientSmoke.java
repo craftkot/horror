@@ -26,7 +26,7 @@ final class ClientSmoke {
  private static boolean worldConnectRequested;
  private static int worldConnectTicks;
  private static UUID ghostId,copyId,pairedCopyId;
- private static boolean pairedCopySeen,pairedCopyCleared;
+ private static boolean pairedCopySeen,pairedCopyCleared,localeReported;
  private static boolean ghostSeen,ghostCleared,hiddenSeen,copySeen,hideCleared,leakReported,friendFallbackReported;
  @SubscribeEvent
  static void socialWorldSmoke(ClientTickEvent.Post event){
@@ -34,6 +34,15 @@ final class ClientSmoke {
   var mc=Minecraft.getInstance();var connection=mc.getConnection();
   if(mc.level==null||mc.player==null||connection==null)return;
   if (!mc.level.getEntitiesOfClass(UnwrittenStalker.class, mc.player.getBoundingBox().inflate(64)).isEmpty()) rendered();
+  if(!localeReported){
+   boolean first=mc.player.getGameProfile().name().equals("UnwrittenCI");
+   String expected=first?"Вас ведь только двое?":"There are only two of you. Right?";
+   String translated=net.minecraft.network.chat.Component.translatable("event.unwritten.coop.end").getString();
+   if(expected.equals(translated)){
+    localeReported=true;
+    LogUtils.getLogger().info("UNWRITTEN_CI_LOCALE_OK: {}",first?"ru_ru":"en_us");
+   }
+  }
   var listed=new ArrayList<>(connection.getListedOnlinePlayers());
   var visible=TabPresentation.filter(listed);
   var ghost=listed.stream().filter(info->SocialPolicy.isFictionalName(info.getProfile().name())).findFirst().orElse(null);

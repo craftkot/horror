@@ -76,6 +76,8 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
             raise RuntimeError(f"Missing server evidence: {marker}")
     wait_marker(client1, "UNWRITTEN_CLIENT_WORLD_OK")
     wait_marker(client2, "UNWRITTEN_CLIENT_WORLD_OK")
+    wait_marker(client1, "UNWRITTEN_CI_LOCALE_OK: ru_ru")
+    wait_marker(client2, "UNWRITTEN_CI_LOCALE_OK: en_us")
     wait_marker(client1, "UNWRITTEN_COOP_CLIENT_OK: received personalized cue event.unwritten.coop.footsteps")
     wait_marker(client2, "UNWRITTEN_COOP_CLIENT_OK: received personalized cue event.unwritten.coop.breath")
     require("unwritten_ci_social_join UnwrittenCI", "UNWRITTEN_CI_SOCIAL_JOIN")
@@ -149,9 +151,9 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
     execute("effect give UnwrittenCI2 minecraft:resistance 180 4 true")
     # Night Vision is for recording clarity, not part of the encounter's mechanics.
-    # Minecraft effect durations are ticks: 1800 = 90 seconds, enough for the full scene.
-    execute("effect give UnwrittenCI minecraft:night_vision 1800 0 true")
-    execute("effect give UnwrittenCI2 minecraft:night_vision 1800 0 true")
+    # /effect give takes seconds, not ticks. 180 seconds covers the full fixture.
+    execute("effect give UnwrittenCI minecraft:night_vision 180 0 true")
+    execute("effect give UnwrittenCI2 minecraft:night_vision 180 0 true")
     require("tp UnwrittenCI 112.5 201 96.5 -90 0", "Teleported")
     require("tp UnwrittenCI2 84.5 201 96.5 -90 0", "Teleported")
 
@@ -168,13 +170,13 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     # Real AI, real health loss, no /damage command and no simulated attack.
     execute("effect clear UnwrittenCI minecraft:resistance")
     execute("effect clear UnwrittenCI2 minecraft:resistance")
-    execute("gamerule naturalRegeneration false")
+    require("gamerule minecraft:natural_health_regeneration false", "false")
     execute("effect give UnwrittenCI minecraft:instant_health 1 4 true")
     execute("effect give UnwrittenCI2 minecraft:instant_health 1 4 true")
     time.sleep(1)
     def health(name):
         response = execute(f"data get entity {name} Health")
-        match = re.search(r"([-+0-9.]+)f?\\s*$", response)
+        match = re.search(r"([-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)f?\s*$", response)
         if not match:
             raise RuntimeError(f"Cannot read health: {response}")
         return float(match.group(1))

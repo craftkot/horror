@@ -87,7 +87,13 @@ final class CoopHaunts {
     message(a,"event.unwritten.coop.end");message(b,"event.unwritten.coop.end");
     if(pair.revealCopy()&&mimics!=null){
      // Only A receives the synthetic double of B, not the actual player.
-     mimics.startCopy(a,UUID.randomUUID(),b);
+     if(mimics.startCopy(a,UUID.randomUUID(),b)){
+      // The impersonated partner never receives this private, fabricated whisper.
+      String key="event.unwritten.coop.double."+a.getRandom().nextInt(5);
+      a.sendSystemMessage(Component.translatable("commands.message.display.incoming",
+          Component.literal(b.getGameProfile().name()),Component.translatable(key))
+          .withStyle(ChatFormatting.GRAY,ChatFormatting.ITALIC));
+     }
      it.remove();continue;
     }
    }
