@@ -1,0 +1,76 @@
+name: Unwritten Essential API smoke
+on:
+  push:
+    branches: [unwritten-social-26.3]
+    paths: ['unwritten/**', '.github/workflows/unwritten-*.yml']
+  workflow_dispatch:
+concurrency:
+  group: unwritten-essential-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Install software graphics and audio verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libglx-mesa0 libopenal1 ffmpeg mesa-vulkan-drivers vulkan-tools mesa-utils
+      - name: Decode bundled sound
+        run: ffmpeg -v error -xerror -i unwritten/src/main/resources/assets/unwritten/sounds/stalker_reveal.ogg -f null -
+      - name: Start actual Minecraft client and validate renderer bootstrap
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+          SDL_VIDEO_DRIVER: 'x11'
+          SDL_VIDEO_X11_FORCE_EGL: '1'
+          MESA_LOADER_DRIVER_OVERRIDE: 'llvmpipe'
+        run: |
+          set -euo pipefail
+          mkdir -p unwritten/run/client/config
+          # Headless CI cannot click NeoForge's nonfatal load-warning screen.
+          # Warnings still appear in the logs; fatal errors remain fatal.
+          printf 'showLoadWarnings = false\n' > unwritten/run/client/config/neoforge-client.toml
+          printf 'lang:en_us\nfullscreen:false\nrenderDistance:4\n' > unwritten/run/client/options.txt
+          xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' glxinfo -B || true
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          chmod 700 "$XDG_RUNTIME_DIR"
+          xvfb-run -a vulkaninfo --summary || true
+          setsid xvfb-run -a -s '-screen 0 1280x720x24 +extension GLX +render -noreset' gradle -p unwritten -PunwrittenEssentialSmoke -PunwrittenWithoutTestFramework runClient --no-daemon > /tmp/unwritten-client.log 2>&1 &
+          client_pid=$!
+          trap 'kill -- -"$client_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 600); do
+            if grep -Fq 'UNWRITTEN_ESSENTIAL_REAL_API_OK' /tmp/unwritten-client.log; then
+              echo 'Real Essential class loaded; relationship and Mojang lookup API signatures verified without login.'
+              exit 0
+            fi
+            if grep -Fq 'Failed to create backend Vulkan' /tmp/unwritten-client.log && grep -Fq 'Failed to create backend OpenGL' /tmp/unwritten-client.log; then
+              cat /tmp/unwritten-client.log
+              exit 1
+            fi
+            if ! kill -0 "$client_pid" 2>/dev/null; then
+              cat /tmp/unwritten-client.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/unwritten-client.log
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: unwritten-essential-client-logs
+          path: |
+            /tmp/unwritten-client.log
+            unwritten/run/client/logs
+            unwritten/run/client/crash-reports
+          if-no-files-found: warn
