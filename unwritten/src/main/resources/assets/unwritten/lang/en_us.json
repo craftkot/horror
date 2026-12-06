@@ -96,5 +96,7 @@
   "event.unwritten.voice.on": "Voice mimicry enabled for this session. With another consenting player, relevant words from your in-game voice chat can be reused by the mimic. Use /unwrittenvoice off to stop and erase your clips.",
   "event.unwritten.voice.off": "Voice mimicry disabled. Your stored words have been cleared and playback stopped.",
   "event.unwritten.voice.status_on": "Voice mimicry enabled; %s recognized words in memory.",
-  "event.unwritten.voice.status_off": "Voice mimicry disabled; stored words: %s."
+  "event.unwritten.voice.status_off": "Voice mimicry disabled; stored words: %s.",
+  "event.unwritten.friends.on": "Essential friend mimicry enabled for this connection. The server may receive one selected friend's public nickname; skins and friend UUIDs stay client-side. /unwrittenfriends off disables future requests.",
+  "event.unwritten.friends.off": "Essential friend mimicry disabled. Fictional identities will be used."
 }
