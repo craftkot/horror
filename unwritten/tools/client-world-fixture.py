@@ -140,9 +140,9 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     for x, y, z in ((92, 201, 88), (132, 201, 88), (92, 201, 104), (132, 201, 104)):
         execute(f"setblock {x} {y} {z} minecraft:soul_torch")
     execute("setblock 136 201 96 minecraft:crying_obsidian")
-    execute("gamerule doDaylightCycle false")
-    execute("gamerule doWeatherCycle false")
-    execute("gamerule doMobSpawning false")
+    require("gamerule minecraft:advance_time false", "false")
+    require("gamerule minecraft:advance_weather false", "false")
+    require("gamerule minecraft:spawn_mobs false", "false")
     execute("time set midnight")
     execute("weather thunder 6000")
     execute("difficulty hard")
@@ -161,10 +161,12 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     require("tp UnwrittenCI2 115.5 201 96.5 0 0", "Teleported")
     require("unwritten_ci_coop_double UnwrittenCI", "UNWRITTEN_CI_COOP_DOUBLE")
     wait_marker(client1, "UNWRITTEN_CI_PAIR_DOUBLE_OK")
+    wait_marker(client1, "UNWRITTEN_CI_PAIR_WHISPER_OK")
     require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
     wait_marker(client1, "UNWRITTEN_CI_PAIR_DOUBLE_CLEAN_OK")
-    if "UNWRITTEN_CI_SOCIAL_LEAK" in client2.read_text(errors="replace"):
-        raise RuntimeError("Paired double leaked to donor client")
+    donor_log = client2.read_text(errors="replace")
+    if "UNWRITTEN_CI_SOCIAL_LEAK" in donor_log or "UNWRITTEN_CI_PAIR_WHISPER_LEAK" in donor_log:
+        raise RuntimeError("Paired double or fabricated whisper leaked to donor client")
     print("UNWRITTEN_CI_PAIR_PRIVATE_OK", flush=True)
 
     # Real AI, real health loss, no /damage command and no simulated attack.

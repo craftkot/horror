@@ -126,7 +126,20 @@ final class ClientSmoke {
  }
  @SubscribeEvent
  static void systemChat(ClientChatReceivedEvent.System event){
-  if(coopReported||!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
+  if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
+  var mc=Minecraft.getInstance();
+  if(mc.player!=null){
+   String actual=event.getMessage().getString();
+   for(int i=0;i<5;i++){
+    String phrase=net.minecraft.network.chat.Component.translatable("event.unwritten.coop.double."+i).getString();
+    if(actual.contains(phrase)){
+     if(mc.player.getGameProfile().name().equals("UnwrittenCI"))LogUtils.getLogger().info("UNWRITTEN_CI_PAIR_WHISPER_OK");
+     else LogUtils.getLogger().error("UNWRITTEN_CI_PAIR_WHISPER_LEAK");
+     break;
+    }
+   }
+  }
+  if(coopReported)return;
   if(event.getMessage().getContents() instanceof TranslatableContents contents
       &&(contents.getKey().equals("event.unwritten.coop.footsteps")
          ||contents.getKey().equals("event.unwritten.coop.breath"))){
