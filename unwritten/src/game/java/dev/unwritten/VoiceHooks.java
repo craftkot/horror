@@ -38,6 +38,7 @@ public final class VoiceHooks {
     var p=c.getSource().getPlayerOrException();var b=backend;
     if(b==null||!b.ready()){p.sendSystemMessage(Component.translatable("event.unwritten.voice.unavailable"));return 0;}
     b.consent(p.getUUID(),true);
+    if(!b.consented(p.getUUID()))return 0;
     p.sendSystemMessage(Component.translatable("event.unwritten.voice.on"));return 1;
    }))
    .then(Commands.literal("off").executes(c->{

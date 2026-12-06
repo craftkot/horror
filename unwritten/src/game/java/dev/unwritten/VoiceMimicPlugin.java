@@ -56,7 +56,7 @@ public final class VoiceMimicPlugin implements VoicechatPlugin,VoiceHooks.Backen
  }
  private synchronized void microphone(MicrophonePacketEvent event){
   var sender=event.getSenderConnection();
-  if(sender==null||sender.isMuted()||sender.isDisabled()||sender.isForceMuted()||sender.isForceDisabled()||sender.isInGroup()||sessions.size()<2||!ready())return;
+  if(sender==null||sender.isMuted()||sender.isDisabled()||sender.isInGroup()||sessions.size()<2||!ready())return;
   Session s=sessions.get(sender.getPlayer().getUuid());
   if(s==null||!s.live)return;
   byte[] opus=event.getPacket().getOpusEncodedData();
@@ -108,7 +108,7 @@ public final class VoiceMimicPlugin implements VoicechatPlugin,VoiceHooks.Backen
   UUID receiver=viewer.getUUID();var service=api;
   if(service==null||receiver.equals(donor)||playing.containsKey(projection)||!consented(receiver)||!consented(donor))return;
   var connection=service.getConnectionOf(receiver);
-  if(connection==null||!connection.isConnected()||connection.isDisabled()||connection.isForceDisabled())return;
+  if(connection==null||!connection.isConnected()||connection.isDisabled())return;
   Session source=sessions.get(donor);if(source==null)return;
   var phrase=source.bank.compose(context,ThreadLocalRandom.current());if(phrase.isEmpty())return;
   short[] audio=phrase.get().pcm();

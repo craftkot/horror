@@ -28,3 +28,23 @@ From repository root: `gradle -p unwritten build` (Gradle 9.2.1, JDK 25).
 
 ## Language / Язык
 The mod uses each client's Minecraft language setting. English and Russian are included; players can use different languages in the same world. Русский: Настройки → Язык → Русский. Сюжет, сообщения, ложные личные сообщения, субтитры и названия существ переведены; имена игроков и команды не изменяются. Alex's Caves and CodxLib provide their own translations.
+
+## Голосовой мимик / Voice mimicry (optional)
+The mimic can build context-dependent sentences from a consenting partner's actual recorded words. It uses Simple Voice Chat's microphone packets, local Vosk recognition with word timings, and a private spatial audio channel. Only the selected viewer hears it. No voice files or transcripts are written by this mod; relevant words are kept in bounded session memory. No account impersonation outside this game. Group chat is excluded. No recording or playback before two players individually opt in. Leaving the world or opting out clears that player's clips and stops playback involving them.
+
+### Установка для игры вдвоём (Windows)
+1. Установите [Simple Voice Chat 2.6.27 для NeoForge 26.3](https://modrinth.com/mod/simple-voice-chat/version/qqFzNjgd) обоим игрокам и на сервер/хост. Голосовой чат должен уже работать между вами (UDP-порт настраивается самим Simple Voice Chat).
+2. На компьютере, где работает сервер (в LAN — у хозяина мира), установите Python 3.11 x64 и Vosk: `py -3.11 -m pip install vosk==0.3.45`. Скачайте [русскую офлайн-модель](https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip) и распакуйте её.
+3. Перед запуском лаунчера задайте переменные среды в PowerShell (путь к модели укажите свой):
+
+```powershell
+$env:UNWRITTEN_VOSK_MODEL = 'C:\\vosk\\vosk-model-small-ru-0.22'
+$env:UNWRITTEN_VOSK_PYTHON = (py -3.11 -c "import sys; print(sys.executable)")
+# Запустите Minecraft launcher из этого же PowerShell, чтобы унаследовать переменные.
+```
+
+4. Каждый игрок вводит `/unwrittenvoice on` и общается через обычный proximity chat (не группу). `/unwrittenvoice status` показывает число распознанных слов. `/unwrittenvoice off` отменяет участие, очищает свои записи и останавливает связанное воспроизведение. Согласие не сохраняется между сеансами.
+
+Мимик использует только собранные слова одного игрока, выбирая подходящую фразу для наблюдения, копирования или шахты. Если не хватает слов, он молчит; поддельные имена офлайн-друзей не озвучиваются чужим голосом. Механика не синтезирует новые голоса и не отправляет аудио на сторонние серверы. Для английского нужен соответствующий локальный Vosk model. Для обычной игры без голосовой мимикрии дополнительные зависимости не нужны.
+
+Dev runtime: `gradle -p unwritten -PunwrittenVoiceChat runServer`. The real microphone and UDP playback need an additional voice-enabled test; the standalone VoiceWordBankTest covers audio slicing, composition, context and speaker separation.
