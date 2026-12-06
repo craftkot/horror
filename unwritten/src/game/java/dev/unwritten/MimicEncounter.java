@@ -25,7 +25,7 @@ final class MimicEncounter {
  private static final List<EquipmentSlot> SLOTS=List.of(EquipmentSlot.MAINHAND,EquipmentSlot.OFFHAND,EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET);
  private final Random rng=new Random();
  private int nextId=-1000000000;
- private record Echo(ServerPlayer viewer,Object world,int entityId,UUID profileId,boolean ownProfile,ServerPlayer skinSource,MimicPolicy.Pattern pattern,Vec3 point,int ticks,LivingEntity.SwingDescription lastSwing,MimicPolicy.Phase phase,int blocked){}
+ private record Echo(ServerPlayer viewer,Object world,int entityId,UUID profileId,boolean ownProfile,boolean offlineFriend,ServerPlayer skinSource,MimicPolicy.Pattern pattern,Vec3 point,int ticks,LivingEntity.SwingDescription lastSwing,MimicPolicy.Phase phase,int blocked){}
  private final Map<UUID,Echo> active=new HashMap<>();
  boolean active(ServerPlayer p){return active.containsKey(p.getUUID());}
  MimicPolicy.Phase phase(ServerPlayer p){var e=active.get(p.getUUID());return e==null?null:e.phase();}
@@ -34,12 +34,17 @@ final class MimicEncounter {
   return others.isEmpty()?viewer:others.get(rng.nextInt(others.size()));
  }
  static void sendProfile(ServerPlayer viewer,UUID id,String name,ServerPlayer source,boolean listed){
-  var profile=new GameProfile(id,name,source.getGameProfile().properties());
+  sendProfile(viewer,id,name,source,listed,false);
+ }
+ static void sendProfile(ServerPlayer viewer,UUID id,String name,ServerPlayer source,boolean listed,boolean offlineFriend){
+  // An absent friend's actual skin is resolved by the viewer locally. Never
+  // attach a different real player's signed texture property to that name.
+  var profile=offlineFriend?new GameProfile(id,name):new GameProfile(id,name,source.getGameProfile().properties());
   var actions=EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER,ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LISTED,ClientboundPlayerInfoUpdatePacket.Action.UPDATE_GAME_MODE,ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY);
   var packet=new ClientboundPlayerInfoUpdatePacket(actions,List.<ServerPlayer>of());
   packet.entries=List.of(new ClientboundPlayerInfoUpdatePacket.Entry(id,profile,listed,50,GameType.SURVIVAL,null,true,0,null));
   viewer.connection.send(packet);
-  net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(viewer,new SkinPayload(id,source.getUUID()));
+  if(!offlineFriend)net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(viewer,new SkinPayload(id,source.getUUID()));
  }
  private Vec3 point(ServerPlayer p,MimicPolicy.Pattern pattern){return new Vec3(pattern.x(p.getX()),p.getY(),pattern.z(p.getZ()));}
  private boolean clearPosition(ServerPlayer p,Vec3 v){
@@ -77,7 +82,9 @@ final class MimicEncounter {
  boolean startCopy(ServerPlayer p,UUID id,ServerPlayer source){return start(p,id,source.getGameProfile().name(),source,true);}
  boolean activeIdentity(ServerPlayer p,UUID id){var e=active.get(p.getUUID());return e!=null&&e.profileId().equals(id);}
  boolean start(ServerPlayer p,UUID id,String name,ServerPlayer source){return start(p,id,name,source,false);}
- private boolean start(ServerPlayer p,UUID id,String name,ServerPlayer source,boolean ownProfile){
+ boolean startFriend(ServerPlayer p,UUID id,String name,ServerPlayer source){return start(p,id,name,source,false,true);}
+ private boolean start(ServerPlayer p,UUID id,String name,ServerPlayer source,boolean ownProfile){return start(p,id,name,source,ownProfile,false);}
+ private boolean start(ServerPlayer p,UUID id,String name,ServerPlayer source,boolean ownProfile,boolean offlineFriend){
   if(active(p)||!p.isAlive()||p.isCreative()||p.isSpectator())return false;
   var type=BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.withDefaultNamespace("player"));
   if(type==null)return false;
@@ -92,7 +99,7 @@ final class MimicEncounter {
    float yaw=phase==MimicPolicy.Phase.MIRROR?MimicPolicy.yaw(p.getYRot()):facing(v,p.position());
    float pitch=phase==MimicPolicy.Phase.MIRROR?MimicPolicy.pitch(p.getXRot()):0;
    p.connection.send(new ClientboundAddEntityPacket(entityId,id,v.x,v.y,v.z,pitch,yaw,type,0,Vec3.ZERO,yaw));
-   var e=new Echo(p,p.level(),entityId,id,ownProfile,source,pattern,v,0,null,phase,0);
+   var e=new Echo(p,p.level(),entityId,id,ownProfile,offlineFriend,source,pattern,v,0,null,phase,0);
    active.put(p.getUUID(),e);
    if(Boolean.getBoolean("unwritten.clientWorldSmokeServer"))
     LogUtils.getLogger().info("UNWRITTEN_CINEMATIC_MIMIC_START viewer={} alias={} source={} phase={} x={} y={} z={}",
@@ -103,6 +110,13 @@ final class MimicEncounter {
  }
  private void appearance(Echo e){
   var source=e.skinSource();
+  // The actual absent friend's equipment and settings are unknown. Show both
+  // skin layers, without borrowing another person's gear.
+  if(e.offlineFriend()){
+   e.viewer().connection.send(new ClientboundSetEntityDataPacket(e.entityId(),List.of(
+     SynchedEntityData.DataValue.create(Avatar.DATA_PLAYER_MODE_CUSTOMISATION,(byte)0x7F))));
+   return;
+  }
   // Preserve all enabled outer layers (hat, jacket, sleeves, pants and cape) and main arm.
   e.viewer().connection.send(new ClientboundSetEntityDataPacket(e.entityId(),List.of(
     SynchedEntityData.DataValue.create(Avatar.DATA_PLAYER_MODE_CUSTOMISATION,source.getEntityData().get(Avatar.DATA_PLAYER_MODE_CUSTOMISATION)),
@@ -180,7 +194,7 @@ final class MimicEncounter {
    var swing=mirror?p.getCurrentSwing():null;
    if(swing!=null&&swing!=e.lastSwing())p.connection.send(new ClientboundSwingAnimationPacket(e.entityId(),swing.hand(),swing.animation()));
    if(age%20==0)appearance(e);
-   entry.setValue(new Echo(p,e.world(),e.entityId(),e.profileId(),e.ownProfile(),e.skinSource(),e.pattern(),v,age,swing,phase,blocked));
+   entry.setValue(new Echo(p,e.world(),e.entityId(),e.profileId(),e.ownProfile(),e.offlineFriend(),e.skinSource(),e.pattern(),v,age,swing,phase,blocked));
   }
  }
  void cancelIdentity(ServerPlayer p,UUID profileId){

@@ -12,7 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Only the intended viewer receives these entries. Never creates a real server player. */
 final class SocialAnomalies {
- private record Ghost(ServerPlayer viewer,UUID id,String name,ServerPlayer skinSource,Object world,int age,boolean started){}
+ private record Ghost(ServerPlayer viewer,UUID id,String name,ServerPlayer skinSource,Object world,int age,boolean started,boolean offlineFriend){}
  private final Map<UUID,Ghost> active=new HashMap<>();
  private record Pending(ServerPlayer viewer,UUID requestId,Object world,int age){}
  private final Map<UUID,Pending> pending=new HashMap<>();
@@ -45,13 +45,15 @@ final class SocialAnomalies {
  }
  private void startGhost(ServerPlayer viewer,List<ServerPlayer> online,String alias,UUID requestId){
   var occupied=online.stream().map(p->p.getGameProfile().name()).toList();
-  String name=FriendAliasPolicy.accept(alias,occupied).orElseGet(()->SocialPolicy.choose(occupied,rng).orElse(null));
+  var accepted=FriendAliasPolicy.accept(alias,occupied);
+  boolean offlineFriend=accepted.isPresent();
+  String name=accepted.orElseGet(()->SocialPolicy.choose(occupied,rng).orElse(null));
   if(name==null)return;
   UUID id=requestId; // Correlate the private profile with the client's preloaded skin.
   var source=MimicEncounter.chooseSource(viewer,online,rng);
-  MimicEncounter.sendProfile(viewer,id,name,source,true);
+  MimicEncounter.sendProfile(viewer,id,name,source,true,offlineFriend);
   viewer.sendSystemMessage(Component.translatable("multiplayer.player.joined",Component.literal(name)).withStyle(ChatFormatting.YELLOW));
-  active.put(viewer.getUUID(),new Ghost(viewer,id,name,source,viewer.level(),0,false));
+  active.put(viewer.getUUID(),new Ghost(viewer,id,name,source,viewer.level(),0,false,offlineFriend));
  }
  private void tickPending(List<ServerPlayer> online){
   var it=pending.entrySet().iterator();
@@ -93,8 +95,8 @@ final class SocialAnomalies {
     if(cue!=0)whisper(p,ghost.name(),"event.unwritten.social.ghost."+cue);
     boolean started=ghost.started();
     if(SocialPolicy.ghostRevealOpportunity(ghost.age(),started)&&!mimics.active(p)&&!chases.hasChase(p)&&!apparitions.hasWatcher(p))
-     started=mimics.start(p,ghost.id(),ghost.name(),ghost.skinSource());
-    e.setValue(new Ghost(p,ghost.id(),ghost.name(),ghost.skinSource(),ghost.world(),ghost.age()+1,started));
+     started=ghost.offlineFriend()?mimics.startFriend(p,ghost.id(),ghost.name(),ghost.skinSource()):mimics.start(p,ghost.id(),ghost.name(),ghost.skinSource());
+    e.setValue(new Ghost(p,ghost.id(),ghost.name(),ghost.skinSource(),ghost.world(),ghost.age()+1,started,ghost.offlineFriend()));
    }
   }
  }
