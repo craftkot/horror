@@ -25,3 +25,6 @@ Original adaptive horror mod for Minecraft 26.3, NeoForge 26.3.0.118, Java 25. E
 
 ## Build
 From repository root: `gradle -p unwritten build` (Gradle 9.2.1, JDK 25).
+
+## Language / Язык
+The mod uses each client's Minecraft language setting. English and Russian are included; players can use different languages in the same world. Русский: Настройки → Язык → Русский. Сюжет, сообщения, ложные личные сообщения, субтитры и названия существ переведены; имена игроков и команды не изменяются. Alex's Caves and CodxLib provide their own translations.

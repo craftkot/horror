@@ -92,6 +92,33 @@ jobs:
           assert len(audio) == 3651
           print("Both custom biome/noise/material-rule stacks, spawn overlays and the Sacrifice spawn platform are structurally valid.")
           PY
+      - name: Validate Russian localization and formatting
+        run: |
+          python - <<'PY'
+          import json, re
+          from pathlib import Path
+          root = Path("unwritten/src/main/resources/assets/unwritten/lang")
+          def unique_pairs(pairs):
+              result = {}
+              for key, value in pairs:
+                  assert key not in result, key
+                  result[key] = value
+              return result
+          en = json.loads((root / "en_us.json").read_text(encoding="utf-8"), object_pairs_hook=unique_pairs)
+          ru = json.loads((root / "ru_ru.json").read_text(encoding="utf-8"), object_pairs_hook=unique_pairs)
+          assert en.keys() == ru.keys(), (en.keys()-ru.keys(), ru.keys()-en.keys())
+          for key in en:
+              assert isinstance(ru[key], str) and ru[key].strip(), key
+              assert re.findall(r"%(?:\d+\$)?[sd]", en[key]) == re.findall(r"%(?:\d+\$)?[sd]", ru[key]), key
+              if key not in {"event.unwritten.null.title", "event.unwritten.coords"}:
+                  assert re.search(r"[А-Яа-яЁё]", ru[key]), key
+          for source in Path("unwritten/src/game/java").rglob("*.java"):
+              for key in re.findall(r'Component\.translatable\("(event\.unwritten\.[^"]+)"\s*[,)]', source.read_text(encoding="utf-8")):
+                  assert key in en, (source, key)
+          for i in range(5):
+              assert f"event.unwritten.coop.double.{i}" in ru
+          print(f"Russian and English localization keys match: {len(ru)}")
+          PY
       - name: Verify reproducible modular NBT resources
         run: |
           node unwritten/tools/generate-structures.mjs

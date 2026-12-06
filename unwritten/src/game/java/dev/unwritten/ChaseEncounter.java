@@ -88,6 +88,7 @@ final class ChaseEncounter {
   if(source==null||!source.getPersistentData().contains(MARK))return;
   UUID owner=owners.get(source.getUUID());
   if(owner==null||!owner.equals(event.getEntity().getUUID()))event.setCanceled(true);
+  else if(source instanceof UnwrittenStalker stalker)stalker.animateContact();
  }
  void onDrops(LivingDropsEvent event){if(event.getEntity().getPersistentData().contains(MARK))event.setCanceled(true);}
  private void remove(Chase c){owners.remove(c.mob().getUUID());c.mob().discard();}

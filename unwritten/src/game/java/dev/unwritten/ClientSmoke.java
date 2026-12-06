@@ -26,14 +26,19 @@ final class ClientSmoke {
  private static boolean worldConnectRequested;
  private static int worldConnectTicks;
  private static UUID ghostId,copyId,pairedCopyId;
- private static boolean pairedCopySeen,pairedCopyCleared,localeReported;
+ private static boolean pairedCopySeen,pairedCopyCleared,localeReported,attackAnimationReported;
  private static boolean ghostSeen,ghostCleared,hiddenSeen,copySeen,hideCleared,leakReported,friendFallbackReported;
  @SubscribeEvent
  static void socialWorldSmoke(ClientTickEvent.Post event){
   if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
   var mc=Minecraft.getInstance();var connection=mc.getConnection();
   if(mc.level==null||mc.player==null||connection==null)return;
-  if (!mc.level.getEntitiesOfClass(UnwrittenStalker.class, mc.player.getBoundingBox().inflate(64)).isEmpty()) rendered();
+  var stalkers=mc.level.getEntitiesOfClass(UnwrittenStalker.class,mc.player.getBoundingBox().inflate(64));
+  if(!stalkers.isEmpty())rendered();
+  if(!attackAnimationReported&&stalkers.stream().anyMatch(s->s.getAnimation()==UnwrittenStalker.ANIMATION_ATTACK_0||s.getAnimation()==UnwrittenStalker.ANIMATION_ATTACK_1)){
+   attackAnimationReported=true;
+   LogUtils.getLogger().info("UNWRITTEN_CI_ATTACK_ANIMATION_OK");
+  }
   if(!localeReported){
    boolean first=mc.player.getGameProfile().name().equals("UnwrittenCI");
    String expected=first?"Вас ведь только двое?":"There are only two of you. Right?";

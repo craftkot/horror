@@ -188,6 +188,8 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
         if time.monotonic() >= deadline:
             raise RuntimeError("Real Stalker AI did not damage its target")
         time.sleep(0.5)
+    execute("effect give UnwrittenCI minecraft:resistance 180 4 true")
+    wait_marker(client1, "UNWRITTEN_CI_ATTACK_ANIMATION_OK", 10)
     require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
     if health("UnwrittenCI2") < second_health:
         raise RuntimeError("Stalker damaged the non-target player")
