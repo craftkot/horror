@@ -86,6 +86,12 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     wait_marker(client1, "UNWRITTEN_CI_FRIEND_FALLBACK_OK")
     require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
     wait_marker(client1, "UNWRITTEN_CI_GHOST_CLEAN_OK")
+    # Second request uses a controlled local skin and an accepted offline alias.
+    # This proves the live presentation path, not Essential account authentication.
+    require("unwritten_ci_social_join UnwrittenCI", "UNWRITTEN_CI_SOCIAL_JOIN")
+    wait_marker(client1, "UNWRITTEN_CI_OFFLINE_FRIEND_OK")
+    require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
+    wait_marker(client1, "UNWRITTEN_CI_OFFLINE_FRIEND_CLEAN_OK")
     execute("forceload add 32 -16 47 15")
     execute("fill 36 200 -6 46 200 6 minecraft:stone")
     execute("fill 36 201 -6 46 205 6 minecraft:air")

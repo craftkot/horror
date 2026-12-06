@@ -20,6 +20,7 @@ public final class SocialClient {
  private static ClientPacketListener consentConnection;
  private static boolean allowed;
  private static long consentEpoch;
+ private static int ciFriendRequests;
  private static void reply(java.util.UUID request,String name){ClientPacketDistributor.sendToServer(new FriendAliasPayload(request,name));}
  private static boolean permitted(ClientPacketListener connection){return allowed&&connection!=null&&connection==consentConnection&&Minecraft.getInstance().getConnection()==connection;}
  @SubscribeEvent public static void tick(ClientTickEvent.Post event){
@@ -39,6 +40,15 @@ public final class SocialClient {
   event.register(dev.unwritten.SkinPayload.TYPE,(payload,context)->SkinPresentation.bind(payload.alias(),payload.source()));
   event.register(FriendAliasRequestPayload.TYPE,(payload,context)->{
    var mc=Minecraft.getInstance();var connection=mc.getConnection();
+   // In the disposable two-client CI only, exercise the accepted friend skin
+   // path with a known local skin, without contacting real accounts.
+   if(Boolean.getBoolean("unwritten.clientWorldSmoke")&&mc.player!=null&&connection!=null
+       &&mc.player.getGameProfile().name().equals("UnwrittenCI")&&++ciFriendRequests==2){
+    var own=connection.getPlayerInfo(mc.player.getUUID());
+    if(own!=null&&SkinPresentation.prepare(connection,payload.requestId(),"FriendAlias",own.getSkin())){
+     reply(payload.requestId(),"FriendAlias");return;
+    }
+   }
    if(!permitted(connection)){if(connection!=null)reply(payload.requestId(),"");return;}
    long epoch=consentEpoch;
    EssentialFriendBridge.requestFriend(friend->mc.execute(()->{

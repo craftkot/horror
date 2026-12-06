@@ -32,7 +32,8 @@ final class ClientSmoke {
  private static boolean coopReported;
  private static boolean worldConnectRequested;
  private static int worldConnectTicks;
- private static UUID ghostId,copyId,pairedCopyId;
+ private static UUID ghostId,copyId,pairedCopyId,offlineFriendId;
+ private static boolean offlineFriendSeen,offlineFriendCleared;
  private static boolean pairedCopySeen,pairedCopyCleared,localeReported,attackAnimationReported;
  private static boolean ghostSeen,ghostCleared,hiddenSeen,copySeen,hideCleared,leakReported,friendFallbackReported;
  @SubscribeEvent
@@ -59,9 +60,9 @@ final class ClientSmoke {
   var visible=TabPresentation.filter(listed);
   var ghost=listed.stream().filter(info->SocialPolicy.isFictionalName(info.getProfile().name())).findFirst().orElse(null);
   if(mc.player.getGameProfile().name().equals("UnwrittenCI2")){
-   boolean leaked=ghost!=null||visible.size()!=listed.size()
+   boolean leaked=ghost!=null||listed.stream().anyMatch(info->info.getProfile().name().equals("FriendAlias"))||visible.size()!=listed.size()
        ||mc.level.players().stream().anyMatch(p->connection.getPlayerInfo(p.getUUID())!=null
-           &&(SocialPolicy.isFictionalName(p.getGameProfile().name())
+           &&(SocialPolicy.isFictionalName(p.getGameProfile().name())||p.getGameProfile().name().equals("FriendAlias")
               ||p!=mc.player&&p.getGameProfile().name().equals("UnwrittenCI2")));
    if(leaked&&!leakReported){leakReported=true;LogUtils.getLogger().error("UNWRITTEN_CI_SOCIAL_LEAK");}
    return;
@@ -85,6 +86,24 @@ final class ClientSmoke {
    ghostCleared=true;LogUtils.getLogger().info("UNWRITTEN_CI_GHOST_CLEAN_OK");
   }
   if(!ghostCleared)return;
+  if(!offlineFriendSeen){
+   var friend=listed.stream().filter(info->info.getProfile().name().equals("FriendAlias")).findFirst().orElse(null);
+   var own=connection.getPlayerInfo(mc.player.getUUID());
+   if(friend!=null&&own!=null){
+    var id=friend.getProfile().id();
+    var projection=mc.level.players().stream().filter(p->p.getUUID().equals(id)).findFirst().orElse(null);
+    if(projection!=null&&friend.getSkin().equals(own.getSkin())
+        &&projection.getEntityData().get(net.minecraft.world.entity.Avatar.DATA_PLAYER_MODE_CUSTOMISATION)==(byte)0x7F
+        &&java.util.Arrays.stream(net.minecraft.world.entity.EquipmentSlot.values()).allMatch(slot->projection.getItemBySlot(slot).isEmpty())){
+     offlineFriendId=id;offlineFriendSeen=true;
+     LogUtils.getLogger().info("UNWRITTEN_CI_OFFLINE_FRIEND_OK: correlated client skin, both skin layers, no borrowed equipment");
+    }
+   }
+  }
+  if(offlineFriendSeen&&!offlineFriendCleared&&connection.getPlayerInfo(offlineFriendId)==null
+      &&mc.level.players().stream().noneMatch(p->p.getUUID().equals(offlineFriendId))){
+   offlineFriendCleared=true;LogUtils.getLogger().info("UNWRITTEN_CI_OFFLINE_FRIEND_CLEAN_OK");
+  }
   boolean peerHidden=visible.stream().noneMatch(info->info.getProfile().id().equals(peer.getProfile().id()));
   if(hideCleared&&!peerHidden&&!pairedCopySeen){
    boolean realPresent=mc.level.players().stream().anyMatch(p->p.getUUID().equals(peer.getProfile().id()));
