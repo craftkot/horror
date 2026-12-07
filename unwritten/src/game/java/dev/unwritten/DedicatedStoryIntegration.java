@@ -124,6 +124,14 @@ final class DedicatedStoryIntegration {
                 })));
         // Only the isolated graphical-client test enables these commands.
         if(Boolean.getBoolean("unwritten.clientWorldSmokeServer")){
+            event.getDispatcher().register(Commands.literal("unwritten_ci_mic_quiet")
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                .then(Commands.argument("viewer",EntityArgument.player()).executes(ctx->{
+                    var viewer=EntityArgument.getPlayer(ctx,"viewer");
+                    check(MicServer.startQuiet(viewer),"Fresh real-client level report required");
+                    ctx.getSource().sendSuccess(()->Component.literal("UNWRITTEN_CI_MIC_QUIET"),false);
+                    return 1;
+                })));
             event.getDispatcher().register(Commands.literal("unwritten_ci_coop_double")
                 .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
                 .then(Commands.argument("viewer",EntityArgument.player()).executes(ctx->{

@@ -20,6 +20,8 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 @EventBusSubscriber(modid="unwritten",value=Dist.CLIENT)
 final class ClientSmoke {
  private static boolean essentialApiReported;
+ private static int micTicks,micScenes;
+ private static boolean micLoud,micOptedOut;
  @SubscribeEvent static void essentialApiSmoke(net.neoforged.neoforge.client.event.ClientTickEvent.Post event){
   if(essentialApiReported||!Boolean.getBoolean("unwritten.essentialApiSmoke"))return;
   if(dev.unwritten.client.EssentialFriendBridge.apiShape()){
@@ -41,6 +43,12 @@ final class ClientSmoke {
   if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
   var mc=Minecraft.getInstance();var connection=mc.getConnection();
   if(mc.level==null||mc.player==null||connection==null)return;
+  // Controlled volume samples exercise real packets, without opening a device
+  // or recording anything in CI.
+  if(!net.neoforged.fml.loading.FMLEnvironment.isProduction()&&mc.player.getGameProfile().name().equals("UnwrittenCI")
+      &&++micTicks%MicrophonePolicy.REPORT_TICKS==0){
+   net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(new MicPackets.State(micOptedOut?-1:micLoud?90:0,false));
+  }
   var stalkers=mc.level.getEntitiesOfClass(UnwrittenStalker.class,mc.player.getBoundingBox().inflate(64));
   if(!stalkers.isEmpty())rendered();
   if(!attackAnimationReported&&stalkers.stream().anyMatch(s->s.getAnimation()==UnwrittenStalker.ANIMATION_ATTACK_0||s.getAnimation()==UnwrittenStalker.ANIMATION_ATTACK_1)){
@@ -154,6 +162,18 @@ final class ClientSmoke {
  static void systemChat(ClientChatReceivedEvent.System event){
   if(!Boolean.getBoolean("unwritten.clientWorldSmoke"))return;
   var mc=Minecraft.getInstance();
+  if(!net.neoforged.fml.loading.FMLEnvironment.isProduction()
+      &&mc.player!=null&&event.getMessage().getContents() instanceof TranslatableContents mic
+      &&mic.getKey().startsWith("event.unwritten.mic.quiet_")){
+   if(!mc.player.getGameProfile().name().equals("UnwrittenCI"))LogUtils.getLogger().error("UNWRITTEN_CI_MIC_LEAK");
+   else switch(mic.getKey()){
+    case "event.unwritten.mic.quiet_start"->{micScenes++;micLoud=micScenes==2;micOptedOut=micScenes==3;LogUtils.getLogger().info("UNWRITTEN_CI_MIC_START {}",micScenes);}
+    case "event.unwritten.mic.quiet_warning"->LogUtils.getLogger().info("UNWRITTEN_CI_MIC_WARNING");
+    case "event.unwritten.mic.quiet_safe"->LogUtils.getLogger().info("UNWRITTEN_CI_MIC_SAFE");
+    case "event.unwritten.mic.quiet_caught"->{micLoud=false;LogUtils.getLogger().info("UNWRITTEN_CI_MIC_CAUGHT");}
+    case "event.unwritten.mic.quiet_cancel"->{micOptedOut=false;LogUtils.getLogger().info("UNWRITTEN_CI_MIC_CANCEL");}
+   }
+  }
   if(mc.player!=null){
    String actual=event.getMessage().getString();
    for(int i=0;i<5;i++){

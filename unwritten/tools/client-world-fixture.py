@@ -208,6 +208,22 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
     require("tp UnwrittenCI 112.5 201 96.5 -90 0", "Teleported")
     require("tp UnwrittenCI2 84.5 201 96.5 -90 0", "Teleported")
 
+    # Real Minecraft clients, controlled numeric reports (no hardware microphone).
+    require("unwritten_ci_mic_quiet UnwrittenCI", "UNWRITTEN_CI_MIC_QUIET")
+    wait_marker(client1, "UNWRITTEN_CI_MIC_SAFE", 40)
+    mic_offset = server_log.stat().st_size
+    require("unwritten_ci_mic_quiet UnwrittenCI", "UNWRITTEN_CI_MIC_QUIET")
+    wait_marker(client1, "UNWRITTEN_CI_MIC_WARNING", 20)
+    wait_marker(client1, "UNWRITTEN_CI_MIC_CAUGHT", 20)
+    wait_log_line(server_log, lambda line: "UNWRITTEN_CINEMATIC_CHASE_START" in line and "viewer=UnwrittenCI" in line, 10, mic_offset)
+    require("unwritten_ci_social_clear", "UNWRITTEN_CI_SOCIAL_CLEAR")
+    time.sleep(1)
+    require("unwritten_ci_mic_quiet UnwrittenCI", "UNWRITTEN_CI_MIC_QUIET")
+    wait_marker(client1, "UNWRITTEN_CI_MIC_CANCEL", 10)
+    if "UNWRITTEN_CI_MIC_LEAK" in client2.read_text(errors="replace"):
+        raise RuntimeError("Private microphone scene leaked")
+    print("UNWRITTEN_CI_MIC_NOISE_OK: silence, loud reports, real chase, opt-out and viewer isolation", flush=True)
+
     # The real partner stays elsewhere in the chamber. The synthetic friend will borrow their skin.
     # Ignore all earlier social-test events in the same server log. Only use events
     # generated after this cinematic starts, otherwise the camera can aim at a stale mimic.
@@ -256,7 +272,7 @@ with socket.create_connection(("127.0.0.1", 25575), timeout=10) as sock:
 
     # A short controlled retreat keeps the Stalker in the camera while it pathfinds naturally.
     for next_x in (116.5, 120.5, 124.5, 128.5):
-        response = execute("data get entity @e[type=unwritten:stalker,limit=1,sort=nearest] Pos")
+        response = execute("execute at UnwrittenCI run data get entity @e[type=unwritten:stalker,limit=1,sort=nearest,distance=..24] Pos")
         pos_match = re.search(
             r"\[\s*([-+0-9.eE]+)d?,\s*([-+0-9.eE]+)d?,\s*([-+0-9.eE]+)d?\s*\]",
             response,
