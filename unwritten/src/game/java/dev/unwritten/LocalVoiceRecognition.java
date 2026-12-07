@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /** Local, explicitly configured Vosk subprocess. PCM is piped; no audio/transcript files. */
-final class LocalVoiceRecognition {
+public final class LocalVoiceRecognition {
  private static final String SCRIPT="""
 import sys, json, array
 from vosk import Model, KaldiRecognizer, SetLogLevel
@@ -33,11 +33,11 @@ for w in results[:48]:
     print('%s\\t%.5f\\t%.5f\\t%.5f' % (w['word'],w['start'],w['end'],w['conf']))
 """;
  static String model(){return System.getenv("UNWRITTEN_VOSK_MODEL");}
- static boolean configured(){
+ public static boolean configured(){
   try{String p=model();return p!=null&&!p.isBlank()&&Files.isDirectory(Path.of(p));}
   catch(RuntimeException e){return false;}
  }
- static List<VoiceWordBank.Word> recognize(short[] pcm,Consumer<Process> started)throws IOException,InterruptedException{
+ public static List<VoiceWordBank.Word> recognize(short[] pcm,Consumer<Process> started)throws IOException,InterruptedException{
   if(!configured()||pcm.length>VoiceWordBank.MAX_UTTERANCE)return List.of();
   String python=System.getenv().getOrDefault("UNWRITTEN_VOSK_PYTHON","python");
   Process process=new ProcessBuilder(python,"-X","utf8","-c",SCRIPT,model())

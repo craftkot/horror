@@ -82,6 +82,7 @@ public final class UnwrittenMod {
         modBus.addListener(TabPayload::register);
         modBus.addListener(SkinPayload::register);
         modBus.addListener(FriendAliasRequestPayload::register);
+        modBus.addListener(MicPackets::register);
         modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").playToServer(
             FriendAliasPayload.TYPE,FriendAliasPayload.CODEC,(payload,context) ->
                 context.enqueueWork(() -> {
@@ -121,10 +122,11 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDamage);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); epilogue.clear(); memoryHaunts.clear(); presenceSequences.clear(); coop.clear(); timeAnomalies.clear(); social.clear(); ticks=0; stateDirectory=null; }
+    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); epilogue.clear(); memoryHaunts.clear(); presenceSequences.clear(); coop.clear(); timeAnomalies.clear(); social.clear(); MicServer.clear(); ticks=0; stateDirectory=null; }
     private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); apparitions.restoreAll(); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); memoryHaunts.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
+            MicServer.forget(player.getUUID());
             var state=sessions.remove(player.getUUID());
             if(state!=null)save(player.getUUID(),state);
         }
@@ -178,7 +180,7 @@ public final class UnwrittenMod {
         if(stateDirectory==null)stateDirectory=event.getServer().getWorldPath(LevelResource.ROOT).resolve("unwritten");
         returns.tick(event.getServer());
         dimensions.tick(event.getServer());
-        VoiceHooks.tick();
+        MicServer.tick(event.getServer().getPlayerList().getPlayers(),chases);
         chases.tick(event.getServer().getPlayerList().getPlayers());
         mimics.tick(event.getServer().getPlayerList().getPlayers(),chases);
         narrative.tick(event.getServer().getPlayerList().getPlayers(),apparitions,chases,mimics);
@@ -220,6 +222,7 @@ public final class UnwrittenMod {
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
             memoryHaunts.observe(p,session.history());
             epilogue.start(p,safe&&!coop.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            MicServer.observe(p,underground,coop.busy(p)||coopBlocked(p));
             coop.observe(p,players,this::coopBlocked);
             var decision=session.director().tick(obs,!coop.busy(p)&&!epilogue.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
             if(decision.isPresent())play(p,decision.orElseThrow());
@@ -233,7 +236,7 @@ public final class UnwrittenMod {
         }
     }
     private boolean directThreat(ServerPlayer p){
-        return chases.hasChase(p)||mimics.active(p)||narrative.busy(p)||shrineTrials.busy(p)||social.busy(p)||apparitions.hasWatcher(p);
+        return MicServer.busy(p)||chases.hasChase(p)||mimics.active(p)||narrative.busy(p)||shrineTrials.busy(p)||social.busy(p)||apparitions.hasWatcher(p);
     }
     private boolean coopBlocked(ServerPlayer p){return directThreat(p)||epilogue.busy(p)||anomalies.busy(p)||presenceSequences.busy(p)||memoryHaunts.busy(p);}
     private void play(ServerPlayer p, HorrorDirector.Decision decision) {

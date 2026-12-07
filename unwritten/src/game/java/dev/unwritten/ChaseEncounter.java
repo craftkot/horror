@@ -50,7 +50,7 @@ final class ChaseEncounter {
    if(!eligible||!same){remove(c);it.remove();continue;}
    boolean visible=mob.getSensing().hasLineOfSight(p);
    double distance=mob.distanceToSqr(p);
-   boolean heard=!visible&&ChasePolicy.hears(p.isShiftKeyDown(),p.isSprinting(),p.position().distanceToSqr(c.previousPlayer()),distance);
+   boolean heard=!visible&&(ChasePolicy.hears(p.isShiftKeyDown(),p.isSprinting(),p.position().distanceToSqr(c.previousPlayer()),distance)||MicServer.heard(p,distance));
    int lost=visible||heard?0:c.lost()+1;
    var last=visible||heard?p.position():c.lastSeen();
    var mode=ChasePolicy.mode(visible,heard,lost);

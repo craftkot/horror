@@ -40,13 +40,6 @@ versionRange="[26.3.0.118,)"
 ordering="AFTER"
 side="BOTH"
 
-[[dependencies.unwritten]]
-modId="voicechat"
-type="optional"
-versionRange="[2.6.27,)"
-ordering="NONE"
-side="BOTH"
-
 [[mixins]]
 config="unwritten.mixins.json"
 
