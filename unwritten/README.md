@@ -29,25 +29,17 @@ From repository root: `gradle -p unwritten build` (Gradle 9.2.1, JDK 25).
 ## Language / Язык
 The mod uses each client's Minecraft language setting. English and Russian are included; players can use different languages in the same world. Русский: Настройки → Язык → Русский. Сюжет, сообщения, ложные личные сообщения, субтитры и названия существ переведены; имена игроков и команды не изменяются. Alex's Caves and CodxLib provide their own translations.
 
-## Голосовой мимик / Voice mimicry (optional)
-The mimic can build context-dependent sentences from a consenting partner's actual recorded words. It uses Simple Voice Chat's microphone packets, local Vosk recognition with word timings, and a private spatial audio channel. Only the selected viewer hears it. No voice files or transcripts are written by this mod; relevant words are kept in bounded session memory. No account impersonation outside this game. Group chat is excluded. No recording or playback before two players individually opt in. Leaving the world or opting out clears that player's clips and stops playback involving them.
+## Микрофон и голосовой мимик
+Simple Voice Chat больше не нужен. Мод открывает выбранный в ОС микрофон через Java Sound (48, 44.1 или 16 кГц, моно). Для обычного определения шума никаких дополнительных программ не требуется.
+- /unwrittenmic on — включить только измерение громкости. После команды две секунды помолчите для калибровки. Сервер получает только число 0–100; записи речи и распознавания нет.
+- /unwrittenmic status — текущий уровень, чувствительность, число сохранённых слов.
+- /unwrittenmic sensitivity 1..100 — выше значение, тем легче Сталкер услышит голос. Значение по умолчанию 50, порог игрового шума 60/100.
+- /unwrittenmic off — выключить, очистить словарь и остановить воспроизведение. При выходе из мира микрофон автоматически отключается.
 
-### Установка для игры вдвоём (Windows)
-1. Установите [Simple Voice Chat 2.6.27 для NeoForge 26.3](https://modrinth.com/mod/simple-voice-chat/version/qqFzNjgd) обоим игрокам и на сервер/хост. Голосовой чат должен уже работать между вами (UDP-порт настраивается самим Simple Voice Chat).
-2. На компьютере, где работает сервер (в LAN — у хозяина мира), установите Python 3.11 x64 и Vosk: `py -3.11 -m pip install vosk==0.3.45`. Скачайте [русскую офлайн-модель](https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip) и распакуйте её.
-3. Перед запуском лаунчера задайте переменные среды в PowerShell (путь к модели укажите свой):
+В шахте после примерно 90 доступных секунд может начаться 23-секундное событие тишины: 3 секунды на предупреждение, затем нужно не шуметь 20 секунд. Три громких отчёта, с постепенным спадом накопленного шума в паузах, привлекают Сталкера; он также может услышать громкость голоса прячущегося игрока в радиусе 18 блоков при погоне. При выключении микрофона или потере данных событие отменяется без наказания. Фоновый шум тоже считается шумом; используйте наушники.
 
-```powershell
-$env:UNWRITTEN_VOSK_MODEL = 'C:\\vosk\\vosk-model-small-ru-0.22'
-$env:UNWRITTEN_VOSK_PYTHON = (py -3.11 -c "import sys; print(sys.executable)")
-# Запустите Minecraft launcher из этого же PowerShell, чтобы унаследовать переменные.
-```
-
-4. Каждый игрок вводит `/unwrittenvoice on` и общается через обычный proximity chat (не группу). `/unwrittenvoice status` показывает число распознанных слов. `/unwrittenvoice off` отменяет участие, очищает свои записи и останавливает связанное воспроизведение. Согласие не сохраняется между сеансами.
-
-Мимик использует только собранные слова одного игрока, выбирая подходящую фразу для наблюдения, копирования или шахты. Если не хватает слов, он молчит; поддельные имена офлайн-друзей не озвучиваются чужим голосом. Механика не синтезирует новые голоса и не отправляет аудио на сторонние серверы. Для английского нужен соответствующий локальный Vosk model. Для обычной игры без голосовой мимикрии дополнительные зависимости не нужны.
-
-Dev runtime: `gradle -p unwritten -PunwrittenVoiceChat runServer`. The real microphone and UDP playback need an additional voice-enabled test; the standalone VoiceWordBankTest covers audio slicing, composition, context and speaker separation.
+### Необязательное распознавание слов для голосового мимика
+На каждом компьютере, чей игрок хочет участвовать в голосовой мимикрии, установите Python 3.11 x64 и Vosk (py -3.11 -m pip install vosk==0.3.45), распакуйте русскую модель https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip. Перед запуском лаунчера задайте UNWRITTEN_VOSK_MODEL (путь к распакованной модели) и UNWRITTEN_VOSK_PYTHON (путь к python.exe). Запустите лаунчер из той же среды. Каждый участник вводит /unwrittenmic words вместо /unwrittenmic on. Мод сохраняет только ограниченный словарь распознанных аудиофрагментов в оперативной памяти. Только при наличии двух участников сервер запрашивает короткую составленную фразу и передаёт её единственному зрителю мимика; полного потока микрофона или списка слов сервер не получает. Никаких аудиофайлов, облака или стороннего голосового чата. При недостатке слов мимик молчит. Воспроизведение стерео использует направление и расстояние до двойника. Голос отсутствующих друзей Essential не имитируется. Прямой физический микрофон, драйвер и Vosk требуют проверки на компьютере игрока.
 
 ## Essential / Друзья Essential
 Для игры вдвоём установите совместимую версию Essential на оба клиента. В своём мире каждый игрок может включить использование собственного списка друзей командой `/unwrittenfriends on`. Команды `/unwrittenfriends status` и `/unwrittenfriends off` проверяют и отключают участие. Согласие действует на текущее подключение. Мод читает только список уже добавленных друзей через API Essential, исключает себя и участников текущего мира, получает публичный профиль и скин через Minecraft. Сервер получает только один выбранный ник и случайный идентификатор запроса; UUID друга, список друзей и скин остаются на клиенте. Ник и скин появляются вместе или используется вымышленная личность при ошибке/тайм-ауте. TAB, сообщения и сущность остаются приватной игровой иллюзией, не настоящим входом аккаунта. Essential не является обязательной зависимостью. Проверка с авторизованным аккаунтом требует локального запуска обоих игроков.

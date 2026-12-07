@@ -153,5 +153,6 @@ jobs:
           java -cp /tmp/unwritten-classes dev.unwritten.StructurePlacementJournalPolicyTest
           java -cp /tmp/unwritten-classes dev.unwritten.FriendAliasPolicyTest
           java -cp /tmp/unwritten-classes dev.unwritten.VoiceWordBankTest
+          java -cp /tmp/unwritten-classes dev.unwritten.MicrophonePolicyTest
           javac -d /tmp/unwritten-classes unwritten/src/game/java/dev/unwritten/client/FriendSkinCache.java unwritten/src/test/java/dev/unwritten/client/FriendSkinCacheTest.java
           java -cp /tmp/unwritten-classes dev.unwritten.client.FriendSkinCacheTest
