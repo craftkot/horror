@@ -45,7 +45,7 @@ final class MicPlayback implements AutoCloseable {
   finally{Arrays.fill(bytes,(byte)0);Arrays.fill(pcm,(short)0);close();}
  }
  @Override public void close(){
-  live.set(false);
+  live.set(false);Arrays.fill(pcm,(short)0);
   var current=line;if(current!=null){try{current.close();}catch(RuntimeException ignored){}}
  }
 }

@@ -20,10 +20,11 @@ public final class DirectMicClient {
  private static DirectMicCapture capture;
  private static ClientPacketListener session;
  private static int sensitivity=50,ticks;
- private static long epoch;
+ private static long epoch,lastSequence;
  private static boolean reported;
  private static final Map<UUID,MicPlayback> playing=new HashMap<>();
- private static void send(int level,boolean words){ClientPacketDistributor.sendToServer(new MicPackets.State(level,words));}
+ private static boolean supported(ClientPacketListener connection){return connection!=null&&net.neoforged.neoforge.network.registration.NetworkRegistry.hasChannel(connection,MicPackets.State.TYPE.id());}
+ private static void send(int level,boolean words){if(supported(Minecraft.getInstance().getConnection()))ClientPacketDistributor.sendToServer(new MicPackets.State(level,words));}
  private static void notice(String key,Object... args){
   var p=Minecraft.getInstance().player;if(p!=null)p.sendSystemMessage(Component.translatable(key,args));
  }
@@ -31,11 +32,12 @@ public final class DirectMicClient {
   epoch++;if(capture!=null){capture.close();capture=null;}
   playing.values().forEach(MicPlayback::close);playing.clear();
   if(inform&&session!=null&&Minecraft.getInstance().getConnection()==session&&reported)send(-1,false);
-  reported=false;session=null;
+  reported=false;session=null;lastSequence=0;
  }
  private static int enable(boolean words){
   var mc=Minecraft.getInstance();var connection=mc.getConnection();
   if(connection==null||mc.level==null||mc.player==null)return 0;
+  if(!supported(connection)){notice("event.unwritten.mic.unsupported");return 0;}
   if(words&&!LocalVoiceRecognition.configured()){notice("event.unwritten.mic.vosk_missing");return 0;}
   stop(true);session=connection;long generation=epoch;
   notice(words?"event.unwritten.mic.words_start":"event.unwritten.mic.calibrate");
@@ -99,8 +101,10 @@ public final class DirectMicClient {
   if(a==null)return;
   if(!a.running()){stop(true);return;}
   if(++ticks%MicrophonePolicy.REPORT_TICKS==0){
-   if(a.available()){send(a.level(),a.words());reported=true;}
-   else if(reported){send(-1,false);reported=false;}
+   if(a.available()){
+    long sequence=a.sampleSequence();
+    if(sequence!=lastSequence){lastSequence=sequence;send(a.level(),a.words());reported=true;}
+   }else if(reported){send(-1,false);reported=false;}
   }
   var it=playing.entrySet().iterator();
   while(it.hasNext()){

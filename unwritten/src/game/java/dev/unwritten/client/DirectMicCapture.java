@@ -9,7 +9,6 @@ import java.util.function.Consumer;
 
 /** Opt-in local capture. Neither background audio nor raw speech is streamed to the server. */
 final class DirectMicCapture implements AutoCloseable {
- private static final AudioFormat FORMAT=new AudioFormat(48000,16,1,true,false);
  private static final int FRAME=960, CALIBRATION=100;
  private final boolean words;
  private final VoiceWordBank bank=new VoiceWordBank();
@@ -22,6 +21,7 @@ final class DirectMicCapture implements AutoCloseable {
  private volatile long lastFrame;
  private volatile boolean calibrated;
  private volatile int level;
+ private volatile long sampleSequence;
  private volatile int sensitivity;
  private volatile double threshold=-42;
  private final Thread reader;
@@ -34,6 +34,7 @@ final class DirectMicCapture implements AutoCloseable {
  boolean available(){return running()&&calibrated&&System.nanoTime()-lastFrame<1_000_000_000L;}
  boolean words(){return words;}
  int level(){return level;}
+ long sampleSequence(){return sampleSequence;}
  int wordCount(){return bank.size();}
  void sensitivity(int value){sensitivity=value;}
  byte[] phrase(VoiceWordBank.Context context){
@@ -49,29 +50,34 @@ final class DirectMicCapture implements AutoCloseable {
   int calibration=0,length=0,silentFrames=0;
   double[] ambient=new double[CALIBRATION];
   double floor=-60,peak=-90;int reportFrames=0;
-  boolean announced=false;
   try{
-   var opened=AudioSystem.getTargetDataLine(FORMAT);
-   line=opened;
-   opened.open(FORMAT,FRAME*2*8);
+   var opened=openDefault();
+   int rawCount=(int)opened.getFormat().getSampleRate()/50;
+   int rawBytes=rawCount*2;
    if(!live.get())return;
    opened.start();
    while(live.get()){
     int offset=0;
-    while(offset<bytes.length&&live.get()){
-     int n=opened.read(bytes,offset,bytes.length-offset);
+    while(offset<rawBytes&&live.get()){
+     int n=opened.read(bytes,offset,rawBytes-offset);
      if(n<=0)throw new IllegalStateException("Microphone stopped");
      offset+=n;
     }
     if(!live.get())break;
-    for(int i=0;i<FRAME;i++)frame[i]=(short)((bytes[2*i]&255)|(bytes[2*i+1]<<8));
+    for(int i=0;i<FRAME;i++){
+     double index=i*(double)rawCount/FRAME;
+     int a=(int)index,b=Math.min(rawCount-1,a+1);
+     short first=(short)((bytes[2*a]&255)|(bytes[2*a+1]<<8));
+     short second=(short)((bytes[2*b]&255)|(bytes[2*b+1]<<8));
+     frame[i]=(short)Math.round(first+(second-first)*(index-a));
+    }
     double db=MicrophonePolicy.dbfs(frame,FRAME);lastFrame=System.nanoTime();
     if(calibration<CALIBRATION){
      ambient[calibration++]=db;
      if(calibration==CALIBRATION){
       Arrays.sort(ambient);floor=ambient[CALIBRATION/2];
       threshold=MicrophonePolicy.threshold(floor,sensitivity);calibrated=true;
-      announced=true;result.accept(true);
+      result.accept(true);
      }
      continue;
     }
@@ -79,7 +85,7 @@ final class DirectMicCapture implements AutoCloseable {
     peak=Math.max(peak,db);
     // Aggregate 100 ms so that a single very short transient cannot be counted
     // repeatedly by the game. The server requires three distinct reports.
-    if(++reportFrames>=5){level=MicrophonePolicy.level(peak,threshold);peak=-90;reportFrames=0;}
+    if(++reportFrames>=5){level=MicrophonePolicy.level(peak,threshold);sampleSequence++;peak=-90;reportFrames=0;}
     if(!words||utterance==null)continue;
     boolean speech=db>=Math.max(-55,floor+8);
     if(!speech&&length==0)continue;
@@ -100,6 +106,21 @@ final class DirectMicCapture implements AutoCloseable {
    close();
   }
  }
+ private TargetDataLine openDefault() throws LineUnavailableException {
+  for(int rate:new int[]{48000,44100,16000}){
+   if(!live.get())throw new LineUnavailableException("Capture cancelled");
+   AudioFormat format=new AudioFormat(rate,16,1,true,false);
+   TargetDataLine candidate=null;
+   try{
+    candidate=AudioSystem.getTargetDataLine(format);
+    line=candidate;candidate.open(format,rate/50*2*8);
+    return candidate;
+   }catch(LineUnavailableException|IllegalArgumentException ex){
+    if(candidate!=null)candidate.close();
+   }
+  }
+  throw new LineUnavailableException("No compatible default microphone");
+ }
  private void submit(short[] pcm){
   if(!live.get()){Arrays.fill(pcm,(short)0);return;}
   var job=new Job(pcm);
@@ -119,9 +140,10 @@ final class DirectMicCapture implements AutoCloseable {
   }
  }
  @Override public void close(){
-  if(!live.getAndSet(false))return;
+  boolean wasLive=live.getAndSet(false);
   calibrated=false;
   var current=line;if(current!=null){try{current.close();}catch(RuntimeException ignored){}}
+  if(!wasLive)return;
   var job=process;if(job!=null)job.destroyForcibly();
   for(Runnable r:recognizer.shutdownNow())if(r instanceof Job j)j.wipe();
   synchronized(this){bank.clear();}
