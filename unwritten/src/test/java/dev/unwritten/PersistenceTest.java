@@ -17,7 +17,7 @@ public class PersistenceTest {
    if(!state.history().discover(PlayerHistory.Landmark.MEMORIAL)||state.history().discover(PlayerHistory.Landmark.MEMORIAL)||state.history().allLandmarks())throw new AssertionError("first lore discovery");
    PlayerStateStore.save(dir,id,state);
    var restored=PlayerStateStore.load(dir,id,43);
-   if(restored.director().karma()!=-30||restored.director().pressure()!=240||restored.history().familiarity(area)!=1)throw new AssertionError("restore");
+   if(restored.director().karma()!=-30||restored.director().pressure()!=state.director().pressure()||restored.history().familiarity(area)!=1)throw new AssertionError("restore");
    if(!restored.history().returnAnchor().filter(anchor::equals).isPresent())throw new AssertionError("return anchor must survive save/load");
    if(!restored.history().discovered(PlayerHistory.Landmark.MEMORIAL)||restored.history().discovered(PlayerHistory.Landmark.GATE))throw new AssertionError("lore persistence");
    if(!restored.history().discover(PlayerHistory.Landmark.GATE)||!restored.history().allLandmarks())throw new AssertionError("combined lore");

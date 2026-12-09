@@ -4,7 +4,7 @@ import java.io.*;
 /** Server-side policy; game adapter supplies observations once per second. */
 public final class HorrorDirector {
  public enum Environment { OVERWORLD, HELP, SACRIFICE, OTHER }
- public enum Event { FOOTSTEPS, DISTANT_SILHOUETTE, ECHO, FALSE_PRESENCE, LOCAL_ANOMALY, BREATH, DOOR, TEXT, NULL_NEAR, NULL_WHISPER, MIMIC, NULL_TITLE, COORDS, FREEZE_SKY, FALSE_TIME, FALSE_JOIN, FALSE_KICK, FALSE_LEAVE, SACRIFICE, KNOCK, FALSE_MINING, BEHIND, PHANTOM_GATE, FALSE_BARRICADE, HELP_CALL, SACRIFICE_PROCESSION, NULL_ECHO, COOP_WITNESS }
+ public enum Event { FOOTSTEPS, DISTANT_SILHOUETTE, ECHO, FALSE_PRESENCE, LOCAL_ANOMALY, BREATH, DOOR, TEXT, NULL_NEAR, NULL_WHISPER, MIMIC, NULL_TITLE, COORDS, FREEZE_SKY, FALSE_TIME, FALSE_JOIN, FALSE_KICK, FALSE_LEAVE, SACRIFICE, KNOCK, FALSE_MINING, BEHIND, PHANTOM_GATE, FALSE_BARRICADE, HELP_CALL, SACRIFICE_PROCESSION, NULL_ECHO, COOP_WITNESS, PHANTOM_DISC_11, PHANTOM_DISC_13, HEARTBEAT, GLITCH_ERROR, BEHIND_TITLE, NULL_LINE, HELP_FRAME, OBFUSCATED_CHAT, CURIOUS_INTEGRITY, UNEXPECTED_DISC, HUNGER, LEAVE_EFFECT, SUDDEN_FIRE, FALSE_LIGHTNING, FLOATING_BEDROCK, PHANTOM_WATER, PHANTOM_LAVA, GHOST_BLOCKS, FALSE_HOLE, FALSE_CHUNK, GOD_REWARD, GOD_WARNING }
  public record Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta,Environment environment) {
   public Observation{Objects.requireNonNull(environment,"environment");}
   public Observation(boolean dark,boolean alone,boolean underground,boolean safe,int moralDelta){this(dark,alone,underground,safe,moralDelta,Environment.OVERWORLD);}
@@ -68,6 +68,7 @@ public final class HorrorDirector {
   if(nullPresent&&stage>=4){choices.add(Event.MIMIC);choices.add(Event.FALSE_JOIN);choices.add(Event.FALSE_LEAVE);}
   if(nullPresent&&stage>=5)choices.add(Event.FALSE_KICK);
   if(stage>=4&&karma<=-25&&ritualSite==null&&o.environment()==Environment.OVERWORLD)choices.add(Event.SACRIFICE);
+  choices.addAll(ReferenceEventPolicy.eligible(stage,karma,nullPresent,o.environment()));
   if(choices.size()>1)choices.remove(last);
   last=choices.get(random.nextInt(choices.size()));
   if(last==Event.NULL_NEAR)nullPresent=true;

@@ -107,5 +107,14 @@
   "event.unwritten.mic.quiet_warning": "Quieter. Something moved toward you.",
   "event.unwritten.mic.quiet_caught": "It heard you.",
   "event.unwritten.mic.quiet_safe": "The footsteps have faded.",
-  "event.unwritten.mic.quiet_cancel": "The listening presence fades away."
+  "event.unwritten.mic.quiet_cancel": "The listening presence fades away.",
+  "event.unwritten.status": "Tension: %s/1000 | Karma: %s | Stage: %s/5",
+  "event.unwritten.reference.glitch": "Render connection interrupted.",
+  "event.unwritten.reference.behind": "Something moved behind you.",
+  "event.unwritten.reference.null_line": "Null   Null   Null   Null",
+  "event.unwritten.reference.help": "Do not answer the voice.",
+  "event.unwritten.reference.integrity": "The horizon is gone.",
+  "event.unwritten.reference.leave": "This world remembers you.",
+  "event.unwritten.reference.god_reward": "Your deeds have not gone unnoticed.",
+  "event.unwritten.reference.god_warning": "Every choice leaves a mark."
 }

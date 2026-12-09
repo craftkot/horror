@@ -45,6 +45,7 @@ public final class UnwrittenMod {
     private int ticks;
     private final Apparitions apparitions = new Apparitions();
     private final LocalAnomalies anomalies = new LocalAnomalies();
+    private final ExpandedReferenceEvents referenceEvents = new ExpandedReferenceEvents();
     private final OreEncounter ores = new OreEncounter();
     private final ChaseEncounter chases = new ChaseEncounter();
     private final MimicEncounter mimics = new MimicEncounter();
@@ -95,6 +96,7 @@ public final class UnwrittenMod {
                 })));
         NeoForge.EVENT_BUS.addListener(returns::registerCommands);
         NeoForge.EVENT_BUS.addListener(dimensions::registerCommands);
+        NeoForge.EVENT_BUS.addListener(this::registerReferenceCommands);
         NeoForge.EVENT_BUS.addListener(StructurePlacementJournal::onServerStarted);
         NeoForge.EVENT_BUS.addListener(dimensions::onServerStarted);
         NeoForge.EVENT_BUS.addListener(dimensions::onLogout);
@@ -122,8 +124,8 @@ public final class UnwrittenMod {
         NeoForge.EVENT_BUS.addListener(chases::onDamage);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,this::oreBreak);
     }
-    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); epilogue.clear(); memoryHaunts.clear(); presenceSequences.clear(); coop.clear(); timeAnomalies.clear(); social.clear(); MicServer.clear(); ticks=0; stateDirectory=null; }
-    private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); apparitions.restoreAll(); anomalies.restoreAll(); ores.restoreAll(); mimics.restoreAll(); memoryHaunts.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
+    private void stop(ServerStoppedEvent event) { returns.clear(); dimensions.clear(); sessions.clear(); apparitions.clear(); anomalies.clear(); referenceEvents.clear(); ores.clear(); chases.clear(); mimics.clear(); narrative.clear(); shrineTrials.clear(); epilogue.clear(); memoryHaunts.clear(); presenceSequences.clear(); coop.clear(); timeAnomalies.clear(); social.clear(); MicServer.clear(); ticks=0; stateDirectory=null; }
+    private void stopping(ServerStoppingEvent event) { returns.clear(); dimensions.clear(); sessions.forEach(this::save); apparitions.restoreAll(); anomalies.restoreAll(); referenceEvents.restoreAll(); ores.restoreAll(); mimics.restoreAll(); memoryHaunts.restoreAll(); chases.clear(); timeAnomalies.restoreAll(); social.restoreAll(); }
     private void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if(event.getEntity() instanceof ServerPlayer player){
             MicServer.forget(player.getUUID());
@@ -189,6 +191,7 @@ public final class UnwrittenMod {
         social.tick(event.getServer().getPlayerList().getPlayers(),mimics,chases,apparitions);
         apparitions.tick(event.getServer().getPlayerList().getPlayers(),chases);
         anomalies.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat);
+        referenceEvents.tick(event.getServer().getPlayerList().getPlayers());
         ores.tick(event.getServer().getPlayerList().getPlayers(),apparitions);
         presenceSequences.tick(event.getServer().getPlayerList().getPlayers(),this::directThreat,apparitions);
         memoryHaunts.tick(event.getServer().getPlayerList().getPlayers(),p->directThreat(p)||presenceSequences.busy(p));
@@ -238,11 +241,27 @@ public final class UnwrittenMod {
         }
     }
     private boolean directThreat(ServerPlayer p){
-        return MicServer.busy(p)||chases.hasChase(p)||mimics.active(p)||narrative.busy(p)||shrineTrials.busy(p)||social.busy(p)||apparitions.hasWatcher(p);
+        return referenceEvents.busy(p)||MicServer.busy(p)||chases.hasChase(p)||mimics.active(p)||narrative.busy(p)||shrineTrials.busy(p)||social.busy(p)||apparitions.hasWatcher(p);
     }
     private boolean coopBlocked(ServerPlayer p){return directThreat(p)||epilogue.busy(p)||anomalies.busy(p)||presenceSequences.busy(p)||memoryHaunts.busy(p);}
+    private void registerReferenceCommands(net.neoforged.neoforge.event.RegisterCommandsEvent event) {
+        var root=net.minecraft.commands.Commands.literal("unwritten");
+        root.then(net.minecraft.commands.Commands.literal("status").executes(ctx->{
+            if(!(ctx.getSource().getEntity() instanceof ServerPlayer p))return 0;
+            var d=session(p).director();
+            ctx.getSource().sendSuccess(()->Component.translatable("event.unwritten.status",d.pressure(),d.karma(),Math.min(5,1+d.pressure()/200)),false);
+            return 1;
+        }));
+        var force=net.minecraft.commands.Commands.literal("reference").requires(net.minecraft.commands.Commands.hasPermission(net.minecraft.commands.Commands.LEVEL_ADMINS));
+        for(var kind:ReferenceEventPolicy.all())force.then(net.minecraft.commands.Commands.literal(kind.name().toLowerCase(java.util.Locale.ROOT)).executes(ctx->{
+            if(!(ctx.getSource().getEntity() instanceof ServerPlayer p)||!p.isAlive()||p.isCreative()||p.isSpectator()||coopBlocked(p))return 0;
+            return referenceEvents.start(p,kind)?1:0;
+        }));
+        root.then(force);event.getDispatcher().register(root);
+    }
     private void play(ServerPlayer p, HorrorDirector.Decision decision) {
         switch(decision.event()) {
+            case PHANTOM_DISC_11, PHANTOM_DISC_13, HEARTBEAT, GLITCH_ERROR, BEHIND_TITLE, NULL_LINE, HELP_FRAME, OBFUSCATED_CHAT, CURIOUS_INTEGRITY, UNEXPECTED_DISC, HUNGER, LEAVE_EFFECT, SUDDEN_FIRE, FALSE_LIGHTNING, FLOATING_BEDROCK, PHANTOM_WATER, PHANTOM_LAVA, GHOST_BLOCKS, FALSE_HOLE, FALSE_CHUNK, GOD_REWARD, GOD_WARNING -> referenceEvents.start(p,decision.event());
             case FOOTSTEPS -> Apparitions.soundBehind(p, SoundEvents.GRASS_STEP, 0.65f, 0.85f);
             case ECHO -> Apparitions.soundBehind(p, SoundEvents.AMBIENT_CAVE.value(), 0.45f, 0.75f);
             case DISTANT_SILHOUETTE -> apparitions.show(p,false);

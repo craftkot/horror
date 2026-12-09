@@ -1,6 +1,16 @@
 package dev.unwritten;
 public class DirectorTest {
  public static void main(String[] args){
+  var newEvents=ReferenceEventPolicy.all();
+  if(newEvents.size()!=22||new java.util.HashSet<>(newEvents).size()!=newEvents.size())throw new AssertionError("reference catalog");
+  for(var kind:newEvents){
+   boolean found=false;
+   for(int stage=1;stage<=5;stage++)for(int karma:new int[]{-100,0,100})for(var env:HorrorDirector.Environment.values())
+    if(ReferenceEventPolicy.eligible(stage,karma,true,env).contains(kind))found=true;
+   if(!found)throw new AssertionError("unreachable reference event "+kind);
+  }
+  if(ReferenceEventPolicy.eligible(5,100,true,HorrorDirector.Environment.OVERWORLD).contains(HorrorDirector.Event.GOD_WARNING)
+    ||ReferenceEventPolicy.eligible(5,-100,true,HorrorDirector.Environment.OVERWORLD).contains(HorrorDirector.Event.GOD_REWARD))throw new AssertionError("karma gates");
   var d=new HorrorDirector(42);
   var dangerous=new HorrorDirector.Observation(true,true,true,false,-1);
   int previous=-1000, count=0;

@@ -107,5 +107,14 @@
   "event.unwritten.mic.quiet_warning": "Тише. Что-то направилось к тебе.",
   "event.unwritten.mic.quiet_caught": "Оно тебя услышало.",
   "event.unwritten.mic.quiet_safe": "Шаги затихли.",
-  "event.unwritten.mic.quiet_cancel": "Прислушивающееся существо исчезает."
+  "event.unwritten.mic.quiet_cancel": "Прислушивающееся существо исчезает.",
+  "event.unwritten.status": "Напряжение: %s/1000 | Карма: %s | Стадия: %s/5",
+  "event.unwritten.reference.glitch": "Ошибка соединения с миром.",
+  "event.unwritten.reference.behind": "За спиной что-то шевельнулось.",
+  "event.unwritten.reference.null_line": "Null — кто-то рядом — Null",
+  "event.unwritten.reference.help": "Не отвечай голосу.",
+  "event.unwritten.reference.integrity": "Горизонт исчез.",
+  "event.unwritten.reference.leave": "Этот мир помнит тебя.",
+  "event.unwritten.reference.god_reward": "Твои поступки не остались незамеченными.",
+  "event.unwritten.reference.god_warning": "Каждый поступок оставляет след."
 }
