@@ -27,7 +27,7 @@ final class ExpandedReferenceEvents {
  private final Map<UUID,Scene> active=new HashMap<>();
  boolean busy(ServerPlayer p){return active.containsKey(p.getUUID());}
  private static boolean eligible(ServerPlayer p){return p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&!p.isRemoved();}
- private static Component message(String key){return Component.translatable("event.unwritten.reference."+key);}
+ private static net.minecraft.network.chat.MutableComponent message(String key){return Component.translatable("event.unwritten.reference."+key);}
  private static void title(ServerPlayer p,String key){
   p.connection.send(new ClientboundSetTitlesAnimationPacket(5,40,10));
   p.connection.send(new ClientboundSetTitleTextPacket(message(key).withStyle(ChatFormatting.DARK_RED)));
