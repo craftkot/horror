@@ -8,14 +8,25 @@ public class DirectorTest {
   for(int i=0;i<10000;i++){
    var e=d.tick(dangerous);
    if(e.isPresent()){
-    if(i<120||i-previous<45)throw new AssertionError("event interval");
+    if(i-previous<45)throw new AssertionError("event interval");
     previous=i;count++;selected.add(e.orElseThrow().event());
    }
   }
   if(!selected.contains(HorrorDirector.Event.KNOCK)||!selected.contains(HorrorDirector.Event.FALSE_MINING))throw new AssertionError("new contextual event choices");
   if(count==0||d.karma()!=-100)throw new AssertionError("progression");
-  for(int i=0;i<500;i++)if(d.tick(new HorrorDirector.Observation(false,false,false,true,1)).isPresent())throw new AssertionError("safe area");
-  if(d.pressure()!=0||d.karma()!=100)throw new AssertionError("recovery");
+  for(int i=0;i<500;i++)d.tick(new HorrorDirector.Observation(false,false,false,true,1));
+  if(d.pressure()>600||d.karma()!=100)throw new AssertionError("lit area recovery");
+  var bright=new HorrorDirector.Observation(false,false,false,true,0);
+  var pair=new HorrorDirector(7);var solo=new HorrorDirector(7);var trio=new HorrorDirector(7);
+  if(pair.tick(bright,false,2).isPresent()||pair.tick(bright,true,2).isEmpty())throw new AssertionError("paired intro respects busy state");
+  for(int i=0;i<9;i++)if(solo.tick(bright,true,1).isPresent())throw new AssertionError("solo intro delay");
+  if(solo.tick(bright,true,1).isEmpty()||trio.tick(bright,true,3).isEmpty())throw new AssertionError("solo/trio intro");
+  int pairBefore=pair.pressure(),trioBefore=trio.pressure();
+  for(int i=0;i<20;i++){pair.tick(bright,false,2);trio.tick(bright,false,3);}
+  if(trio.pressure()-trioBefore!=2*(pair.pressure()-pairBefore))throw new AssertionError("non-pair progression speed");
+  int lastSolo=0;boolean soloEvent=false;
+  for(int i=1;i<2000;i++){if(solo.tick(bright,true,1).isPresent()){if(i-lastSolo<23)throw new AssertionError("solo cooldown");lastSolo=i;soloEvent=true;}}
+  if(!soloEvent)throw new AssertionError("lit solo events");
   var otherWorld=new HorrorDirector(99);
   var otherObservation=new HorrorDirector.Observation(true,true,true,false,-1,false);
   for(int i=0;i<20000;i++)if(otherWorld.tick(otherObservation).map(e->e.event()==HorrorDirector.Event.SACRIFICE).orElse(false))throw new AssertionError("Sacrifice event outside the Overworld");

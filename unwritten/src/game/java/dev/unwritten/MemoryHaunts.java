@@ -27,15 +27,17 @@ final class MemoryHaunts {
 
     boolean busy(ServerPlayer p){return active.containsKey(p.getUUID());}
     boolean visualActive(ServerPlayer p){var echo=active.get(p.getUUID());return echo!=null&&echo.projection()!=null;}
-    void observe(ServerPlayer p,PlayerHistory history) {
-        history.trail().second();
+    void observe(ServerPlayer p,PlayerHistory history){observe(p,history,1);}
+    void observe(ServerPlayer p,PlayerHistory history,int speed) {
+        history.trail().second(speed);
         history.trail().observe(point(p));
     }
-    boolean maybeStart(ServerPlayer p,PlayerHistory history,int pressure,boolean alone,boolean blocked) {
+    boolean maybeStart(ServerPlayer p,PlayerHistory history,int pressure,boolean alone,boolean blocked){return maybeStart(p,history,pressure,alone,blocked,1);}
+    boolean maybeStart(ServerPlayer p,PlayerHistory history,int pressure,boolean alone,boolean blocked,int speed) {
         if(blocked||busy(p)||!alone||!history.trail().ready()||!eligible(p))return false;
         int familiarity=history.familiarity(PlayerHistory.Area.at(p.level().dimension().identifier().toString(),
                 p.blockPosition().getX(),p.blockPosition().getZ()));
-        if(familiarity<2||pressure<60&&familiarity<3||p.getRandom().nextInt(100)!=0)return false;
+        if(familiarity<2||pressure<60&&familiarity<3||p.getRandom().nextInt(100)>=speed)return false;
         return start(p,history,MemoryTrail.visualVariant(familiarity,pressure,p.getRandom().nextDouble()));
     }
     boolean start(ServerPlayer p,PlayerHistory history,boolean visual) {

@@ -57,7 +57,7 @@ final class PresenceSequencePolicy {
   };
  }
  static final int COOP_DURATION=140,COOP_COOLDOWN=2400;
- static boolean coopDue(boolean witnessed,int seconds){return seconds>=(witnessed?300:150);}
+ static boolean coopDue(boolean witnessed,int seconds){return seconds>=(witnessed?300:1);}
  static boolean coopDistance(double squared){return Double.isFinite(squared)&&squared>=0&&squared<=576;}
  static boolean coopEligible(boolean alone,boolean nullPresent,int stage){return !alone&&nullPresent&&stage>=3;}
  private PresenceSequencePolicy(){}

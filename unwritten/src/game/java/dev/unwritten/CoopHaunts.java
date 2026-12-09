@@ -30,8 +30,8 @@ final class CoopHaunts {
      &&other.level()==p.level()&&PresenceSequencePolicy.coopDistance(other.distanceToSqr(p)))
      .min(Comparator.comparingDouble(other->other.distanceToSqr(p))).orElse(null);
  }
- // Called once per second. A pair receives a quiet cue after 150 available
- // seconds together, even in a lit base, then a rarer private double.
+ // Called once per second. The first available nearby pair gets an immediate
+ // quiet cue, even in a lit base; later private doubles retain their spacing.
  void observe(ServerPlayer p,List<ServerPlayer> online,Predicate<ServerPlayer> blocked){
   if(!available(p,blocked)){pairedSeconds.remove(p.getUUID());return;}
   var target=partner(p,online,blocked);

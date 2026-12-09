@@ -34,7 +34,8 @@ final class MemoryTrail {
         if(points.size()==CAPACITY) points.removeFirst();
         points.add(point);
     }
-    void second() { if(cooldown>0) cooldown--; }
+    void second() { second(1); }
+    void second(int speed) { cooldown=Math.max(0,cooldown-speed); }
     boolean ready() { return cooldown==0; }
     void started(int seconds) { cooldown=Math.clamp(seconds,180,MAX_COOLDOWN); }
     int size() { return points.size(); }

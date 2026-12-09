@@ -199,6 +199,8 @@ public final class UnwrittenMod {
             &&Boolean.getBoolean("unwritten.clientWorldSmokeServer"))return;
         if (ticks % 20 != 0) return;
         var players = event.getServer().getPlayerList().getPlayers();
+        int playerCount=(int)players.stream().filter(p->p.isAlive()&&!p.isSpectator()&&!p.isCreative()).count();
+        int horrorSpeed=playerCount==2?1:2;
         var online = new HashSet<UUID>();
         for (ServerPlayer p : players) {
             online.add(p.getUUID());
@@ -220,13 +222,13 @@ public final class UnwrittenMod {
                 default -> HorrorDirector.Environment.OTHER;
             };
             var obs = new HorrorDirector.Observation(dark,alone,underground,safe,0,environment);
-            memoryHaunts.observe(p,session.history());
+            memoryHaunts.observe(p,session.history(),horrorSpeed);
             epilogue.start(p,safe&&!coop.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
-            MicServer.observe(p,underground,coop.busy(p)||coopBlocked(p));
+            MicServer.observe(p,underground,coop.busy(p)||coopBlocked(p),horrorSpeed);
             coop.observe(p,players,this::coopBlocked);
-            var decision=session.director().tick(obs,!coop.busy(p)&&!epilogue.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p));
+            var decision=session.director().tick(obs,!coop.busy(p)&&!epilogue.busy(p)&&!directThreat(p)&&!anomalies.busy(p)&&!presenceSequences.busy(p)&&!memoryHaunts.busy(p),playerCount);
             if(decision.isPresent())play(p,decision.orElseThrow());
-            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,coop.busy(p)||epilogue.busy(p)||directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p));
+            else memoryHaunts.maybeStart(p,session.history(),session.director().pressure(),alone,coop.busy(p)||epilogue.busy(p)||directThreat(p)||anomalies.busy(p)||presenceSequences.busy(p),horrorSpeed);
         }
         var it=sessions.entrySet().iterator();
         while(it.hasNext()){

@@ -44,13 +44,14 @@ final class MicServer {
  private static boolean words(ServerPlayer p){var s=sample(p);return s!=null&&s.words();}
  static boolean heard(ServerPlayer p,double distance){var s=sample(p);return s!=null&&MicrophonePolicy.heard(s.level(),distance);}
  static boolean busy(ServerPlayer p){return quiet.containsKey(p.getUUID());}
- static void observe(ServerPlayer p,boolean underground,boolean blocked){
+ static void observe(ServerPlayer p,boolean underground,boolean blocked){observe(p,underground,blocked,1);}
+ static void observe(ServerPlayer p,boolean underground,boolean blocked,int speed){
   UUID id=p.getUUID();
   if(!underground||sample(p)==null){undergroundSeconds.remove(id);return;}
   if(blocked||busy(p)||clock<cooldown.getOrDefault(id,0L))return;
-  int elapsed=undergroundSeconds.merge(id,1,Integer::sum);
+  int elapsed=undergroundSeconds.merge(id,speed,Integer::sum);
   if(elapsed>=90){
-   undergroundSeconds.remove(id);cooldown.put(id,clock+6000);
+   undergroundSeconds.remove(id);cooldown.put(id,clock+6000/speed);
    startQuiet(p);
   }
  }

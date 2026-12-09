@@ -25,18 +25,31 @@ public final class HorrorDirector {
  public enum Sleep { ALLOW, GUILT, WATCHED, CALL }
  public HorrorDirector(long seed){random=new Random(seed);}
  public Optional<Decision> tick(Observation o){return tick(o,true);}
- public Optional<Decision> tick(Observation o,boolean allowEvents){
+ public Optional<Decision> tick(Observation o,boolean allowEvents){return tick(o,allowEvents,2);}
+ public Optional<Decision> tick(Observation o,boolean allowEvents,int players){
+  int speed=players==2?1:2;
   karma=Math.clamp(karma+Math.clamp(o.moralDelta(),-10,10),-100,100);
   int environmentPressure=switch(o.environment()){case HELP->1;case SACRIFICE->2;default->0;};
-  pressure=Math.clamp(pressure+(o.dark()?2:0)+(o.alone()?1:0)+(o.underground()?1:0)-(o.safe()?4:0)+environmentPressure,0,1000);
-  if(cooldown>0) cooldown--;
+  int gain=1+(o.dark()?2:0)+(o.alone()?1:0)+(o.underground()?1:0)+environmentPressure;
+  // Light and familiarity slow escalation but never disable the horror director.
+  int delta=o.safe()?(pressure>600?-Math.min(2,pressure-600):Math.min(speed,600-pressure)):gain*speed;
+  pressure=Math.clamp(pressure+delta,0,1000);
+  if(cooldown>0) cooldown=Math.max(0,cooldown-speed);
   if(sleepCooldown>0)sleepCooldown--;
   if(mineCooldown>0)mineCooldown--;
-  if(quiet>0){quiet--;return Optional.empty();}
-  if(!allowEvents||o.safe()||cooldown>0||pressure<60)return Optional.empty();
+  if(quiet>0){
+   quiet=Math.min(quiet,players>=2?1:10);
+   if(quiet>1){quiet--;return Optional.empty();}
+   if(!allowEvents)return Optional.empty();
+   quiet=0;pressure=Math.max(60,pressure);
+   last=random.nextBoolean()?Event.FOOTSTEPS:Event.BREATH;
+   cooldown=45+random.nextInt(76);
+   return Optional.of(new Decision(last,1));
+  }
+  if(!allowEvents||cooldown>0||pressure<60)return Optional.empty();
   int stage=Math.min(5,1+pressure/200);
   double environmentMultiplier=switch(o.environment()){case HELP->1.10;case SACRIFICE->1.25;default->1.0;};
-  if(random.nextDouble()>0.008*stage*(1.0-karma/250.0)*environmentMultiplier)return Optional.empty();
+  if(random.nextDouble()>0.008*stage*(1.0-karma/250.0)*environmentMultiplier*speed*(o.safe()?.55:1.0))return Optional.empty();
   var choices=new ArrayList<>(List.of(Event.FOOTSTEPS,Event.ECHO,Event.BREATH,Event.DOOR));
   if(stage>=2)choices.add(Event.DISTANT_SILHOUETTE);
   if(PresenceSequencePolicy.eligible(PresenceSequencePolicy.Kind.KNOCK,o.underground(),o.alone(),nullPresent,stage))choices.add(Event.KNOCK);
