@@ -1,0 +1,22 @@
+name: Unwritten upstream event inventory
+on:
+  push:
+    branches: [unwritten-social-26.3]
+    paths: ['unwritten/tools/reference-inventory.py', '.github/workflows/unwritten-reference-inventory.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect checksummed original archives without execution
+        run: python3 unwritten/tools/reference-inventory.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference-event-inventory
+          path: reference-inventory/*.json
+          retention-days: 7
+          if-no-files-found: error
