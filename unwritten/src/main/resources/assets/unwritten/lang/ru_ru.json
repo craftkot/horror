@@ -116,5 +116,10 @@
   "event.unwritten.reference.integrity": "Горизонт исчез.",
   "event.unwritten.reference.leave": "Этот мир помнит тебя.",
   "event.unwritten.reference.god_reward": "Твои поступки не остались незамеченными.",
-  "event.unwritten.reference.god_warning": "Каждый поступок оставляет след."
+  "event.unwritten.reference.god_warning": "Каждый поступок оставляет след.",
+  "event.unwritten.reference.cave_whisper": "Оно знает выход. А ты?",
+  "event.unwritten.reference.run": "БЕГИ",
+  "event.unwritten.reference.keep_playing": "Продолжай играть.",
+  "event.unwritten.reference.madness": "Не туда.",
+  "event.unwritten.reference.clue": "След твоего присутствия:"
 }

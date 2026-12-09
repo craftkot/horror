@@ -2,7 +2,7 @@ package dev.unwritten;
 public class DirectorTest {
  public static void main(String[] args){
   var newEvents=ReferenceEventPolicy.all();
-  if(newEvents.size()!=22||new java.util.HashSet<>(newEvents).size()!=newEvents.size())throw new AssertionError("reference catalog");
+  if(newEvents.size()!=40||new java.util.HashSet<>(newEvents).size()!=newEvents.size())throw new AssertionError("reference catalog");
   for(var kind:newEvents){
    boolean found=false;
    for(int stage=1;stage<=5;stage++)for(int karma:new int[]{-100,0,100})for(var env:HorrorDirector.Environment.values())

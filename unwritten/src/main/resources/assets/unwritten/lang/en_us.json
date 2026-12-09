@@ -116,5 +116,10 @@
   "event.unwritten.reference.integrity": "The horizon is gone.",
   "event.unwritten.reference.leave": "This world remembers you.",
   "event.unwritten.reference.god_reward": "Your deeds have not gone unnoticed.",
-  "event.unwritten.reference.god_warning": "Every choice leaves a mark."
+  "event.unwritten.reference.god_warning": "Every choice leaves a mark.",
+  "event.unwritten.reference.cave_whisper": "It knows the way out. Do you?",
+  "event.unwritten.reference.run": "RUN",
+  "event.unwritten.reference.keep_playing": "Keep playing.",
+  "event.unwritten.reference.madness": "Wrong way.",
+  "event.unwritten.reference.clue": "A trace of your presence:"
 }
