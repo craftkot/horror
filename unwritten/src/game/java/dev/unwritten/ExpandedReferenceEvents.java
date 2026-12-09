@@ -29,6 +29,7 @@ final class ExpandedReferenceEvents {
  private record Scene(ServerPlayer player,ServerLevel world,Map<BlockPos,Cell> cells,int age,int duration,boolean heartbeat,boolean weather){}
  private final Map<UUID,Scene> active=new HashMap<>();
  boolean busy(ServerPlayer p){return active.containsKey(p.getUUID());}
+ Set<BlockPos> projected(ServerPlayer p){var s=active.get(p.getUUID());return s==null?Set.of():s.cells().keySet();}
  private static boolean eligible(ServerPlayer p){return p.isAlive()&&!p.isCreative()&&!p.isSpectator()&&!p.isRemoved();}
  private static net.minecraft.network.chat.MutableComponent message(String key){return Component.translatable("event.unwritten.reference."+key);}
  private static void title(ServerPlayer p,String key){

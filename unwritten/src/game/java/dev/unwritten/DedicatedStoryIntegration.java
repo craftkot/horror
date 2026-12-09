@@ -628,15 +628,35 @@ final class DedicatedStoryIntegration {
             check(!illusions.busy(first)&&overworld.getBlockState(illusionCenter).is(Blocks.STONE),"real edits supersede illusion");
             overworld.setBlock(illusionCenter,Blocks.AIR.defaultBlockState(),3);
             LogUtils.getLogger().info("UNWRITTEN_VISUAL_ANOMALIES_OK: private geometry, proximity cleanup and preserved world edits");
+            // Exercise a new reference event's actual packet/cleanup path using the same two players.
+            var reference=new ExpandedReferenceEvents();
+            position(first,firstOrigin,0,0);
+            for(int dx=-18;dx<=18;dx++)for(int dz=-18;dz<=-5;dz++){
+                var at=firstOrigin.offset(dx,3,dz);
+                overworld.getChunk(at.getX()>>4,at.getZ()>>4);
+                overworld.setBlock(at,Blocks.AIR.defaultBlockState(),3);
+            }
+            check(reference.start(first,HorrorDirector.Event.FLOATING_BEDROCK),"floating bedrock event starts");
+            check(!reference.projected(first).isEmpty()&&!reference.busy(second),"reference event stays private");
+            for(var at:reference.projected(first))check(overworld.getBlockState(at).isAir(),"reference projection never writes real blocks");
+            var changed=reference.projected(first).iterator().next();
+            overworld.setBlock(changed,Blocks.STONE.defaultBlockState(),3);
+            reference.tick(players);
+            check(!reference.busy(first)&&overworld.getBlockState(changed).is(Blocks.STONE),"reference projection restores authoritative edit");
+            overworld.setBlock(changed,Blocks.AIR.defaultBlockState(),3);
+            check(reference.start(first,HorrorDirector.Event.HEARTBEAT)&&!reference.start(first,HorrorDirector.Event.PSST),"reference scenes do not overlap");
+            for(int i=0;i<=100;i++)reference.tick(players);
+            check(!reference.busy(first),"reference scene expires");
+            LogUtils.getLogger().info("UNWRITTEN_REFERENCE_EVENTS_OK: projection privacy, restoration and expiry");
             var coop=new CoopHaunts();
             check(!coop.start(first,players,p->false),"different dimensions cannot share a scare");
             check(second.teleportTo(overworld,firstOrigin.getX()+3.5,firstOrigin.getY(),firstOrigin.getZ()+.5,java.util.Set.of(),0,0,true),"bring second player to co-op fixture");
             position(first,firstOrigin,0,0);
             check(!coop.start(first,players,p->p==second),"busy teammate excluded");
-            for(int i=0;i<149;i++){coop.observe(first,players,p->false);coop.observe(second,players,p->false);}
-            check(!coop.busy(first)&&!coop.busy(second),"no early automatic pair");
+            coop.observe(first,players,p->p==second);coop.observe(second,players,p->p==second);
+            check(!coop.busy(first)&&!coop.busy(second),"blocked pair does not start");
             coop.observe(first,players,p->false);coop.observe(second,players,p->false);
-            check(coop.busy(first)&&coop.busy(second),"automatic paired private scare after 150 seconds");
+            check(coop.busy(first)&&coop.busy(second),"automatic paired private scare on first available second");
             check(!coop.start(second,players,p->false),"no duplicate paired scare");
             for(int i=0;i<60;i++)coop.tick(players,p->false);
             check(coop.busy(first)&&coop.busy(second),"both active after first cues");
